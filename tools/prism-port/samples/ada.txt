@@ -1,0 +1,14 @@
+-- Hello in Ada
+with Ada.Text_IO; use Ada.Text_IO;
+procedure Hello is
+   Count : Integer := 16#FF#;
+   Ratio : constant Float := 3.14_15;
+   C     : Character := 'x';
+begin
+   Put_Line ("Hello, world!");
+   for I in 1 .. 10 loop
+      if I mod 2 = 0 and then I /= 4 then
+         Count := Count + I;
+      end if;
+   end loop;
+end Hello;

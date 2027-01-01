@@ -324,7 +324,11 @@ impl<'a, 'o> BlockParser<'a, 'o> {
 
     pub(crate) fn parse(src: &'a str, opts: &'o Options) -> BlockOutput<'a> {
         let mut p = BlockParser::new(src, opts);
-        let mut body_start = 0;
+        // A UTF-8 byte order mark is not text: line 1 starts after it, so
+        // `\u{feff}# H` is a heading. Spans stay offsets into `src`, the
+        // mark included, because a file's text keeps its mark (the vault
+        // writes it back) and every edit is planned on those bytes.
+        let mut body_start = if src.starts_with('\u{feff}') { 3 } else { 0 };
         if opts.frontmatter {
             if let Some(fm) = crate::extract_frontmatter(src) {
                 let text_end = src[..fm.end].trim_end_matches(['\n', '\r']).len();

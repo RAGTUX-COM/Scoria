@@ -9,6 +9,11 @@ use crate::debug_info::{operating_system, SystemInfo};
 impl Workspace {
     /// `app:show-debug-info`: the modal, its text gathered now.
     pub(super) fn show_debug_info(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(feature = "plugins")]
+        let restricted =
+            (self.state.as_ref()).is_none_or(|s| !s.restricted_mode().allows_plugins());
+        #[cfg(not(feature = "plugins"))]
+        let restricted = true;
         let info = match self.state.as_ref() {
             Some(state) => {
                 let live_preview = state.app().live_preview.unwrap_or(true);
@@ -20,6 +25,7 @@ impl Workspace {
                     base_theme: appearance.theme.clone(),
                     community_theme: appearance.css_theme.clone(),
                     snippets: appearance.enabled_css_snippets.as_ref().map_or(0, Vec::len),
+                    restricted,
                 }
             }
             None => SystemInfo {
@@ -29,8 +35,10 @@ impl Workspace {
                 base_theme: None,
                 community_theme: None,
                 snippets: 0,
+                restricted,
             },
         };
+        self.make_way(Modal::DebugInfo, window, cx);
         self.close_editor_suggest(cx);
         self.debug_info.update(cx, |m, cx| m.open(&info, cx));
         self.modal = Modal::DebugInfo;

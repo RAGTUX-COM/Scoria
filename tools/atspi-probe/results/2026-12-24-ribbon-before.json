@@ -1,0 +1,34 @@
+[
+ {
+  "role": "application",
+  "name": "scoria",
+  "states": [],
+  "interfaces": [
+   "Accessible",
+   "Application"
+  ],
+  "children": [
+   {
+    "role": "frame",
+    "name": "Alpha - sv - Scoria",
+    "states": [
+     "enabled",
+     "focusable",
+     "sensitive",
+     "showing",
+     "visible"
+    ],
+    "extents": [
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "interfaces": [
+     "Accessible",
+     "Component"
+    ]
+   }
+  ]
+ }
+]

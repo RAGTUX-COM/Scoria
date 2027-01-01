@@ -7,6 +7,7 @@
 //! the two native `<select>`s are menus. The text itself comes from
 //! [`copy_text`], which the spec's 24 observed combinations pin down.
 
+use crate::a11y::{Accessible, ComboBox};
 use crate::search::{copy_text, menu, menu_item, toggle, CopyEntry, LinkStyle, ListPrefix};
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER};
 use gpui::{
@@ -154,12 +155,19 @@ impl CopyResults {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let open = self.open == Some(which);
-        let id = match which {
-            Select::Link => "copy-results-link",
-            Select::Prefix => "copy-results-prefix",
+        let (id, name, options) = match which {
+            Select::Link => ("copy-results-link", "Link style", LinkStyle::ALL.len()),
+            Select::Prefix => ("copy-results-prefix", "List prefix", ListPrefix::ALL.len()),
         };
         let field = div()
             .id(id)
+            .a11y_combo_box(ComboBox {
+                name: name.into(),
+                description: "".into(),
+                value: label.into(),
+                expanded: open,
+                disabled: false,
+            })
             .flex()
             .flex_row()
             .items_center()
@@ -199,6 +207,7 @@ impl CopyResults {
                 },
                 theme,
             )
+            .a11y_list_box(options)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.open = None;
                 cx.notify();
@@ -215,6 +224,7 @@ impl CopyResults {
                                 style == self.link,
                                 theme,
                             )
+                            .a11y_option(style.label(), (ix + 1, options), style == self.link)
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
                                     this.link = style;
@@ -236,6 +246,7 @@ impl CopyResults {
                                 prefix == self.prefix,
                                 theme,
                             )
+                            .a11y_option(prefix.label(), (ix + 1, options), prefix == self.prefix)
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
                                     this.prefix = prefix;
@@ -273,6 +284,7 @@ impl Render for CopyResults {
         let button = |id: &'static str, label: &'static str, primary: bool, theme: &Theme| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .h(px(30.))
                 .px(px(14.))
                 .flex()
@@ -293,6 +305,7 @@ impl Render for CopyResults {
         };
         div()
             .id("copy-results")
+            .a11y_dialog(Some("Copy search results".into()), None)
             .key_context("CopyResults")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::dismiss))
@@ -365,6 +378,11 @@ impl Render for CopyResults {
                         "Display full path of the file rather than just the file name.",
                         true,
                         toggle(("copy-results-toggle", 0), show_path, &theme)
+                            .a11y_switch(
+                                "Show path",
+                                "Display full path of the file rather than just the file name.",
+                                show_path,
+                            )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.show_path = !show_path;
                                 cx.notify();

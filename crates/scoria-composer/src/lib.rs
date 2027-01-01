@@ -241,7 +241,15 @@ pub fn merge_notes(
             };
             (format!("{bom}{block}"), body.to_string())
         }
-        (None, None) => (String::new(), target.to_string()),
+        // The target's byte order mark stays first, whichever side the
+        // source joins.
+        (None, None) => {
+            let body = target.strip_prefix('\u{feff}').unwrap_or(target);
+            (
+                target[..target.len() - body.len()].to_string(),
+                body.to_string(),
+            )
+        }
     };
     let body = match place {
         Placement::Append => joint(&target_body, &source_body),

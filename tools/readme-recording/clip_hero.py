@@ -3,7 +3,7 @@ Tabs opened from the quick switcher and flicked through, a tab dragged along the
 from the command palette, the divider and the window resized, a search typed and a hit opened,
 a link completed in Live Preview, and the graph. compose_live.py draws the shortcuts under it."""
 import sys, os, shutil, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from live import Live
+from live import Live, plat
 
 SNAP = os.environ.get("SCORIA_REC_SNAP")          # stills at each stage instead of a film
 WIN = (68, 40, 1400, 850)                         # leaves a band under the window for the overlay
@@ -21,7 +21,7 @@ for _ in range(8):
     r.call("command", id="workspace:close-tab-group"); r.idle(0.1)
 r.call("open", name="Home", mode="reading"); r.call("command", id="workspace:close-others")
 r.call("command", id="global-search:open"); r.idle(0.2)       # the pane keeps its last query
-r.call("keys", keys=["ctrl-a", "backspace"]); r.idle(0.2)
+r.call("keys", keys=[f"{plat.MOD}-a", "backspace"]); r.idle(0.2)
 r.call("command", id="file-explorer:open")
 if r.state(rows=1)["docks"]["right"]["visible"]: r.call("command", id="app:toggle-right-sidebar")
 r.call("focus", set="reading"); r.idle(0.6)
@@ -33,14 +33,14 @@ if not SNAP: r.start()
 
 # --- tabs from the quick switcher ---------------------------------------------------------
 for name in ("strom", "pum"):
-    r.chord(["Ctrl", "T"], "ctrl-t", "New tab", after=0.35)
-    r.chord(["Ctrl", "O"], "ctrl-o", "Quick switcher", after=0.35)
+    r.chord([plat.MOD_CAP, "T"], f"{plat.MOD}-t", "New tab", after=0.35)
+    r.chord([plat.MOD_CAP, "O"], f"{plat.MOD}-o", "Quick switcher", after=0.35)
     r.type(name, cps=14, after=0.3)
     r.chord(["Enter"], "enter", after=0.75)
     if SNAP: print(r.state(rows=1)["file"]["path"])
 snap("a-tabs")
 for i in range(5):
-    r.chord(["Ctrl", "Tab"], "ctrl-tab", "Next tab", after=0.32)
+    r.chord([plat.CTRL_CAP, "Tab"], "ctrl-tab", "Next tab", after=0.32)
 r.pause(0.4)
 snap("b-cycled")
 
@@ -50,11 +50,11 @@ r.drag(LEFT + 7 + 500, TAB_Y, LEFT + 7 + 40, TAB_Y + 2, dur=0.6)
 snap("c-moved")
 
 # --- a split from the command palette, a note in it, the divider --------------------------
-r.chord(["Ctrl", "P"], "ctrl-p", "Command palette", after=0.4)
+r.chord([plat.MOD_CAP, "P"], f"{plat.MOD}-p", "Command palette", after=0.4)
 r.type("split right", cps=18, after=0.35)
 snap("d-palette")
 r.chord(["Enter"], "enter", after=0.6)
-r.chord(["Ctrl", "O"], "ctrl-o", "Quick switcher", after=0.3)
+r.chord([plat.MOD_CAP, "O"], f"{plat.MOD}-o", "Quick switcher", after=0.3)
 r.type("magma", cps=14, after=0.3)
 r.chord(["Enter"], "enter", after=0.7)
 snap("e-split")
@@ -79,7 +79,7 @@ snap("g-small")
 r.resize(WIN[2], WIN[3], dur=0.8, after=0.5)
 
 # --- search ----------------------------------------------------------------------------------
-r.chord(["Ctrl", "Shift", "F"], "ctrl-shift-f", "Search the vault", after=0.4)
+r.chord([plat.MOD_CAP, plat.SHIFT_CAP, "F"], f"{plat.MOD}-shift-f", "Search the vault", after=0.4)
 r.type("vesicularity", cps=16, after=0.9)
 snap("h-search")
 r.label(["Click"], "Open a match")
@@ -94,7 +94,7 @@ r.scroll(-1500, dur=0.9, after=0.4)
 snap("j-scrolled")
 
 # --- the graph ----------------------------------------------------------------------------------
-r.chord(["Ctrl", "G"], "ctrl-g", "Graph view", after=3.0)
+r.chord([plat.MOD_CAP, "G"], f"{plat.MOD}-g", "Graph view", after=3.0)
 snap("k-graph")
 
 if not SNAP: r.stop(tail=0.5)

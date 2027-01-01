@@ -1,0 +1,1436 @@
+{
+ "fixtures": [
+  ".obsidian",
+  "Alpha.md",
+  "Beta.md",
+  "Delta.md",
+  "Epsilon.md",
+  "Gamma.md"
+ ],
+ "run-version": {
+  "app": "1.15.1",
+  "title": "New tab - scoria-probe-vault.P4GrCd - Obsidian 1.15.1"
+ },
+ "run-vaultPath": "/tmp/scoria-probe-vault.P4GrCd",
+ "s01": {
+  "hook": true,
+  "facts": {
+   "dpr": 1,
+   "content": [
+    1256,
+    922
+   ],
+   "canvas": {
+    "w": 1256,
+    "h": 922,
+    "cssW": 1256,
+    "cssH": 922
+   },
+   "contentBg": "rgb(255, 255, 255)",
+   "bodyBg": "#ffffff",
+   "graphBg": null,
+   "rendererKeys": [
+    "interactiveEl",
+    "onNodeClick",
+    "onNodeRightClick",
+    "onNodeHover",
+    "onNodeUnhover",
+    "workerResults",
+    "nodeLookup",
+    "nodes",
+    "links",
+    "dragNode",
+    "highlightNode",
+    "px",
+    "hanger",
+    "powerTag",
+    "destroyed",
+    "scale",
+    "nodeScale",
+    "textAlpha",
+    "targetScale",
+    "panX",
+    "panY",
+    "panvX",
+    "panvY",
+    "keyboardActions",
+    "panning",
+    "width",
+    "height",
+    "viewport",
+    "zoomCenterX",
+    "zoomCenterY",
+    "hidePowerTag",
+    "fNodeSizeMult",
+    "fLineSizeMult",
+    "fTextShowMult",
+    "fShowArrow",
+    "mouseX",
+    "mouseY",
+    "colors",
+    "cancelRender",
+    "containerEl",
+    "idleFrames",
+    "worker",
+    "iframeEl",
+    "renderCallback",
+    "onPointerDown",
+    "onPointerOver",
+    "onPointerOut"
+   ],
+   "scale": 1,
+   "textAlpha": 1,
+   "viewProtoKeys": [
+    "constructor",
+    "getDisplayText",
+    "onload",
+    "getViewType",
+    "onClose",
+    "onResize",
+    "showSearch",
+    "onPaneMenu",
+    "update",
+    "onOptionsChange"
+   ],
+   "rendererProtoKeys": [
+    "constructor",
+    "destroy",
+    "onIframeLoad",
+    "afterPixiLoad",
+    "onIframeUnload",
+    "onWheel",
+    "onMouseMove",
+    "initGraphics",
+    "destroyGraphics",
+    "zoomTo",
+    "onResize",
+    "resetPan",
+    "setData",
+    "setRenderOptions",
+    "setForces",
+    "getHighlightNode",
+    "updateZoom",
+    "setPan",
+    "setScale",
+    "changed",
+    "queueRender",
+    "testCSS",
+    "getTransparentScreenshot",
+    "getBackgroundScreenshot"
+   ]
+  },
+  "menu": [
+   [
+    "Split right",
+    "Split down",
+    "---",
+    "Copy screenshot",
+    "Bookmark..."
+   ]
+  ],
+  "menuHtml": "<div class=\"menu\" style=\"left: 1433px; top: 72.7188px;\"><div class=\"menu-grabber\"></div><div class=\"menu-scroll\"><div class=\"menu-group\"><div class=\"menu-item tappable\" data-section=\"open\"><div class=\"menu-item-icon\"><svg svg-icon lucide-separator-vertical/></div><div class=\"menu-item-title\">Split right</div></div><div class=\"menu-item tappable\" data-section=\"open\"><div class=\"menu-item-icon\"><svg svg-icon lucide-separator-horizontal/></div><div class=\"menu-item-title\">Split down</div></div></div><div class=\"menu-separator\"></div><div class=\"menu-group\"><div class=\"menu-item tappable\" data-section=\"action\"><div class=\"menu-item-icon\"><svg svg-icon lucide-image/></div><div class=\"menu-item-title\">Copy screenshot</div></div><div class=\"menu-item tappable\" data-section=\"action\"><div class=\"menu-item-icon\"><svg svg-icon lucide-bookmark/></div><div class=\"menu-item-title\">Bookmark...</div></div></div></div></div>",
+  "item": {
+   "cx": 1510.4609375,
+   "cy": 154.9453125,
+   "cls": "menu-item tappable",
+   "submenu": false
+  },
+  "menusOnHover": [
+   [
+    "Split right",
+    "Split down",
+    "---",
+    "Copy screenshot",
+    "Bookmark..."
+   ]
+  ],
+  "notices": [
+   "Screenshot copied to the clipboard."
+  ],
+  "modal": null,
+  "shots": [
+   {
+    "how": "navigator.clipboard.write",
+    "items": [
+     {
+      "types": [
+       "image/png"
+      ],
+      "bytes": 45339,
+      "info": {
+       "file": "run1-shots/dark-0.png",
+       "bytes": 45339,
+       "w": 1256,
+       "h": 922,
+       "depth": 8,
+       "colourType": 6
+      }
+     }
+    ],
+    "info": null
+   }
+  ],
+  "clipboardNow": {
+   "formats": [
+    "image/png"
+   ],
+   "size": {
+    "width": 1256,
+    "height": 922
+   },
+   "empty": false
+  },
+  "factsAfter": {
+   "dpr": 1,
+   "content": [
+    1256,
+    922
+   ],
+   "canvas": {
+    "w": 1256,
+    "h": 922,
+    "cssW": 1256,
+    "cssH": 922
+   },
+   "contentBg": "rgb(255, 255, 255)",
+   "bodyBg": "#ffffff",
+   "graphBg": null,
+   "rendererKeys": [
+    "interactiveEl",
+    "onNodeClick",
+    "onNodeRightClick",
+    "onNodeHover",
+    "onNodeUnhover",
+    "workerResults",
+    "nodeLookup",
+    "nodes",
+    "links",
+    "dragNode",
+    "highlightNode",
+    "px",
+    "hanger",
+    "powerTag",
+    "destroyed",
+    "scale",
+    "nodeScale",
+    "textAlpha",
+    "targetScale",
+    "panX",
+    "panY",
+    "panvX",
+    "panvY",
+    "keyboardActions",
+    "panning",
+    "width",
+    "height",
+    "viewport",
+    "zoomCenterX",
+    "zoomCenterY",
+    "hidePowerTag",
+    "fNodeSizeMult",
+    "fLineSizeMult",
+    "fTextShowMult",
+    "fShowArrow",
+    "mouseX",
+    "mouseY",
+    "colors",
+    "cancelRender",
+    "containerEl",
+    "idleFrames",
+    "worker",
+    "iframeEl",
+    "renderCallback",
+    "onPointerDown",
+    "onPointerOver",
+    "onPointerOut"
+   ],
+   "scale": 1,
+   "textAlpha": 1,
+   "viewProtoKeys": [
+    "constructor",
+    "getDisplayText",
+    "onload",
+    "getViewType",
+    "onClose",
+    "onResize",
+    "showSearch",
+    "onPaneMenu",
+    "update",
+    "onOptionsChange"
+   ],
+   "rendererProtoKeys": [
+    "constructor",
+    "destroy",
+    "onIframeLoad",
+    "afterPixiLoad",
+    "onIframeUnload",
+    "onWheel",
+    "onMouseMove",
+    "initGraphics",
+    "destroyGraphics",
+    "zoomTo",
+    "onResize",
+    "resetPan",
+    "setData",
+    "setRenderOptions",
+    "setForces",
+    "getHighlightNode",
+    "updateZoom",
+    "setPan",
+    "setScale",
+    "changed",
+    "queueRender",
+    "testCSS",
+    "getTransparentScreenshot",
+    "getBackgroundScreenshot"
+   ]
+  },
+  "methodSrc": []
+ },
+ "s02": {
+  "hook": true,
+  "facts": {
+   "dpr": 1,
+   "content": [
+    1256,
+    922
+   ],
+   "canvas": {
+    "w": 1256,
+    "h": 922,
+    "cssW": 1256,
+    "cssH": 922
+   },
+   "contentBg": "rgb(255, 255, 255)",
+   "bodyBg": "#ffffff",
+   "graphBg": null,
+   "rendererKeys": [
+    "interactiveEl",
+    "onNodeClick",
+    "onNodeRightClick",
+    "onNodeHover",
+    "onNodeUnhover",
+    "workerResults",
+    "nodeLookup",
+    "nodes",
+    "links",
+    "dragNode",
+    "highlightNode",
+    "px",
+    "hanger",
+    "powerTag",
+    "destroyed",
+    "scale",
+    "nodeScale",
+    "textAlpha",
+    "targetScale",
+    "panX",
+    "panY",
+    "panvX",
+    "panvY",
+    "keyboardActions",
+    "panning",
+    "width",
+    "height",
+    "viewport",
+    "zoomCenterX",
+    "zoomCenterY",
+    "hidePowerTag",
+    "fNodeSizeMult",
+    "fLineSizeMult",
+    "fTextShowMult",
+    "fShowArrow",
+    "mouseX",
+    "mouseY",
+    "colors",
+    "cancelRender",
+    "containerEl",
+    "idleFrames",
+    "worker",
+    "iframeEl",
+    "renderCallback",
+    "onPointerDown",
+    "onPointerOver",
+    "onPointerOut"
+   ],
+   "scale": 1,
+   "textAlpha": 1,
+   "viewProtoKeys": [
+    "constructor",
+    "getDisplayText",
+    "onload",
+    "getViewType",
+    "onClose",
+    "onResize",
+    "showSearch",
+    "onPaneMenu",
+    "update",
+    "onOptionsChange"
+   ],
+   "rendererProtoKeys": [
+    "constructor",
+    "destroy",
+    "onIframeLoad",
+    "afterPixiLoad",
+    "onIframeUnload",
+    "onWheel",
+    "onMouseMove",
+    "initGraphics",
+    "destroyGraphics",
+    "zoomTo",
+    "onResize",
+    "resetPan",
+    "setData",
+    "setRenderOptions",
+    "setForces",
+    "getHighlightNode",
+    "updateZoom",
+    "setPan",
+    "setScale",
+    "changed",
+    "queueRender",
+    "testCSS",
+    "getTransparentScreenshot",
+    "getBackgroundScreenshot"
+   ]
+  },
+  "menu": [
+   [
+    "Split right",
+    "Split down",
+    "---",
+    "Copy screenshot",
+    "Bookmark..."
+   ]
+  ],
+  "menuHtml": "<div class=\"menu\" style=\"left: 1433px; top: 72.7188px;\"><div class=\"menu-grabber\"></div><div class=\"menu-scroll\"><div class=\"menu-group\"><div class=\"menu-item tappable\" data-section=\"open\"><div class=\"menu-item-icon\"><svg svg-icon lucide-separator-vertical/></div><div class=\"menu-item-title\">Split right</div></div><div class=\"menu-item tappable\" data-section=\"open\"><div class=\"menu-item-icon\"><svg svg-icon lucide-separator-horizontal/></div><div class=\"menu-item-title\">Split down</div></div></div><div class=\"menu-separator\"></div><div class=\"menu-group\"><div class=\"menu-item tappable\" data-section=\"action\"><div class=\"menu-item-icon\"><svg svg-icon lucide-image/></div><div class=\"menu-item-title\">Copy screenshot</div></div><div class=\"menu-item tappable\" data-section=\"action\"><div class=\"menu-item-icon\"><svg svg-icon lucide-bookmark/></div><div class=\"menu-item-title\">Bookmark...</div></div></div></div></div>",
+  "item": {
+   "cx": 1510.4609375,
+   "cy": 154.9453125,
+   "cls": "menu-item tappable",
+   "submenu": false
+  },
+  "menusOnHover": [
+   [
+    "Split right",
+    "Split down",
+    "---",
+    "Copy screenshot",
+    "Bookmark..."
+   ]
+  ],
+  "notices": [
+   "Screenshot copied to the clipboard."
+  ],
+  "modal": null,
+  "shots": [
+   {
+    "how": "navigator.clipboard.write",
+    "items": [
+     {
+      "types": [
+       "image/png"
+      ],
+      "bytes": 44716,
+      "info": {
+       "file": "run1-shots/light-0.png",
+       "bytes": 44716,
+       "w": 1256,
+       "h": 922,
+       "depth": 8,
+       "colourType": 6
+      }
+     }
+    ],
+    "info": null
+   }
+  ],
+  "clipboardNow": {
+   "formats": [
+    "image/png"
+   ],
+   "size": {
+    "width": 1256,
+    "height": 922
+   },
+   "empty": false
+  },
+  "factsAfter": {
+   "dpr": 1,
+   "content": [
+    1256,
+    922
+   ],
+   "canvas": {
+    "w": 1256,
+    "h": 922,
+    "cssW": 1256,
+    "cssH": 922
+   },
+   "contentBg": "rgb(255, 255, 255)",
+   "bodyBg": "#ffffff",
+   "graphBg": null,
+   "rendererKeys": [
+    "interactiveEl",
+    "onNodeClick",
+    "onNodeRightClick",
+    "onNodeHover",
+    "onNodeUnhover",
+    "workerResults",
+    "nodeLookup",
+    "nodes",
+    "links",
+    "dragNode",
+    "highlightNode",
+    "px",
+    "hanger",
+    "powerTag",
+    "destroyed",
+    "scale",
+    "nodeScale",
+    "textAlpha",
+    "targetScale",
+    "panX",
+    "panY",
+    "panvX",
+    "panvY",
+    "keyboardActions",
+    "panning",
+    "width",
+    "height",
+    "viewport",
+    "zoomCenterX",
+    "zoomCenterY",
+    "hidePowerTag",
+    "fNodeSizeMult",
+    "fLineSizeMult",
+    "fTextShowMult",
+    "fShowArrow",
+    "mouseX",
+    "mouseY",
+    "colors",
+    "cancelRender",
+    "containerEl",
+    "idleFrames",
+    "worker",
+    "iframeEl",
+    "renderCallback",
+    "onPointerDown",
+    "onPointerOver",
+    "onPointerOut"
+   ],
+   "scale": 1,
+   "textAlpha": 1,
+   "viewProtoKeys": [
+    "constructor",
+    "getDisplayText",
+    "onload",
+    "getViewType",
+    "onClose",
+    "onResize",
+    "showSearch",
+    "onPaneMenu",
+    "update",
+    "onOptionsChange"
+   ],
+   "rendererProtoKeys": [
+    "constructor",
+    "destroy",
+    "onIframeLoad",
+    "afterPixiLoad",
+    "onIframeUnload",
+    "onWheel",
+    "onMouseMove",
+    "initGraphics",
+    "destroyGraphics",
+    "zoomTo",
+    "onResize",
+    "resetPan",
+    "setData",
+    "setRenderOptions",
+    "setForces",
+    "getHighlightNode",
+    "updateZoom",
+    "setPan",
+    "setScale",
+    "changed",
+    "queueRender",
+    "testCSS",
+    "getTransparentScreenshot",
+    "getBackgroundScreenshot"
+   ]
+  },
+  "methodSrc": []
+ },
+ "s03": {
+  "leftRibbonBefore": {
+   "hiddenItems": {
+    "switcher:Open quick switcher": false,
+    "graph:Open graph view": false,
+    "canvas:Create new canvas": false,
+    "daily-notes:Open today's daily note": false,
+    "templates:Insert template": false,
+    "command-palette:Open command palette": false,
+    "bases:Create new base": false
+   }
+  },
+  "ribbonBefore": [
+   "Open quick switcher",
+   "Open graph view",
+   "Create new canvas",
+   "Open today's daily note",
+   "Insert template",
+   "Open command palette",
+   "Create new base"
+  ],
+  "rowsBefore": [
+   {
+    "heading": "",
+    "cls": "setting-group mod-list",
+    "rows": [
+     {
+      "name": "Open quick switcher",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Open graph view",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Create new canvas",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Open today's daily note",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Insert template",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Open command palette",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Create new base",
+      "cls": "setting-item",
+      "style": null
+     }
+    ]
+   }
+  ],
+  "handle": {
+   "outer": "<div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div>",
+   "tabIndex": -1,
+   "role": null,
+   "aria": "Drag to rearrange",
+   "draggableRow": null,
+   "listeners": null,
+   "cursor": "default"
+  },
+  "from": {
+   "cx": 1247,
+   "cy": 224,
+   "rowTop": 204,
+   "rowH": 40,
+   "name": "Create new canvas"
+  },
+  "to": {
+   "cx": 1247,
+   "cy": 144,
+   "rowTop": 124,
+   "rowH": 40,
+   "name": "Open quick switcher"
+  },
+  "midDrag": {
+   "rows": [
+    {
+     "heading": "",
+     "cls": "setting-group mod-list",
+     "rows": [
+      {
+       "name": "Open quick switcher",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new canvas",
+       "cls": "setting-item drag-ghost-hidden",
+       "style": null
+      },
+      {
+       "name": "Open graph view",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open today's daily note",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Insert template",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open command palette",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new base",
+       "cls": "setting-item",
+       "style": null
+      }
+     ]
+    }
+   ],
+   "extra": {
+    "html": "<div class=\"setting-page vertical-tab-content\" style=\"\"><div class=\"setting-page-titlebar\"><div class=\"clickable-icon setting-page-back-button\"><svg svg-icon lucide-chevron-left/></div><div class=\"setting-page-title\">Ribbon menu configuration</div></div><div class=\"setting-page-content\"><div class=\"setting-group mod-list\"><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-file-search/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Open quick switcher</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item drag-ghost-hidden\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-layout-dashboard/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Create new canvas</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-git-fork/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Open graph view</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-calendar/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Open today's daily note</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-files/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Insert template</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-terminal/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Open command palette</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-layout-list/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Create new base</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div></div></div></div></div>",
+    "bodyCls": "mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header is-focused theme-dark is-grabbing",
+    "ghosts": [
+     "titlebar",
+     "app-container",
+     "modal-container mod-dim",
+     "drag-reorder-ghost"
+    ]
+   }
+  },
+  "afterMouse": {
+   "rows": [
+    {
+     "heading": "",
+     "cls": "setting-group mod-list",
+     "rows": [
+      {
+       "name": "Create new canvas",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open quick switcher",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open graph view",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open today's daily note",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Insert template",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open command palette",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new base",
+       "cls": "setting-item",
+       "style": null
+      }
+     ]
+    }
+   ],
+   "ribbon": [
+    "Create new canvas",
+    "Open quick switcher",
+    "Open graph view",
+    "Open today's daily note",
+    "Insert template",
+    "Open command palette",
+    "Create new base"
+   ],
+   "leftRibbon": {
+    "hiddenItems": {
+     "canvas:Create new canvas": false,
+     "switcher:Open quick switcher": false,
+     "graph:Open graph view": false,
+     "daily-notes:Open today's daily note": false,
+     "templates:Insert template": false,
+     "command-palette:Open command palette": false,
+     "bases:Create new base": false
+    }
+   },
+   "workspaceChanged": true
+  },
+  "down": {
+   "from": {
+    "cx": 1247,
+    "cy": 144,
+    "rowTop": 124,
+    "rowH": 40,
+    "name": "Create new canvas"
+   },
+   "to": {
+    "cx": 1247,
+    "cy": 384,
+    "rowTop": 364,
+    "rowH": 40,
+    "name": "Create new base"
+   }
+  },
+  "afterDown": {
+   "rows": [
+    {
+     "heading": "",
+     "cls": "setting-group mod-list",
+     "rows": [
+      {
+       "name": "Open quick switcher",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open graph view",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open today's daily note",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Insert template",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open command palette",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new base",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new canvas",
+       "cls": "setting-item",
+       "style": null
+      }
+     ]
+    }
+   ],
+   "ribbon": [
+    "Open quick switcher",
+    "Open graph view",
+    "Open today's daily note",
+    "Insert template",
+    "Open command palette",
+    "Create new base",
+    "Create new canvas"
+   ],
+   "leftRibbon": {
+    "hiddenItems": {
+     "switcher:Open quick switcher": false,
+     "graph:Open graph view": false,
+     "daily-notes:Open today's daily note": false,
+     "templates:Insert template": false,
+     "command-palette:Open command palette": false,
+     "bases:Create new base": false,
+     "canvas:Create new canvas": false
+    }
+   },
+   "workspaceChanged": true
+  },
+  "keys": true,
+  "afterKeys": {
+   "rows": [
+    {
+     "heading": "",
+     "cls": "setting-group mod-list",
+     "rows": [
+      {
+       "name": "Open quick switcher",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open graph view",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open today's daily note",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Insert template",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open command palette",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new base",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new canvas",
+       "cls": "setting-item",
+       "style": null
+      }
+     ]
+    }
+   ],
+   "leftRibbon": {
+    "hiddenItems": {
+     "switcher:Open quick switcher": false,
+     "graph:Open graph view": false,
+     "daily-notes:Open today's daily note": false,
+     "templates:Insert template": false,
+     "command-palette:Open command palette": false,
+     "bases:Create new base": false,
+     "canvas:Create new canvas": false
+    }
+   }
+  }
+ },
+ "s04": {
+  "rowsBefore": [
+   {
+    "heading": "",
+    "cls": "setting-group mod-list",
+    "rows": [
+     {
+      "name": "Open quick switcher",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Open graph view",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Open today's daily note",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Insert template",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Open command palette",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Create new base",
+      "cls": "setting-item",
+      "style": null
+     },
+     {
+      "name": "Create new canvas",
+      "cls": "setting-item",
+      "style": null
+     }
+    ]
+   }
+  ],
+  "deleted": "Open graph view",
+  "afterDelete": {
+   "rows": [
+    {
+     "heading": "",
+     "cls": "setting-group mod-list",
+     "rows": [
+      {
+       "name": "Open quick switcher",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open today's daily note",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Insert template",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open command palette",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new base",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new canvas",
+       "cls": "setting-item",
+       "style": null
+      }
+     ]
+    },
+    {
+     "heading": "Other ribbon items",
+     "cls": "setting-group mod-list",
+     "rows": [
+      {
+       "name": "Other ribbon items",
+       "cls": "setting-item setting-item-heading",
+       "style": null
+      },
+      {
+       "name": "Open graph view",
+       "cls": "setting-item mod-action tappable",
+       "style": null
+      }
+     ]
+    }
+   ],
+   "ribbon": [
+    "Open quick switcher",
+    "Open graph view (hidden)",
+    "Open today's daily note",
+    "Insert template",
+    "Open command palette",
+    "Create new base",
+    "Create new canvas"
+   ],
+   "leftRibbon": {
+    "hiddenItems": {
+     "switcher:Open quick switcher": false,
+     "graph:Open graph view": true,
+     "daily-notes:Open today's daily note": false,
+     "templates:Insert template": false,
+     "command-palette:Open command palette": false,
+     "bases:Create new base": false,
+     "canvas:Create new canvas": false
+    }
+   },
+   "workspaceChanged": true
+  },
+  "otherRow": {
+   "cx": 925,
+   "cy": 439.9453125
+  },
+  "afterRestore": {
+   "rows": [
+    {
+     "heading": "",
+     "cls": "setting-group mod-list",
+     "rows": [
+      {
+       "name": "Open quick switcher",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open graph view",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open today's daily note",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Insert template",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Open command palette",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new base",
+       "cls": "setting-item",
+       "style": null
+      },
+      {
+       "name": "Create new canvas",
+       "cls": "setting-item",
+       "style": null
+      }
+     ]
+    }
+   ],
+   "ribbon": [
+    "Open quick switcher",
+    "Open graph view",
+    "Open today's daily note",
+    "Insert template",
+    "Open command palette",
+    "Create new base",
+    "Create new canvas"
+   ],
+   "leftRibbon": {
+    "hiddenItems": {
+     "switcher:Open quick switcher": false,
+     "graph:Open graph view": false,
+     "daily-notes:Open today's daily note": false,
+     "templates:Insert template": false,
+     "command-palette:Open command palette": false,
+     "bases:Create new base": false,
+     "canvas:Create new canvas": false
+    }
+   },
+   "workspaceChanged": true
+  }
+ },
+ "s05": {
+  "ribbon": [
+   "Open quick switcher",
+   "Open graph view",
+   "Open today's daily note",
+   "Insert template",
+   "Open command palette",
+   "Create new base",
+   "Create new canvas"
+  ],
+  "leftRibbon": {
+   "hiddenItems": {
+    "switcher:Open quick switcher": false,
+    "graph:Open graph view": false,
+    "daily-notes:Open today's daily note": false,
+    "templates:Insert template": false,
+    "command-palette:Open command palette": false,
+    "bases:Create new base": false,
+    "canvas:Create new canvas": false
+   }
+  }
+ },
+ "after-restart-version": {
+  "app": "1.15.1",
+  "title": "Graph view - scoria-probe-vault.P4GrCd - Obsidian 1.15.1"
+ },
+ "after-restart-vaultPath": "/tmp/scoria-probe-vault.P4GrCd",
+ "restart": {
+  "ribbon": [
+   "Open quick switcher",
+   "Open graph view",
+   "Open today's daily note",
+   "Insert template",
+   "Open command palette",
+   "Create new base",
+   "Create new canvas"
+  ],
+  "leftRibbon": {
+   "hiddenItems": {
+    "switcher:Open quick switcher": false,
+    "graph:Open graph view": false,
+    "daily-notes:Open today's daily note": false,
+    "templates:Insert template": false,
+    "command-palette:Open command palette": false,
+    "bases:Create new base": false,
+    "canvas:Create new canvas": false
+   }
+  },
+  "title": "Graph view - scoria-probe-vault.P4GrCd - Obsidian 1.15.1"
+ },
+ "s01-dpr2": {
+  "hook": true,
+  "facts": {
+   "dpr": 2,
+   "content": [
+    446,
+    413
+   ],
+   "canvas": {
+    "w": 446,
+    "h": 413,
+    "cssW": 446,
+    "cssH": 413
+   },
+   "contentBg": "rgb(255, 255, 255)",
+   "bodyBg": "#ffffff",
+   "graphBg": null,
+   "rendererKeys": [
+    "interactiveEl",
+    "onNodeClick",
+    "onNodeRightClick",
+    "onNodeHover",
+    "onNodeUnhover",
+    "workerResults",
+    "nodeLookup",
+    "nodes",
+    "links",
+    "dragNode",
+    "highlightNode",
+    "px",
+    "hanger",
+    "powerTag",
+    "destroyed",
+    "scale",
+    "nodeScale",
+    "textAlpha",
+    "targetScale",
+    "panX",
+    "panY",
+    "panvX",
+    "panvY",
+    "keyboardActions",
+    "panning",
+    "width",
+    "height",
+    "viewport",
+    "zoomCenterX",
+    "zoomCenterY",
+    "hidePowerTag",
+    "fNodeSizeMult",
+    "fLineSizeMult",
+    "fTextShowMult",
+    "fShowArrow",
+    "mouseX",
+    "mouseY",
+    "colors",
+    "cancelRender",
+    "containerEl",
+    "idleFrames",
+    "worker",
+    "iframeEl",
+    "renderCallback",
+    "onPointerDown",
+    "onPointerOver",
+    "onPointerOut"
+   ],
+   "scale": 1,
+   "textAlpha": 1,
+   "viewProtoKeys": [
+    "constructor",
+    "getDisplayText",
+    "onload",
+    "getViewType",
+    "onClose",
+    "onResize",
+    "showSearch",
+    "onPaneMenu",
+    "update",
+    "onOptionsChange"
+   ],
+   "rendererProtoKeys": [
+    "constructor",
+    "destroy",
+    "onIframeLoad",
+    "afterPixiLoad",
+    "onIframeUnload",
+    "onWheel",
+    "onMouseMove",
+    "initGraphics",
+    "destroyGraphics",
+    "zoomTo",
+    "onResize",
+    "resetPan",
+    "setData",
+    "setRenderOptions",
+    "setForces",
+    "getHighlightNode",
+    "updateZoom",
+    "setPan",
+    "setScale",
+    "changed",
+    "queueRender",
+    "testCSS",
+    "getTransparentScreenshot",
+    "getBackgroundScreenshot"
+   ]
+  },
+  "menu": [
+   [
+    "Split right",
+    "Split down",
+    "---",
+    "Copy screenshot",
+    "Bookmark..."
+   ]
+  ],
+  "menuHtml": "<div class=\"menu\" style=\"left: 623px; top: 71.9062px;\"><div class=\"menu-grabber\"></div><div class=\"menu-scroll\"><div class=\"menu-group\"><div class=\"menu-item tappable\" data-section=\"open\"><div class=\"menu-item-icon\"><svg svg-icon lucide-separator-vertical/></div><div class=\"menu-item-title\">Split right</div></div><div class=\"menu-item tappable\" data-section=\"open\"><div class=\"menu-item-icon\"><svg svg-icon lucide-separator-horizontal/></div><div class=\"menu-item-title\">Split down</div></div></div><div class=\"menu-separator\"></div><div class=\"menu-group\"><div class=\"menu-item tappable\" data-section=\"action\"><div class=\"menu-item-icon\"><svg svg-icon lucide-image/></div><div class=\"menu-item-title\">Copy screenshot</div></div><div class=\"menu-item tappable\" data-section=\"action\"><div class=\"menu-item-icon\"><svg svg-icon lucide-bookmark/></div><div class=\"menu-item-title\">Bookmark...</div></div></div></div></div>",
+  "item": {
+   "cx": 700.4609375,
+   "cy": 154.15234375,
+   "cls": "menu-item tappable",
+   "submenu": false
+  },
+  "menusOnHover": [
+   [
+    "Split right",
+    "Split down",
+    "---",
+    "Copy screenshot",
+    "Bookmark..."
+   ]
+  ],
+  "notices": [
+   "Screenshot copied to the clipboard."
+  ],
+  "modal": null,
+  "shots": [
+   {
+    "how": "navigator.clipboard.write",
+    "items": [
+     {
+      "types": [
+       "image/png"
+      ],
+      "bytes": 35200,
+      "info": {
+       "file": "dpr2-shots/dark-0.png",
+       "bytes": 35200,
+       "w": 892,
+       "h": 826,
+       "depth": 8,
+       "colourType": 6
+      }
+     }
+    ],
+    "info": null
+   }
+  ],
+  "clipboardNow": {
+   "formats": [
+    "image/png"
+   ],
+   "size": {
+    "width": 892,
+    "height": 826
+   },
+   "empty": false
+  },
+  "factsAfter": {
+   "dpr": 2,
+   "content": [
+    446,
+    413
+   ],
+   "canvas": {
+    "w": 446,
+    "h": 413,
+    "cssW": 446,
+    "cssH": 413
+   },
+   "contentBg": "rgb(255, 255, 255)",
+   "bodyBg": "#ffffff",
+   "graphBg": null,
+   "rendererKeys": [
+    "interactiveEl",
+    "onNodeClick",
+    "onNodeRightClick",
+    "onNodeHover",
+    "onNodeUnhover",
+    "workerResults",
+    "nodeLookup",
+    "nodes",
+    "links",
+    "dragNode",
+    "highlightNode",
+    "px",
+    "hanger",
+    "powerTag",
+    "destroyed",
+    "scale",
+    "nodeScale",
+    "textAlpha",
+    "targetScale",
+    "panX",
+    "panY",
+    "panvX",
+    "panvY",
+    "keyboardActions",
+    "panning",
+    "width",
+    "height",
+    "viewport",
+    "zoomCenterX",
+    "zoomCenterY",
+    "hidePowerTag",
+    "fNodeSizeMult",
+    "fLineSizeMult",
+    "fTextShowMult",
+    "fShowArrow",
+    "mouseX",
+    "mouseY",
+    "colors",
+    "cancelRender",
+    "containerEl",
+    "idleFrames",
+    "worker",
+    "iframeEl",
+    "renderCallback",
+    "onPointerDown",
+    "onPointerOver",
+    "onPointerOut"
+   ],
+   "scale": 1,
+   "textAlpha": 1,
+   "viewProtoKeys": [
+    "constructor",
+    "getDisplayText",
+    "onload",
+    "getViewType",
+    "onClose",
+    "onResize",
+    "showSearch",
+    "onPaneMenu",
+    "update",
+    "onOptionsChange"
+   ],
+   "rendererProtoKeys": [
+    "constructor",
+    "destroy",
+    "onIframeLoad",
+    "afterPixiLoad",
+    "onIframeUnload",
+    "onWheel",
+    "onMouseMove",
+    "initGraphics",
+    "destroyGraphics",
+    "zoomTo",
+    "onResize",
+    "resetPan",
+    "setData",
+    "setRenderOptions",
+    "setForces",
+    "getHighlightNode",
+    "updateZoom",
+    "setPan",
+    "setScale",
+    "changed",
+    "queueRender",
+    "testCSS",
+    "getTransparentScreenshot",
+    "getBackgroundScreenshot"
+   ]
+  },
+  "methodSrc": []
+ },
+ "s01-dpr2-version": {
+  "app": "1.15.1",
+  "title": "New tab - scoria-probe-vault.fFmJFf - Obsidian 1.15.1"
+ },
+ "note": "Run 2026-12-26 in a private headless sway (1600x1000), USER_DATA_DIR with updateDisabled, CDP_PORT 9591, OBSIDIAN_ARGS=--ozone-platform=wayland; s01-dpr2 is a second run of s01 alone with --force-device-scale-factor=2. The theme switch in s02 was not checked to have taken: s02 gave the same picture as s01."
+}

@@ -42,6 +42,8 @@ use gpui::{MouseMoveEvent, Point};
 pub(super) struct Linking {
     /// The tab "Link with tab..." was picked on: its group's id and index.
     pick: Option<(u64, usize)>,
+    /// The sidebar pane it was picked on, by view type ([`side_tabs`]).
+    pick_side: Option<&'static str>,
     /// The group under the pointer while picking.
     hover: Option<u64>,
     /// Every group's box as last laid out while picking, for the press.
@@ -159,7 +161,12 @@ impl Workspace {
     /// linked to one that moved brought to its file.
     pub(super) fn sync_linked_tabs(&mut self, cx: &mut Context<Self>) {
         let tabs = self.layout_tabs();
-        let lone = lone_links(tabs.iter().filter_map(|(_, _, t)| t.link.as_deref()));
+        // A sidebar pane's link counts: a tab linked with one is not alone.
+        let lone = lone_links(
+            tabs.iter()
+                .filter_map(|(_, _, t)| t.link.as_deref())
+                .chain(self.side_tabs.links()),
+        );
         for (group, ix, tab) in &tabs {
             if tab.link.as_ref().is_some_and(|l| lone.contains(l)) {
                 if let Some(slot) = self.tab_slot(*group, *ix) {
@@ -206,6 +213,7 @@ impl Workspace {
         for (group, ix, path) in moves {
             self.follow_in(group, ix, &path, cx);
         }
+        self.sync_side_keeps(cx);
     }
 
     /// Tab `ix` of group `group` opens `path` because a tab linked to it
@@ -277,10 +285,42 @@ impl Workspace {
     /// "Link with tab..." on tab `ix` of group `group`: the pick begins.
     pub(super) fn start_link_pick(&mut self, group: u64, ix: usize, cx: &mut Context<Self>) {
         self.stash_active_group();
+        self.linking.pick_side = None;
         self.linking.pick = Some((group, ix));
         self.linking.hover = None;
         self.linking.bounds.borrow_mut().clear();
         cx.notify();
+    }
+
+    /// "Link with tab..." on a sidebar pane's tab: the same pick, whose
+    /// press links the pane with the tab the pressed group shows
+    /// (`side-pane-own-note.mjs` `p04`).
+    pub(super) fn start_side_link_pick(&mut self, kind: &'static str, cx: &mut Context<Self>) {
+        self.stash_active_group();
+        self.linking.pick = None;
+        self.linking.pick_side = Some(kind);
+        self.linking.hover = None;
+        self.linking.bounds.borrow_mut().clear();
+        cx.notify();
+    }
+
+    /// Whether a pick is under way, from a tab or from a sidebar pane.
+    fn link_picking(&self) -> bool {
+        self.linking.pick.is_some() || self.linking.pick_side.is_some()
+    }
+
+    /// Pin's row on a linked tab or pane: the pin given to every tab and
+    /// every sidebar pane of `link` (`p06`).
+    pub(super) fn pin_whole_link(&mut self, link: &str, pinned: bool) {
+        self.stash_active_group();
+        for (g, i, t) in self.layout_tabs() {
+            if t.link.as_deref() == Some(link) {
+                if let Some(slot) = self.tab_slot(g, i) {
+                    slot.pinned = pinned;
+                }
+            }
+        }
+        self.side_tabs.pin_link(link, pinned);
     }
 
     /// "Unlink tab", or a click on the header's link icon: the one tab out
@@ -311,6 +351,7 @@ impl Workspace {
                 }
             }
         }
+        self.side_tabs.pin_link(&link, pinned);
     }
 
     // ----- the pick ----------------------------------------------------------
@@ -343,9 +384,11 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let target = self.link_pick_group_at(at, window);
-        let Some(source) = self.linking.pick.take() else {
+        let side = self.linking.pick_side.take();
+        let source = self.linking.pick.take();
+        if side.is_none() && source.is_none() {
             return;
-        };
+        }
         self.linking.hover = None;
         cx.notify();
         let Some(group) = target else {
@@ -357,18 +400,27 @@ impl Workspace {
             return;
         };
         let ix = self.groups[gi].active_tab;
-        if (group, ix) == source {
+        if Some((group, ix)) == source {
             return;
         }
-        let Some(target_link) = self.tab_slot(group, ix).map(|t| t.link.clone()) else {
+        let Some((target_link, file)) = self
+            .tab_slot(group, ix)
+            .map(|t| (t.link.clone(), Self::linked_file(t).map(str::to_string)))
+        else {
             return;
         };
         let link = joined_link(target_link.as_deref(), leaf_id);
         if let Some(t) = self.tab_slot(group, ix) {
             t.link = Some(link.clone());
         }
-        if let Some(t) = self.tab_slot(source.0, source.1) {
-            t.link = Some(link);
+        match (side, source) {
+            (Some(kind), _) => self.link_side_pane(kind, link, file, cx),
+            (None, Some(source)) => {
+                if let Some(t) = self.tab_slot(source.0, source.1) {
+                    t.link = Some(link);
+                }
+            }
+            (None, None) => {}
         }
     }
 
@@ -380,7 +432,9 @@ impl Workspace {
         window: Option<u64>,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
-        self.linking.pick?;
+        if !self.link_picking() {
+            return None;
+        }
         Some(
             deferred(
                 div()
@@ -414,7 +468,7 @@ impl Workspace {
         theme: &Theme,
     ) -> Option<gpui::AnyElement> {
         let accent = theme.tokens.interactive_accent;
-        if self.linking.pick.is_some() {
+        if self.link_picking() {
             let bounds = self.linking.bounds.clone();
             let record = canvas(
                 move |b, _, _| {
@@ -510,6 +564,7 @@ impl Workspace {
     pub(super) fn describe_linking(&self) -> Value {
         json!({
             "picking": self.linking.pick.map(|(g, i)| json!({"group": g, "tab": i})),
+            "picking_side": self.linking.pick_side,
             "hover": self.linking.hover,
             "icon_hover": self.linking.icon_hover.as_ref().map(|(g, i, l)| json!({"group": g, "tab": i, "link": l})),
         })

@@ -1,0 +1,10 @@
+// a comment
+let
+    Source = Csv.Document(File.Contents("C:\data.csv"), [Delimiter=",", Encoding=65001]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"Amount", type number}}),
+    /* block */
+    Filtered = Table.SelectRows(Typed, each [Amount] > 100 and [Region] <> null),
+    Added = Table.AddColumn(Filtered, "Double", each [Amount] * 2.5, Int64.Type)
+in
+    Added

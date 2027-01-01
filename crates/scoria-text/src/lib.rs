@@ -22,14 +22,17 @@ pub mod find;
 pub mod format;
 pub mod gutter;
 pub mod lists;
+pub mod marks;
+pub mod merge;
 mod plan;
 pub mod table;
 pub mod vim;
 pub mod wrap;
 
 pub use buffer::{
-    char_class, next_grapheme_boundary, prev_grapheme_boundary, Cursor, Cursors, EditKind,
-    FileText, Sel, TextBuffer,
+    ceil_grapheme_boundary, char_class, floor_grapheme_boundary, is_grapheme_boundary,
+    nearest_grapheme_boundary, next_grapheme_boundary, next_word_end, prev_grapheme_boundary,
+    prev_word_start, Cursor, Cursors, EditKind, FileText, Sel, Takes, TextBuffer,
 };
 pub use format::BlockInsert;
 pub use format::{LinePrefix, LinkSyntax};

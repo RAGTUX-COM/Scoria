@@ -169,7 +169,8 @@ pub const METHODS: &[MethodSpec] = &[
                 "text",
                 ParamType::Bool,
                 false,
-                "Include the open note's full text in `editor.text`. Default false.",
+                "Include the open note's full text in `editor.text`, and each group's in \
+                 `groups.items[].editor.text`. Default false.",
             ),
             p(
                 "rows",
@@ -270,7 +271,9 @@ pub const METHODS: &[MethodSpec] = &[
     ),
     m(
         "type",
-        "Type text into whatever is focused: the editor, a modal's input, or nothing.",
+        "Type text into whatever is focused: the editor, a modal's input, or nothing. The quick \
+         switcher ranks a typed query in the background: while `state.modal.pending` is true its \
+         rows are still those of an earlier text (Enter waits for the new ones).",
         &[p(
             "text",
             ParamType::Str,
@@ -516,6 +519,26 @@ pub const METHODS: &[MethodSpec] = &[
         ],
     ),
     m(
+        "a11y_tree",
+        "Return the accessibility tree the window last handed its platform: every node's role, \
+         name, value and states, nested, with the node that has the focus. Empty until \
+         assistive technology is listening.",
+        &[
+            p(
+                "raw",
+                ParamType::Bool,
+                false,
+                "Also return gpui's own dump under `raw`: the flat node table, and in a debug build the view and source line each node comes from. Default false.",
+            ),
+            p(
+                "window",
+                ParamType::Str,
+                false,
+                "Which window's tree: `main`, or a popout's id as `state.groups.windows` lists it. Default: the Settings window while it is up, else the window the active group is in.",
+            ),
+        ],
+    ),
+    m(
         "read_file",
         "Read a vault file's bytes as text, exactly as they are on disk.",
         &[p(
@@ -561,12 +584,39 @@ pub const METHODS: &[MethodSpec] = &[
     ),
     m(
         "notice_clear",
-        "Clear the status bar text, so the next command's notice is unambiguous.",
+        "Clear the status bar text and the passing notices, so the next command's notice is unambiguous.",
+        NONE,
+    ),
+    m(
+        "notice_action",
+        "Press a notice's button: the newest notice that has it, about `path` when given. \
+         `state.kept` lists unsaved edits their file cannot take and the actions each has. \
+         Answers `copy`, the vault path of the copy written, or null.",
+        &[
+            p(
+                "action",
+                ParamType::Str,
+                true,
+                "`copy` (Save a copy), `disk` (Use the version on disk) or `undo` (Undo).",
+            ),
+            p(
+                "path",
+                ParamType::Str,
+                false,
+                "The vault path of the file the edits were made in.",
+            ),
+        ],
+    ),
+    m(
+        "panic",
+        "Panic on the main thread, inside the window's update, to test what a crash leaves on \
+         disk: each unsaved text in a copy beside its file. No reply; the app is gone.",
         NONE,
     ),
     m(
         "quit",
-        "Quit the app. The reply is written before it exits.",
+        "Quit the app. The reply is written before it exits. An error, and no quit, when unsaved \
+         edits could be written neither to their file nor to a copy; a second call gives them up.",
         NONE,
     ),
 ];

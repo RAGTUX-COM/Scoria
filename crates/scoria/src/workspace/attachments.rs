@@ -26,7 +26,7 @@ pub(super) const OPEN_FILE_EXTENSIONS: [&str; 25] = [
 
 /// The download modal while it is up, and the note it was opened for.
 pub(super) struct DownloadsModal {
-    view: Entity<DownloadModal>,
+    pub(super) view: Entity<DownloadModal>,
     _subscription: Subscription,
     note: String,
 }
@@ -80,7 +80,7 @@ impl VaultState {
     ) -> Result<(String, Changes), String> {
         let setting = self.app().attachment_folder_path.clone();
         let mut folder = scoria_vault::ops::attachment_folder(setting.as_deref(), note);
-        let mut vault = self.vault.write().unwrap_or_else(|e| e.into_inner());
+        let mut vault = self.vault.write();
         // A setting that names a file, not a folder, puts the attachment at
         // the vault root (`Blocker.md`, 2026-10-18).
         if !folder.is_empty() && !vault.folders().contains(&folder) && vault.exists(&folder) {
@@ -351,6 +351,7 @@ impl Workspace {
         if urls.is_empty() {
             return self.report(att::NOTHING_TO_DOWNLOAD, cx);
         }
+        self.make_way(Modal::Downloads, window, cx);
         let view = cx.new(|cx| DownloadModal::new(urls, cx));
         let subscription =
             cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
@@ -372,7 +373,7 @@ impl Workspace {
         cx.notify();
     }
 
-    fn close_downloads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_downloads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let note = self.downloads.take().map(|d| d.note);
         if self.modal == Modal::Downloads {
             self.close_modal(window, cx);

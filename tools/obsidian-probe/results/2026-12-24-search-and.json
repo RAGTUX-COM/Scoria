@@ -1,0 +1,538 @@
+{
+ "probe": "search-and",
+ "startedAt": "2026-12-25T03:44:40.148Z",
+ "steps": {
+  "s00": {
+   "ok": true,
+   "state": {
+    "query": "",
+    "matchingCase": false,
+    "explainSearch": true,
+    "collapseAll": false,
+    "extraContext": false,
+    "sortOrder": "alphabetical"
+   },
+   "files": {
+    "n1.md": "foo\n",
+    "n2.md": "bar\n",
+    "n3.md": "and\n",
+    "n4.md": "foo bar\n",
+    "n5.md": "foo and\n",
+    "n6.md": "bar and\n",
+    "n7.md": "foo and bar\n",
+    "n8.md": "foo AND bar\n",
+    "n9.md": "baz\n",
+    "n10.md": "foo baz\n",
+    "n11.md": "bar baz\n",
+    "n12.md": "nothing of it\n",
+    "n13.md": "foo\n\nbar\n"
+   },
+   "ms": 826
+  },
+  "s01": {
+   "ok": true,
+   "foo": {
+    "typed": "foo",
+    "files": [
+     "n1",
+     "n4",
+     "n5",
+     "n7",
+     "n8",
+     "n10",
+     "n13"
+    ],
+    "count": "7 results",
+    "info": "Matches text: \"foo\"",
+    "empty": ""
+   },
+   "bar": {
+    "typed": "bar",
+    "files": [
+     "n2",
+     "n4",
+     "n6",
+     "n7",
+     "n8",
+     "n11",
+     "n13"
+    ],
+    "count": "7 results",
+    "info": "Matches text: \"bar\"",
+    "empty": ""
+   },
+   "and": {
+    "typed": "and",
+    "files": [
+     "n3",
+     "n5",
+     "n6",
+     "n7",
+     "n8"
+    ],
+    "count": "5 results",
+    "info": "Matches text: \"and\"",
+    "empty": ""
+   },
+   "AND": {
+    "typed": "AND",
+    "files": [
+     "n3",
+     "n5",
+     "n6",
+     "n7",
+     "n8"
+    ],
+    "count": "5 results",
+    "info": "Matches text: \"AND\"",
+    "empty": ""
+   },
+   "foo bar": {
+    "typed": "foo bar",
+    "files": [
+     "n4",
+     "n7",
+     "n8",
+     "n13"
+    ],
+    "count": "8 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo and bar": {
+    "typed": "foo and bar",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"and\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo AND bar": {
+    "typed": "foo AND bar",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo And bar": {
+    "typed": "foo And bar",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"And\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo \"and\" bar": {
+    "typed": "foo \"and\" bar",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Contains exact text: \"and\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo \"AND\" bar": {
+    "typed": "foo \"AND\" bar",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Contains exact text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "\"foo AND bar\"": {
+    "typed": "\"foo AND bar\"",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "2 results",
+    "info": "Contains exact text: \"foo AND bar\"",
+    "empty": ""
+   },
+   "foo AND": {
+    "typed": "foo AND",
+    "files": [
+     "n5",
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"",
+    "empty": ""
+   },
+   "AND foo": {
+    "typed": "AND foo",
+    "files": [
+     "n5",
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"AND\"Matches text: \"foo\"",
+    "empty": ""
+   },
+   "foo AND AND bar": {
+    "typed": "foo AND AND bar",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo OR bar": {
+    "typed": "foo OR bar",
+    "files": [
+     "n1",
+     "n2",
+     "n4",
+     "n5",
+     "n6",
+     "n7",
+     "n8",
+     "n10",
+     "n11",
+     "n13"
+    ],
+    "count": "14 results",
+    "info": "Match any of: Matches text: \"foo\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo AND bar OR baz": {
+    "typed": "foo AND bar OR baz",
+    "files": [
+     "n7",
+     "n8",
+     "n9",
+     "n10",
+     "n11"
+    ],
+    "count": "9 results",
+    "info": "Match any of: Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"bar\"Matches text: \"baz\"",
+    "empty": ""
+   },
+   "baz OR foo AND bar": {
+    "typed": "baz OR foo AND bar",
+    "files": [
+     "n7",
+     "n8",
+     "n9",
+     "n10",
+     "n11"
+    ],
+    "count": "9 results",
+    "info": "Match any of: Matches text: \"baz\"Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo bar OR baz": {
+    "typed": "foo bar OR baz",
+    "files": [
+     "n4",
+     "n7",
+     "n8",
+     "n9",
+     "n10",
+     "n11",
+     "n13"
+    ],
+    "count": "11 results",
+    "info": "Match any of: Match all of: Matches text: \"foo\"Matches text: \"bar\"Matches text: \"baz\"",
+    "empty": ""
+   },
+   "(foo OR baz) AND bar": {
+    "typed": "(foo OR baz) AND bar",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Match any of: Matches text: \"foo\"Matches text: \"baz\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo AND (bar OR baz)": {
+    "typed": "foo AND (bar OR baz)",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"Match any of: Matches text: \"bar\"Matches text: \"baz\"",
+    "empty": ""
+   },
+   "foo (bar OR baz)": {
+    "typed": "foo (bar OR baz)",
+    "files": [
+     "n4",
+     "n7",
+     "n8",
+     "n10",
+     "n13"
+    ],
+    "count": "10 results",
+    "info": "Match all of: Matches text: \"foo\"Match any of: Matches text: \"bar\"Matches text: \"baz\"",
+    "empty": ""
+   },
+   "(foo AND bar)": {
+    "typed": "(foo AND bar)",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo AND -bar": {
+    "typed": "foo AND -bar",
+    "files": [
+     "n5"
+    ],
+    "count": "2 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"Excluding: Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo -bar": {
+    "typed": "foo -bar",
+    "files": [
+     "n1",
+     "n5",
+     "n10"
+    ],
+    "count": "3 results",
+    "info": "Match all of: Matches text: \"foo\"Excluding: Matches text: \"bar\"",
+    "empty": ""
+   },
+   "-(foo AND bar)": {
+    "typed": "-(foo AND bar)",
+    "files": [
+     "n1",
+     "n2",
+     "n3",
+     "n4",
+     "n5",
+     "n6",
+     "n9",
+     "n10",
+     "n11",
+     "n12",
+     "n13"
+    ],
+    "count": "0 results",
+    "info": "Excluding: Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "-(foo bar)": {
+    "typed": "-(foo bar)",
+    "files": [
+     "n1",
+     "n2",
+     "n3",
+     "n5",
+     "n6",
+     "n9",
+     "n10",
+     "n11",
+     "n12"
+    ],
+    "count": "0 results",
+    "info": "Excluding: Match all of: Matches text: \"foo\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "line:(foo AND bar)": {
+    "typed": "line:(foo AND bar)",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match line: Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "line:(foo bar)": {
+    "typed": "line:(foo bar)",
+    "files": [
+     "n4",
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match line: Match all of: Matches text: \"foo\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "content:foo AND content:bar": {
+    "typed": "content:foo AND content:bar",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Match file content: Matches text: \"foo\"Matches text: \"AND\"Match file content: Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo OR AND bar": {
+    "typed": "foo OR AND bar",
+    "files": [
+     "n1",
+     "n4",
+     "n5",
+     "n6",
+     "n7",
+     "n8",
+     "n10",
+     "n13"
+    ],
+    "count": "13 results",
+    "info": "Match any of: Matches text: \"foo\"Match all of: Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo AND OR bar": {
+    "typed": "foo AND OR bar",
+    "files": [
+     "n2",
+     "n4",
+     "n5",
+     "n6",
+     "n7",
+     "n8",
+     "n11",
+     "n13"
+    ],
+    "count": "13 results",
+    "info": "Match any of: Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo AND \"bar\"": {
+    "typed": "foo AND \"bar\"",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"Contains exact text: \"bar\"",
+    "empty": ""
+   },
+   "foo AND /ba./": {
+    "typed": "foo AND /ba./",
+    "files": [
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches regex: /ba./",
+    "empty": ""
+   },
+   "foo (": {
+    "typed": "foo (",
+    "files": [],
+    "count": "0 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"\"",
+    "empty": "No matches found."
+   },
+   "fooANDbar": {
+    "typed": "fooANDbar",
+    "files": [],
+    "count": "0 results",
+    "info": "Matches text: \"fooANDbar\"",
+    "empty": "No matches found."
+   },
+   "(foo AND)": {
+    "typed": "(foo AND)",
+    "files": [
+     "n5",
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"",
+    "empty": ""
+   },
+   "foo AND )": {
+    "typed": "foo AND )path:",
+    "files": [
+     "n5",
+     "n7",
+     "n8"
+    ],
+    "count": "6 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"",
+    "empty": ""
+   },
+   "ms": 49461
+  },
+  "s02": {
+   "ok": true,
+   "and": {
+    "typed": "and",
+    "files": [
+     "n3",
+     "n5",
+     "n6",
+     "n7"
+    ],
+    "count": "4 results",
+    "info": "Matches text: \"and\"",
+    "empty": ""
+   },
+   "AND": {
+    "typed": "AND",
+    "files": [
+     "n8"
+    ],
+    "count": "1 result",
+    "info": "Matches text: \"AND\"",
+    "empty": ""
+   },
+   "foo AND bar": {
+    "typed": "foo AND bar",
+    "files": [
+     "n8"
+    ],
+    "count": "3 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo and bar": {
+    "typed": "foo and bar",
+    "files": [
+     "n7"
+    ],
+    "count": "3 results",
+    "info": "Match all of: Matches text: \"foo\"Matches text: \"and\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "foo \"AND\" bar": {
+    "typed": "foo \"AND\" bar",
+    "files": [
+     "n8"
+    ],
+    "count": "3 results",
+    "info": "Match all of: Matches text: \"foo\"Contains exact text: \"AND\"Matches text: \"bar\"",
+    "empty": ""
+   },
+   "ms": 6443
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.Ri9k - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "New tab - v.Ri9k - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T03:45:38.134Z"
+}

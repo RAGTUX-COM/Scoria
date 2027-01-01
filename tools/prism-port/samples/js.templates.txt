@@ -1,0 +1,13 @@
+import { html, css } from "lit";
+
+class Card extends LitElement {
+  static styles = css`:host { display: block; border: 1px solid ${unsafeCSS(color)}; }`;
+  render() {
+    return html`
+      <!-- a comment -->
+      <h2 @click=${this.toggle}>${this.title}</h2>
+      <p ?hidden=${!this.open}>&#169; ${year}</p>
+      <style>p { color: red; }</style>
+    `;
+  }
+}

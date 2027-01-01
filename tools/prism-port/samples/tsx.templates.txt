@@ -1,0 +1,10 @@
+const Row = styled.tr<{ odd: boolean }>`
+  background: ${(p) => (p.odd ? "#eee" : "#fff")};
+`;
+
+export const Table = ({ rows }: { rows: Item[] }): JSX.Element => (
+  <table>
+    {rows.map((r, i) => <Row odd={i % 2 === 1}>{sql`SELECT ${r.id}`}</Row>)}
+  </table>
+);
+const legacy = html`<em>${"x"}</em> for <b>${count}</b> items`;

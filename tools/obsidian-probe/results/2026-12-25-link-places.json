@@ -1,0 +1,4463 @@
+{
+ "probe": "link-places",
+ "startedAt": "2026-12-25T09:26:18.368Z",
+ "steps": {
+  "p01": {
+   "ok": true,
+   "external": {
+    "look": {
+     "cls": "external-link",
+     "tag": "A",
+     "href": "https://example.invalid/a",
+     "text": "site",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "copy": {
+     "menu": [
+      "Open link in default browser",
+      "---",
+      "Copy",
+      "---",
+      "Copy URL"
+     ],
+     "picked": true,
+     "opened": [],
+     "clipboard": "site",
+     "notices": [],
+     "modals": [],
+     "focus": "A.external-link in markdown",
+     "leaves": [
+      "Read.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "selected": "Words to select here.",
+    "copyWithSelection": {
+     "menu": [
+      "Open link in default browser",
+      "---",
+      "Copy",
+      "---",
+      "Copy URL"
+     ],
+     "picked": true,
+     "opened": [],
+     "clipboard": "site",
+     "notices": [],
+     "modals": [],
+     "focus": "A.external-link in markdown",
+     "leaves": [
+      "Read.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "selectionAfter": ""
+   },
+   "dangling": {
+    "look": {
+     "cls": "internal-link is-unresolved",
+     "tag": "A",
+     "href": "Nowhere",
+     "text": "Nowhere",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     }
+    ],
+    "copy": {
+     "menu": [
+      "Create this file",
+      "---",
+      "Copy"
+     ],
+     "picked": true,
+     "opened": [],
+     "clipboard": "Nowhere",
+     "notices": [],
+     "modals": [],
+     "focus": "A.internal-link is-unresolved in markdown",
+     "leaves": [
+      "Read.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "selected": "Words to select here.",
+    "copyWithSelection": {
+     "menu": [
+      "Create this file",
+      "---",
+      "Copy"
+     ],
+     "picked": true,
+     "opened": [],
+     "clipboard": "Nowhere",
+     "notices": [],
+     "modals": [],
+     "focus": "A.internal-link is-unresolved in markdown",
+     "leaves": [
+      "Read.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "selectionAfter": ""
+   },
+   "resolved": {
+    "look": {
+     "cls": "internal-link",
+     "tag": "A",
+     "href": "Other",
+     "text": "Other",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ],
+    "copy": {
+     "menu": [
+      "Open in new tab",
+      "Open to the right",
+      "Open in new window",
+      "---",
+      "Rename...",
+      "Move file to...",
+      "Bookmark...",
+      "---",
+      "Copy",
+      "---",
+      "Copy path",
+      "---",
+      "Open in default app",
+      "Show in system explorer",
+      "Reveal file in navigation"
+     ],
+     "picked": true,
+     "opened": [],
+     "clipboard": "Other",
+     "notices": [],
+     "modals": [],
+     "focus": "A.internal-link in markdown",
+     "leaves": [
+      "Read.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "selected": "Words to select here.",
+    "copyWithSelection": {
+     "menu": [
+      "Open in new tab",
+      "Open to the right",
+      "Open in new window",
+      "---",
+      "Rename...",
+      "Move file to...",
+      "Bookmark...",
+      "---",
+      "Copy",
+      "---",
+      "Copy path",
+      "---",
+      "Open in default app",
+      "Show in system explorer",
+      "Reveal file in navigation"
+     ],
+     "picked": true,
+     "opened": [],
+     "clipboard": "Other",
+     "notices": [],
+     "modals": [],
+     "focus": "A.internal-link in markdown",
+     "leaves": [
+      "Read.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "selectionAfter": ""
+   },
+   "mailto": {
+    "look": {
+     "cls": "external-link",
+     "tag": "A",
+     "href": "mailto:a@example.invalid",
+     "text": "mail",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "copy": {
+     "menu": [
+      "Open link in default browser",
+      "---",
+      "Copy",
+      "---",
+      "Copy URL"
+     ],
+     "picked": true,
+     "opened": [],
+     "clipboard": "mail",
+     "notices": [],
+     "modals": [],
+     "focus": "A.external-link in markdown",
+     "leaves": [
+      "Read.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "selected": "Words to select here.",
+    "copyWithSelection": {
+     "menu": [
+      "Open link in default browser",
+      "---",
+      "Copy",
+      "---",
+      "Copy URL"
+     ],
+     "picked": true,
+     "opened": [],
+     "clipboard": "mail",
+     "notices": [],
+     "modals": [],
+     "focus": "A.external-link in markdown",
+     "leaves": [
+      "Read.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "selectionAfter": ""
+   },
+   "words": null,
+   "wordsSelected": "Words to select here.",
+   "wordsMenuSelected": null,
+   "ms": 19604
+  },
+  "p02": {
+   "ok": true,
+   "markup": "<table class=\"table-editor\" tabindex=\"-1\">\n<thead>\n<tr>\n<th dir=\"ltr\"><div class=\"table-cell-wrapper\">a</div><div class=\"table-col-drag-handle\" data-ignore-swipe=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-grip-horizontal\"><circle cx=\"12\" cy=\"9\" r=\"1\"></circle><circle cx=\"19\" cy=\"9\" r=\"1\"></circle><circle cx=\"5\" cy=\"9\" r=\"1\"></circle><circle cx=\"12\" cy=\"15\" r=\"1\"></circle><circle cx=\"19\" cy=\"15\" r=\"1\"></circle><circle cx=\"5\" cy=\"15\" r=\"1\"></circle></svg></div><div class=\"table-row-drag-handle\" data-ignore-swipe=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-grip-vertical\"><circle cx=\"9\" cy=\"12\" r=\"1\"></circle><circle cx=\"9\" cy=\"5\" r=\"1\"></circle><circle cx=\"9\" cy=\"19\" r=\"1\"></circle><circle cx=\"15\" cy=\"12\" r=\"1\"></circle><circle cx=\"15\" cy=\"5\" r=\"1\"></circle><circle cx=\"15\" cy=\"19\" r=\"1\"></circle></svg></div></th>\n<th dir=\"ltr\"><div class=\"table-cell-wrapper\">b</div><div class=\"table-col-drag-handle\" data-ignore-swipe=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-grip-horizontal\"><circle cx=\"12\" cy=\"9\" r=\"1\"></circle><circle cx=\"19\" cy=\"9\" r=\"1\"></circle><circle cx=\"5\" cy=\"9\" r=\"1\"></circle><circle cx=\"12\" cy=\"15\" r=\"1\"></circle><circle cx=\"19\" cy=\"15\" r=\"1\"></circle><circle cx=\"5\" cy=\"15\" r=\"1\"></circle></svg></div></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td dir=\"ltr\"><div class=\"table-cell-wrapper\"><a href=\"https://example.invalid/cell\" class=\"external-link\" rel=\"noopener nofollow\" aria-label=\"https://example.invalid/cell\" data-tooltip-position=\"top\" target=\"_blank\">c</a></div><div class=\"table-row-drag-handle\" data-ignore-swipe=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-grip-vertical\"><circle cx=\"9\" cy=\"12\" r=\"1\"></circle><circle cx=\"9\" cy=\"5\" r=\"1\"></circle><circle cx=\"9\" cy=\"19\" r=\"1\"></circle><circle cx=\"15\" cy=\"12\" r=\"1\"></circle><circle cx=\"15\" cy=\"5\" r=\"1\"></circle><circle cx=\"15\" cy=\"19\" r=\"1\"></circl",
+   "externalLook": {
+    "cls": "external-link",
+    "tag": "A",
+    "href": "https://example.invalid/cell",
+    "text": "c",
+    "color": "rgb(166, 138, 249)",
+    "decoration": "underline",
+    "cursor": "pointer",
+    "weight": "400"
+   },
+   "goneLook": {
+    "cls": "internal-link is-unresolved",
+    "tag": "A",
+    "href": "Cell note",
+    "text": "Cell note",
+    "color": "rgb(166, 138, 249)",
+    "decoration": "underline",
+    "cursor": "pointer",
+    "weight": "400"
+   },
+   "thereLook": {
+    "cls": "internal-link",
+    "tag": "A",
+    "href": "Other",
+    "text": "Other",
+    "color": "rgb(166, 138, 249)",
+    "decoration": "underline",
+    "cursor": "pointer",
+    "weight": "400"
+   },
+   "external Open link in default browser": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy",
+     "---",
+     "Copy URL",
+     "---",
+     "---",
+     "Row",
+     "Column",
+     "---",
+     "Sort by column (A to Z)",
+     "Sort by column (Z to A)"
+    ],
+    "picked": true,
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "A.external-link in markdown",
+    "leaves": [
+     "Cell.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "cellAfter": {
+     "tag": "A",
+     "cls": "external-link",
+     "inTable": true,
+     "text": "c"
+    }
+   },
+   "external Copy": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy",
+     "---",
+     "Copy URL",
+     "---",
+     "---",
+     "Row",
+     "Column",
+     "---",
+     "Sort by column (A to Z)",
+     "Sort by column (Z to A)"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": "c",
+    "notices": [],
+    "modals": [],
+    "focus": "A.external-link in markdown",
+    "leaves": [
+     "Cell.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "cellAfter": {
+     "tag": "A",
+     "cls": "external-link",
+     "inTable": true,
+     "text": "c"
+    }
+   },
+   "external Copy URL": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy",
+     "---",
+     "Copy URL",
+     "---",
+     "---",
+     "Row",
+     "Column",
+     "---",
+     "Sort by column (A to Z)",
+     "Sort by column (Z to A)"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": "https://example.invalid/cell",
+    "notices": [
+     "URL copied to your clipboard"
+    ],
+    "modals": [],
+    "focus": "A.external-link in markdown",
+    "leaves": [
+     "Cell.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "cellAfter": {
+     "tag": "A",
+     "cls": "external-link",
+     "inTable": true,
+     "text": "c"
+    }
+   },
+   "goneCopy": {
+    "menu": [
+     "Create this file",
+     "---",
+     "Copy",
+     "---",
+     "---",
+     "Row",
+     "Column",
+     "---",
+     "Sort by column (A to Z)",
+     "Sort by column (Z to A)"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": "Cell note",
+    "notices": [],
+    "modals": [],
+    "focus": "A.internal-link is-unresolved in markdown",
+    "leaves": [
+     "Cell.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    }
+   },
+   "goneCreate": {
+    "menu": [
+     "Create this file",
+     "---",
+     "Copy",
+     "---",
+     "---",
+     "Row",
+     "Column",
+     "---",
+     "Sort by column (A to Z)",
+     "Sort by column (Z to A)"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.cm-content cm-lineWrapping in markdown",
+    "leaves": [
+     "Cell note.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    }
+   },
+   "made": [
+    "Cell note.md",
+    "Cell.md",
+    "Other.md",
+    "Props.md",
+    "Read.md",
+    "Refs.md",
+    "T.base"
+   ],
+   "thereMenu": [
+    {
+     "title": "Open in new tab",
+     "icon": "lucide-file-plus",
+     "section": "open"
+    },
+    {
+     "title": "Open to the right",
+     "icon": "lucide-separator-vertical",
+     "section": "open"
+    },
+    {
+     "title": "Open in new window",
+     "icon": "lucide-picture-in-picture-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Rename...",
+     "icon": "lucide-edit-3",
+     "section": "action"
+    },
+    {
+     "title": "Move file to...",
+     "icon": "lucide-folder-tree",
+     "section": "action"
+    },
+    {
+     "title": "Bookmark...",
+     "icon": "lucide-bookmark",
+     "section": "action"
+    },
+    "---",
+    {
+     "title": "Copy",
+     "icon": "lucide-copy",
+     "section": "clipboard"
+    },
+    "---",
+    "---",
+    {
+     "title": "Row",
+     "icon": "lucide-table",
+     "section": "table",
+     "submenu": true
+    },
+    {
+     "title": "Column",
+     "icon": "lucide-table",
+     "section": "table",
+     "submenu": true
+    },
+    "---",
+    {
+     "title": "Sort by column (A to Z)",
+     "icon": "lucide-arrow-down-az",
+     "section": "table-sort"
+    },
+    {
+     "title": "Sort by column (Z to A)",
+     "icon": "lucide-arrow-up-za",
+     "section": "table-sort"
+    },
+    "---",
+    {
+     "title": "Copy path",
+     "icon": "lucide-clipboard",
+     "section": null,
+     "submenu": true
+    },
+    "---",
+    {
+     "title": "Open in default app",
+     "icon": "lucide-arrow-up-right",
+     "section": "system"
+    },
+    {
+     "title": "Show in system explorer",
+     "icon": "lucide-arrow-up-right",
+     "section": "system"
+    },
+    {
+     "title": "Reveal file in navigation",
+     "icon": "lucide-folder-open",
+     "section": "system"
+    }
+   ],
+   "thereCopy": {
+    "menu": [
+     "Open in new tab",
+     "Open to the right",
+     "Open in new window",
+     "---",
+     "Rename...",
+     "Move file to...",
+     "Bookmark...",
+     "---",
+     "Copy",
+     "---",
+     "---",
+     "Row",
+     "Column",
+     "---",
+     "Sort by column (A to Z)",
+     "Sort by column (Z to A)",
+     "---",
+     "Copy path",
+     "---",
+     "Open in default app",
+     "Show in system explorer",
+     "Reveal file in navigation"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": "Other",
+    "notices": [],
+    "modals": [],
+    "focus": "A.internal-link in markdown",
+    "leaves": [
+     "Cell.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    }
+   },
+   "wordsMenu": [
+    {
+     "title": "Row",
+     "icon": "lucide-table",
+     "section": "table",
+     "submenu": true
+    },
+    {
+     "title": "Column",
+     "icon": "lucide-table",
+     "section": "table",
+     "submenu": true
+    },
+    "---",
+    {
+     "title": "Sort by column (A to Z)",
+     "icon": "lucide-arrow-down-az",
+     "section": "table-sort"
+    },
+    {
+     "title": "Sort by column (Z to A)",
+     "icon": "lucide-arrow-up-za",
+     "section": "table-sort"
+    }
+   ],
+   "click": {
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "A.external-link in markdown",
+    "leaves": [
+     "Cell.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    }
+   },
+   "afterClick": {
+    "tag": "A",
+    "cls": "external-link",
+    "inTable": true,
+    "text": "c"
+   },
+   "ctrlClick": {
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "A.external-link in markdown",
+    "leaves": [
+     "Cell.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    }
+   },
+   "ms": 27613
+  },
+  "p03": {
+   "ok": true,
+   "full-live": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 2
+      },
+      "to": {
+       "line": 2,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "https://example.invalid/reference",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 2
+      },
+      "to": {
+       "line": 2,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "collapsed-live": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 0
+      },
+      "to": {
+       "line": 4,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "https://example.invalid/reference",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 0
+      },
+      "to": {
+       "line": 4,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "shortcut-live": {
+    "menu": [
+     "Add link",
+     "Add external link",
+     "---",
+     "Format",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all"
+    ],
+    "open": null,
+    "copyUrl": null,
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 1
+      },
+      "to": {
+       "line": 6,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 1
+      },
+      "to": {
+       "line": 6,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "undefined-live": {
+    "menu": [
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all"
+    ],
+    "open": null,
+    "copyUrl": null,
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "note-live": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 2
+      },
+      "to": {
+       "line": 10,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "Other.md",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 2
+      },
+      "to": {
+       "line": 10,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [
+      "Cannot open location “Other.md”"
+     ],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [
+      "Cannot open location “Other.md”"
+     ],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "mail-live": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      "window.open: mailto:a@example.invalid"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 2
+      },
+      "to": {
+       "line": 12,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "mailto:a@example.invalid",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 2
+      },
+      "to": {
+       "line": 12,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [
+      "window.open: mailto:a@example.invalid"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [
+      "window.open: mailto:a@example.invalid"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "definition-live": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Edit link",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "https://example.invalid/reference",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "full-source": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 2
+      },
+      "to": {
+       "line": 2,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "https://example.invalid/reference",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 2
+      },
+      "to": {
+       "line": 2,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 2
+      },
+      "to": {
+       "line": 2,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 2
+      },
+      "to": {
+       "line": 2,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "collapsed-source": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 1
+      },
+      "to": {
+       "line": 4,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "https://example.invalid/reference",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 1
+      },
+      "to": {
+       "line": 4,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 1
+      },
+      "to": {
+       "line": 4,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 1
+      },
+      "to": {
+       "line": 4,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "shortcut-source": {
+    "menu": [
+     "Add link",
+     "Add external link",
+     "---",
+     "Format",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all"
+    ],
+    "open": null,
+    "copyUrl": null,
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 1
+      },
+      "to": {
+       "line": 6,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 1
+      },
+      "to": {
+       "line": 6,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "undefined-source": {
+    "menu": [
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all"
+    ],
+    "open": null,
+    "copyUrl": null,
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 2
+      },
+      "to": {
+       "line": 8,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 2
+      },
+      "to": {
+       "line": 8,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "note-source": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 2
+      },
+      "to": {
+       "line": 10,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "Other.md",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 2
+      },
+      "to": {
+       "line": 10,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 2
+      },
+      "to": {
+       "line": 10,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [
+      "Cannot open location “Other.md”"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 2
+      },
+      "to": {
+       "line": 10,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "mail-source": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      "window.open: mailto:a@example.invalid"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 2
+      },
+      "to": {
+       "line": 12,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "mailto:a@example.invalid",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 2
+      },
+      "to": {
+       "line": 12,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 2
+      },
+      "to": {
+       "line": 12,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [
+      "window.open: mailto:a@example.invalid"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 2
+      },
+      "to": {
+       "line": 12,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "definition-source": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Add link",
+     "Add external link",
+     "---",
+     "Edit link",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut (disabled)",
+     "Copy (disabled)",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     }
+    },
+    "copyUrl": {
+     "opened": [],
+     "clipboard": "https://example.invalid/reference",
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     }
+    },
+    "create": null,
+    "madeNow": [],
+    "click": {
+     "opened": [],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     }
+    },
+    "ctrlClick": {
+     "opened": [
+      "window.open: https://example.invalid/reference"
+     ],
+     "clipboard": null,
+     "notices": [],
+     "modals": [],
+     "focus": "DIV.cm-content cm-lineWrapping in markdown",
+     "leaves": [
+      "Refs.md*"
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     }
+    },
+    "madeByClicks": []
+   },
+   "ms": 169267
+  },
+  "p04": {
+   "ok": true,
+   "live values": {
+    "https": {
+     "link": "metadata-link-inner external-link -> https://example.invalid/p | https://example.invalid/p",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "http": {
+     "link": "metadata-link-inner external-link -> http://example.invalid/ | http://example.invalid/",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"http://example.invalid/\">http://example.invalid/</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "www": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">www.example.invalid</div>"
+    },
+    "mailto": {
+     "link": "metadata-link-inner external-link -> mailto:a@example.invalid | mailto:a@example.invalid",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:a@example.invalid\">mailto:a@example.invalid</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "mail": {
+     "link": "metadata-link-inner external-link -> mailto:a@example.invalid | a@example.invalid",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:a@example.invalid\">a@example.invalid</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "custom": {
+     "link": "metadata-link-inner external-link -> foo:bar | foo:bar",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"foo:bar\">foo:bar</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "js": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">javascript:alert(1)</div>"
+    },
+    "domain": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">example.invalid</div>"
+    },
+    "inside": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">see https://example.invalid/in here</div>"
+    },
+    "file": {
+     "link": "metadata-link-inner external-link -> file:///tmp/nothing | file:///tmp/nothing",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"file:///tmp/nothing\">file:///tmp/nothing</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "obs": {
+     "link": "metadata-link-inner external-link -> obsidian://open?file=Other | obsidian://open?file=Other",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"obsidian://open?file=Other\">obsidian://open?file=Other</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "upper": {
+     "link": "metadata-link-inner external-link -> HTTPS://example.invalid/UP | HTTPS://example.invalid/UP",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"HTTPS://example.invalid/UP\">HTTPS://example.invalid/UP</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "space": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/a b</div>"
+    },
+    "lead": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\"> https://example.invalid/lead</div>"
+    },
+    "wiki": {
+     "link": "metadata-link-inner internal-link -> Other | Other",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner internal-link\" data-href=\"Other\" draggable=\"true\">Other</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "md": {
+     "link": "metadata-link-inner external-link -> https://example.invalid/md | t",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/md\">t</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "plain": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">plain words</div>"
+    },
+    "data": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">data:text/plain,hi</div>"
+    },
+    "vb": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">vbscript:x</div>"
+    },
+    "tel": {
+     "link": "metadata-link-inner external-link -> tel:+123 | tel:+123",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"tel:+123\">tel:+123</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "about": {
+     "link": "metadata-link-inner external-link -> about:blank | about:blank",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"about:blank\">about:blank</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "drive": {
+     "link": "metadata-link-inner external-link -> C:\\x.exe | C:\\x.exe",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"C:\\x.exe\">C:\\x.exe</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "digit": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">1foo:bar</div>"
+    },
+    "at": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">a@b</div>"
+    },
+    "colon": {
+     "link": "metadata-link-inner external-link -> key:value | key:value",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"key:value\">key:value</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "short": {
+     "link": "metadata-link-inner external-link -> a:b | a:b",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"a:b\">a:b</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "bare": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">http:</div>"
+    },
+    "mdnote": {
+     "link": "metadata-link-inner internal-link -> Other.md | t",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner internal-link\" data-href=\"Other.md\" draggable=\"true\">t</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "list": {
+     "link": null,
+     "html": "<div class=\"multi-select-container\" tabindex=\"-1\"><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content external-link\" data-href=\"https://example.invalid/l1\">https://example.invalid/l1</div><div class=\"multi-select-pill-remove-button\"><svg/></div></div><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content\">plain</div><div class=\"multi-select-pill-remove-button\"><svg/></div></div><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-"
+    },
+    "num": {
+     "link": null,
+     "html": "<input class=\"metadata-input metadata-input-number\" inputmode=\"decimal\" step=\"any\" type=\"number\" placeholder=\"Empty\">"
+    }
+   },
+   "live look": {
+    "link": {
+     "cls": "metadata-link-inner external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/p",
+     "text": "https://example.invalid/p",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "wiki": {
+     "cls": "metadata-link-inner internal-link",
+     "tag": "DIV",
+     "href": "Other",
+     "text": "Other",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "plain": {
+     "cls": "metadata-property-key-input",
+     "tag": "INPUT",
+     "href": null,
+     "text": "",
+     "color": "rgb(179, 179, 179)",
+     "decoration": "none",
+     "cursor": "text",
+     "weight": "400"
+    },
+    "pill": {
+     "cls": "multi-select-pill-content external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/l1",
+     "text": "https://example.invalid/l1",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "flair": {
+     "html": "<div class=\"metadata-link-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-pencil\"></svg></div>",
+     "label": null,
+     "display": "flex",
+     "opacity": "0",
+     "color": "rgb(179, 179, 179)",
+     "box": {
+      "x": 1186,
+      "y": 203,
+      "w": 18,
+      "h": 18
+     }
+    },
+    "hovered": {
+     "cls": "metadata-link-inner external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/p",
+     "text": "https://example.invalid/p",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "flairHovered": {
+     "display": "flex",
+     "opacity": "0",
+     "color": "rgb(179, 179, 179)",
+     "box": {
+      "x": 1186,
+      "y": 203,
+      "w": 18,
+      "h": 18
+     }
+    }
+   },
+   "live click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live ctrl click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live middle click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+     "activeText": "Props - vault-link-places - Obsidian 1.15.1 (function () { var started = false; ",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live click flair": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [
+     "suggestion-container mod-property-value"
+    ],
+    "focus": "DIV.metadata-input-longtext in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-input-longtext",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/p</div>"
+    }
+   },
+   "live click beside": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [
+     "suggestion-container mod-property-value"
+    ],
+    "focus": "DIV.metadata-input-longtext in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-input-longtext",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/p</div>"
+    }
+   },
+   "live double click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live click mailto": {
+    "opened": [
+     "window.open: mailto:a@example.invalid"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "mailto:a@example.invalid",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live click www": "no element",
+   "live click js": "no element",
+   "live click custom": {
+    "opened": [
+     "window.open: foo:bar"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "foo:bar",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live click wiki": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.cm-content cm-lineWrapping in markdown",
+    "leaves": [
+     "Other.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "activeText": "Other.",
+     "value": "<div class=\"titlebar\"><div class=\"titlebar-inner\"><div class=\"titlebar-text\">Other - vault-link-places - Obsidian 1.15.1</div><div class=\"titlebar-button-container mod-left\"><div class=\"titlebar-button mod-logo\"><svg/><svg/></div></div><div class=\"titlebar-button-container mod-right\"><div class=\"titlebar-button mod-minimize\" aria-label=\"Minimize\"><svg/></div><div class=\"titlebar-button mod-maximiz"
+    }
+   },
+   "live click pill": {
+    "opened": [
+     "window.open: https://example.invalid/l1"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.multi-select-pill in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.multi-select-pill",
+     "activeText": "https://example.invalid/l1",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live ctrl click pill": {
+    "opened": [
+     "window.open: https://example.invalid/l1"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.multi-select-pill in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.multi-select-pill",
+     "activeText": "https://example.invalid/l1",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live menu link": [
+    {
+     "title": "Open link in default browser",
+     "icon": "lucide-globe-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Copy URL",
+     "icon": "lucide-link",
+     "section": "info"
+    }
+   ],
+   "live menu beside": null,
+   "live menu pill": [
+    {
+     "title": "Open link in default browser",
+     "icon": "lucide-globe-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Copy URL",
+     "icon": "lucide-link",
+     "section": "info"
+    },
+    "---",
+    {
+     "title": "Edit",
+     "icon": "lucide-edit-3",
+     "section": "action-primary"
+    },
+    {
+     "title": "Copy",
+     "icon": "lucide-copy",
+     "section": "action-primary"
+    },
+    {
+     "title": "Remove from list",
+     "icon": "lucide-trash-2",
+     "section": "action-primary"
+    }
+   ],
+   "live menu plain": null,
+   "live pick Open link in default browser": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy URL"
+    ],
+    "picked": true,
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "live pick Copy URL": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy URL"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": "https://example.invalid/p",
+    "notices": [
+     "URL copied to your clipboard"
+    ],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "bytesAfterLive": "unchanged",
+   "reading values": {
+    "https": {
+     "link": "metadata-link-inner external-link -> https://example.invalid/p | https://example.invalid/p",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "http": {
+     "link": "metadata-link-inner external-link -> http://example.invalid/ | http://example.invalid/",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"http://example.invalid/\">http://example.invalid/</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "www": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">www.example.invalid</div>"
+    },
+    "mailto": {
+     "link": "metadata-link-inner external-link -> mailto:a@example.invalid | mailto:a@example.invalid",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:a@example.invalid\">mailto:a@example.invalid</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "mail": {
+     "link": "metadata-link-inner external-link -> mailto:a@example.invalid | a@example.invalid",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:a@example.invalid\">a@example.invalid</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "custom": {
+     "link": "metadata-link-inner external-link -> foo:bar | foo:bar",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"foo:bar\">foo:bar</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "js": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">javascript:alert(1)</div>"
+    },
+    "domain": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">example.invalid</div>"
+    },
+    "inside": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">see https://example.invalid/in here</div>"
+    },
+    "file": {
+     "link": "metadata-link-inner external-link -> file:///tmp/nothing | file:///tmp/nothing",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"file:///tmp/nothing\">file:///tmp/nothing</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "obs": {
+     "link": "metadata-link-inner external-link -> obsidian://open?file=Other | obsidian://open?file=Other",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"obsidian://open?file=Other\">obsidian://open?file=Other</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "upper": {
+     "link": "metadata-link-inner external-link -> HTTPS://example.invalid/UP | HTTPS://example.invalid/UP",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"HTTPS://example.invalid/UP\">HTTPS://example.invalid/UP</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "space": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/a b</div>"
+    },
+    "lead": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\"> https://example.invalid/lead</div>"
+    },
+    "wiki": {
+     "link": "metadata-link-inner internal-link -> Other | Other",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner internal-link\" data-href=\"Other\" draggable=\"true\">Other</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "md": {
+     "link": "metadata-link-inner external-link -> https://example.invalid/md | t",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/md\">t</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "plain": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">plain words</div>"
+    },
+    "data": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">data:text/plain,hi</div>"
+    },
+    "vb": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">vbscript:x</div>"
+    },
+    "tel": {
+     "link": "metadata-link-inner external-link -> tel:+123 | tel:+123",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"tel:+123\">tel:+123</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "about": {
+     "link": "metadata-link-inner external-link -> about:blank | about:blank",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"about:blank\">about:blank</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "drive": {
+     "link": "metadata-link-inner external-link -> C:\\x.exe | C:\\x.exe",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"C:\\x.exe\">C:\\x.exe</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "digit": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">1foo:bar</div>"
+    },
+    "at": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">a@b</div>"
+    },
+    "colon": {
+     "link": "metadata-link-inner external-link -> key:value | key:value",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"key:value\">key:value</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "short": {
+     "link": "metadata-link-inner external-link -> a:b | a:b",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"a:b\">a:b</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "bare": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">http:</div>"
+    },
+    "mdnote": {
+     "link": "metadata-link-inner internal-link -> Other.md | t",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner internal-link\" data-href=\"Other.md\" draggable=\"true\">t</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "list": {
+     "link": null,
+     "html": "<div class=\"multi-select-container\" tabindex=\"-1\"><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content external-link\" data-href=\"https://example.invalid/l1\">https://example.invalid/l1</div><div class=\"multi-select-pill-remove-button\"><svg/></div></div><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content\">plain</div><div class=\"multi-select-pill-remove-button\"><svg/></div></div><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-"
+    },
+    "num": {
+     "link": null,
+     "html": "<input class=\"metadata-input metadata-input-number\" inputmode=\"decimal\" step=\"any\" type=\"number\" placeholder=\"Empty\">"
+    }
+   },
+   "reading look": {
+    "link": {
+     "cls": "metadata-link-inner external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/p",
+     "text": "https://example.invalid/p",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "wiki": {
+     "cls": "metadata-link-inner internal-link",
+     "tag": "DIV",
+     "href": "Other",
+     "text": "Other",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "plain": {
+     "cls": "metadata-property-key-input",
+     "tag": "INPUT",
+     "href": null,
+     "text": "",
+     "color": "rgb(179, 179, 179)",
+     "decoration": "none",
+     "cursor": "text",
+     "weight": "400"
+    },
+    "pill": {
+     "cls": "multi-select-pill-content external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/l1",
+     "text": "https://example.invalid/l1",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "flair": {
+     "html": "<div class=\"metadata-link-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-pencil\"></svg></div>",
+     "label": null,
+     "display": "flex",
+     "opacity": "0",
+     "color": "rgb(179, 179, 179)",
+     "box": {
+      "x": 1186,
+      "y": 203.1,
+      "w": 18,
+      "h": 18
+     }
+    },
+    "hovered": {
+     "cls": "metadata-link-inner external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/p",
+     "text": "https://example.invalid/p",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "flairHovered": {
+     "display": "flex",
+     "opacity": "0",
+     "color": "rgb(179, 179, 179)",
+     "box": {
+      "x": 1186,
+      "y": 203.1,
+      "w": 18,
+      "h": 18
+     }
+    }
+   },
+   "reading click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading ctrl click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading middle click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+     "activeText": "Props - vault-link-places - Obsidian 1.15.1 (function () { var started = false; ",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading click flair": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [
+     "suggestion-container mod-property-value"
+    ],
+    "focus": "DIV.metadata-input-longtext in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-input-longtext",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/p</div>"
+    }
+   },
+   "reading click beside": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [
+     "suggestion-container mod-property-value"
+    ],
+    "focus": "DIV.metadata-input-longtext in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-input-longtext",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/p</div>"
+    }
+   },
+   "reading double click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading click mailto": {
+    "opened": [
+     "window.open: mailto:a@example.invalid"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "mailto:a@example.invalid",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading click www": "no element",
+   "reading click js": "no element",
+   "reading click custom": {
+    "opened": [
+     "window.open: foo:bar"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "foo:bar",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading click wiki": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists sh in markdown",
+    "leaves": [
+     "Other.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.markdown-preview-view markdown-rendered node-insert-event is-readable-line-width",
+     "activeText": "OtherPropertiesAdd propertyOther.",
+     "value": "<div class=\"titlebar\"><div class=\"titlebar-inner\"><div class=\"titlebar-text\">Other - vault-link-places - Obsidian 1.15.1</div><div class=\"titlebar-button-container mod-left\"><div class=\"titlebar-button mod-logo\"><svg/><svg/></div></div><div class=\"titlebar-button-container mod-right\"><div class=\"titlebar-button mod-minimize\" aria-label=\"Minimize\"><svg/></div><div class=\"titlebar-button mod-maximiz"
+    }
+   },
+   "reading click pill": {
+    "opened": [
+     "window.open: https://example.invalid/l1"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.multi-select-pill in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.multi-select-pill",
+     "activeText": "https://example.invalid/l1",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading ctrl click pill": {
+    "opened": [
+     "window.open: https://example.invalid/l1"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.multi-select-pill in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.multi-select-pill",
+     "activeText": "https://example.invalid/l1",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading menu link": [
+    {
+     "title": "Open link in default browser",
+     "icon": "lucide-globe-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Copy URL",
+     "icon": "lucide-link",
+     "section": "info"
+    }
+   ],
+   "reading menu beside": null,
+   "reading menu pill": [
+    {
+     "title": "Open link in default browser",
+     "icon": "lucide-globe-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Copy URL",
+     "icon": "lucide-link",
+     "section": "info"
+    },
+    "---",
+    {
+     "title": "Edit",
+     "icon": "lucide-edit-3",
+     "section": "action-primary"
+    },
+    {
+     "title": "Copy",
+     "icon": "lucide-copy",
+     "section": "action-primary"
+    },
+    {
+     "title": "Remove from list",
+     "icon": "lucide-trash-2",
+     "section": "action-primary"
+    }
+   ],
+   "reading menu plain": null,
+   "reading pick Open link in default browser": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy URL"
+    ],
+    "picked": true,
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "reading pick Copy URL": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy URL"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": "https://example.invalid/p",
+    "notices": [
+     "URL copied to your clipboard"
+    ],
+    "modals": [],
+    "focus": "DIV.metadata-property in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "bytesAfterReading": "unchanged",
+   "pane values": {
+    "https": {
+     "link": "metadata-link-inner external-link -> https://example.invalid/p | https://example.invalid/p",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "http": {
+     "link": "metadata-link-inner external-link -> http://example.invalid/ | http://example.invalid/",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"http://example.invalid/\">http://example.invalid/</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "www": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">www.example.invalid</div>"
+    },
+    "mailto": {
+     "link": "metadata-link-inner external-link -> mailto:a@example.invalid | mailto:a@example.invalid",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:a@example.invalid\">mailto:a@example.invalid</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "mail": {
+     "link": "metadata-link-inner external-link -> mailto:a@example.invalid | a@example.invalid",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:a@example.invalid\">a@example.invalid</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "custom": {
+     "link": "metadata-link-inner external-link -> foo:bar | foo:bar",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"foo:bar\">foo:bar</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "js": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">javascript:alert(1)</div>"
+    },
+    "domain": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">example.invalid</div>"
+    },
+    "inside": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">see https://example.invalid/in here</div>"
+    },
+    "file": {
+     "link": "metadata-link-inner external-link -> file:///tmp/nothing | file:///tmp/nothing",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"file:///tmp/nothing\">file:///tmp/nothing</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "obs": {
+     "link": "metadata-link-inner external-link -> obsidian://open?file=Other | obsidian://open?file=Other",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"obsidian://open?file=Other\">obsidian://open?file=Other</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "upper": {
+     "link": "metadata-link-inner external-link -> HTTPS://example.invalid/UP | HTTPS://example.invalid/UP",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"HTTPS://example.invalid/UP\">HTTPS://example.invalid/UP</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "space": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/a b</div>"
+    },
+    "lead": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\"> https://example.invalid/lead</div>"
+    },
+    "wiki": {
+     "link": "metadata-link-inner internal-link -> Other | Other",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner internal-link\" data-href=\"Other\" draggable=\"true\">Other</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "md": {
+     "link": "metadata-link-inner external-link -> https://example.invalid/md | t",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/md\">t</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "plain": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">plain words</div>"
+    },
+    "data": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">data:text/plain,hi</div>"
+    },
+    "vb": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">vbscript:x</div>"
+    },
+    "tel": {
+     "link": "metadata-link-inner external-link -> tel:+123 | tel:+123",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"tel:+123\">tel:+123</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "about": {
+     "link": "metadata-link-inner external-link -> about:blank | about:blank",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"about:blank\">about:blank</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "drive": {
+     "link": "metadata-link-inner external-link -> C:\\x.exe | C:\\x.exe",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"C:\\x.exe\">C:\\x.exe</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "digit": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">1foo:bar</div>"
+    },
+    "at": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">a@b</div>"
+    },
+    "colon": {
+     "link": "metadata-link-inner external-link -> key:value | key:value",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"key:value\">key:value</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "short": {
+     "link": "metadata-link-inner external-link -> a:b | a:b",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"a:b\">a:b</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "bare": {
+     "link": null,
+     "html": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">http:</div>"
+    },
+    "mdnote": {
+     "link": "metadata-link-inner internal-link -> Other.md | t",
+     "html": "<div class=\"metadata-link\"><div class=\"metadata-link-inner internal-link\" data-href=\"Other.md\" draggable=\"true\">t</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    },
+    "list": {
+     "link": null,
+     "html": "<div class=\"multi-select-container\" tabindex=\"-1\"><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content external-link\" data-href=\"https://example.invalid/l1\">https://example.invalid/l1</div><div class=\"multi-select-pill-remove-button\"><svg/></div></div><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content\">plain</div><div class=\"multi-select-pill-remove-button\"><svg/></div></div><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-"
+    },
+    "num": {
+     "link": null,
+     "html": "<input class=\"metadata-input metadata-input-number\" inputmode=\"decimal\" step=\"any\" type=\"number\" placeholder=\"Empty\">"
+    }
+   },
+   "pane look": {
+    "link": {
+     "cls": "metadata-link-inner external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/p",
+     "text": "https://example.invalid/p",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "wiki": {
+     "cls": "metadata-link-inner internal-link",
+     "tag": "DIV",
+     "href": "Other",
+     "text": "Other",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "plain": {
+     "cls": "metadata-property-key-input",
+     "tag": "INPUT",
+     "href": null,
+     "text": "",
+     "color": "rgb(179, 179, 179)",
+     "decoration": "none",
+     "cursor": "text",
+     "weight": "400"
+    },
+    "pill": {
+     "cls": "multi-select-pill-content external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/l1",
+     "text": "https://example.invalid/l1",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "flair": {
+     "html": "<div class=\"metadata-link-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-pencil\"></svg></div>",
+     "label": null,
+     "display": "flex",
+     "opacity": "0",
+     "color": "rgb(179, 179, 179)",
+     "box": {
+      "x": 1427.9,
+      "y": 45,
+      "w": 18,
+      "h": 18
+     }
+    },
+    "hovered": {
+     "cls": "metadata-link-inner external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/p",
+     "text": "https://example.invalid/p",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "flairHovered": {
+     "display": "flex",
+     "opacity": "0",
+     "color": "rgb(179, 179, 179)",
+     "box": {
+      "x": 1419.9,
+      "y": 57,
+      "w": 18,
+      "h": 18
+     }
+    }
+   },
+   "pane click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane ctrl click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane middle click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+     "activeText": "Props - vault-link-places - Obsidian 1.15.1 (function () { var started = false; ",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane click flair": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [
+     "suggestion-container mod-property-value"
+    ],
+    "focus": "DIV.metadata-input-longtext in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-input-longtext",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/p</div>"
+    }
+   },
+   "pane click beside": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane double click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane click mailto": {
+    "opened": [
+     "window.open: mailto:a@example.invalid"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "mailto:a@example.invalid",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane click www": "no element",
+   "pane click js": "no element",
+   "pane click custom": {
+    "opened": [
+     "window.open: foo:bar"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "foo:bar",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane click wiki": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.cm-content cm-lineWrapping in markdown",
+    "leaves": [
+     "Other.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "activeText": "Other.",
+     "value": "<div class=\"titlebar\"><div class=\"titlebar-inner\"><div class=\"titlebar-text\">Other - vault-link-places - Obsidian 1.15.1</div><div class=\"titlebar-button-container mod-left\"><div class=\"titlebar-button mod-logo\"><svg/><svg/></div></div><div class=\"titlebar-button-container mod-right\"><div class=\"titlebar-button mod-minimize\" aria-label=\"Minimize\"><svg/></div><div class=\"titlebar-button mod-maximiz"
+    }
+   },
+   "pane click pill": {
+    "opened": [
+     "window.open: https://example.invalid/l1"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.multi-select-pill in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.multi-select-pill",
+     "activeText": "https://example.invalid/l1",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane ctrl click pill": {
+    "opened": [
+     "window.open: https://example.invalid/l1"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.multi-select-pill in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.multi-select-pill",
+     "activeText": "https://example.invalid/l1",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane menu link": [
+    {
+     "title": "Open link in default browser",
+     "icon": "lucide-globe-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Copy URL",
+     "icon": "lucide-link",
+     "section": "info"
+    }
+   ],
+   "pane menu beside": [
+    {
+     "title": "Open link in default browser",
+     "icon": "lucide-globe-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Copy URL",
+     "icon": "lucide-link",
+     "section": "info"
+    }
+   ],
+   "pane menu pill": [
+    {
+     "title": "Open link in default browser",
+     "icon": "lucide-globe-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Copy URL",
+     "icon": "lucide-link",
+     "section": "info"
+    },
+    "---",
+    {
+     "title": "Edit",
+     "icon": "lucide-edit-3",
+     "section": "action-primary"
+    },
+    {
+     "title": "Copy",
+     "icon": "lucide-copy",
+     "section": "action-primary"
+    },
+    {
+     "title": "Remove from list",
+     "icon": "lucide-trash-2",
+     "section": "action-primary"
+    }
+   ],
+   "pane menu plain": null,
+   "pane pick Open link in default browser": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy URL"
+    ],
+    "picked": true,
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.metadata-property in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "pane pick Copy URL": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy URL"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": "https://example.invalid/p",
+    "notices": [
+     "URL copied to your clipboard"
+    ],
+    "modals": [],
+    "focus": "DIV.metadata-property in file-properties",
+    "leaves": [
+     "Props.md"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-property",
+     "activeText": "https://example.invalid/p",
+     "value": "<div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div>"
+    }
+   },
+   "bytesAfterPane": "unchanged",
+   "ms": 88192
+  },
+  "p05": {
+   "ok": true,
+   "headers": [
+    "file name",
+    "https",
+    "www",
+    "js",
+    "wiki",
+    "plain",
+    "mailto",
+    "md",
+    "list",
+    "made",
+    "http"
+   ],
+   "cells": {
+    "file name": "<div class=\"bases-table-cell bases-rendered-value markdown-rendered\"><span class=\"internal-link\" data-href=\"Props.md\" draggable=\"true\">Props</span></div>",
+    "https": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div></div>",
+    "www": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">www.example.invalid</div></div>",
+    "js": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">javascript:alert(1)</div></div>",
+    "wiki": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner internal-link\" data-href=\"Other\" draggable=\"true\">Other</div><div class=\"metadata-link-flair\"><svg/></div></div></div>",
+    "plain": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">plain words</div></div>",
+    "mailto": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:a@example.invalid\">mailto:a@example.invalid</div><div class=\"metadata-link-flair\"><svg/></div></div></div>",
+    "md": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/md\">t</div><div class=\"metadata-link-flair\"><svg/></div></div></div>",
+    "list": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"multitext\"><div class=\"multi-select-container\" tabindex=\"-1\"><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content external-link\" data-href=\"https://example.invalid/l1\">https://example.invalid/l1</div><div class=\"multi-select-pill-remove-button\"><svg/></div></div><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content\">plain</div><div class=\"multi-s",
+    "made": "<div class=\"bases-table-cell bases-rendered-value\" data-property-type=\"text\"><a class=\"external-link\" target=\"_blank\" rel=\"noopener\" href=\"https://example.invalid/f\">shown</a></div>",
+    "http": "<div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"http://example.invalid/\">http://example.invalid/</div><div class=\"metadata-link-flair\"><svg/></div></div></div>"
+   },
+   "look": {
+    "link": {
+     "cls": "metadata-link-inner external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/p",
+     "text": "https://example.invalid/p",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "wiki": {
+     "cls": "metadata-link-inner internal-link",
+     "tag": "DIV",
+     "href": "Other",
+     "text": "Other",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "name": {
+     "cls": "internal-link",
+     "tag": "SPAN",
+     "href": "Props.md",
+     "text": "Props",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "plain": {
+     "cls": "bases-table-cell bases-metadata-value metadata-property-value",
+     "tag": "DIV",
+     "href": null,
+     "text": "plain words",
+     "color": "rgb(218, 218, 218)",
+     "decoration": "none",
+     "cursor": "auto",
+     "weight": "400"
+    },
+    "formula": {
+     "cls": "external-link",
+     "tag": "A",
+     "href": "https://example.invalid/f",
+     "text": "shown",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    },
+    "hovered": {
+     "cls": "metadata-link-inner external-link",
+     "tag": "DIV",
+     "href": "https://example.invalid/p",
+     "text": "https://example.invalid/p",
+     "color": "rgb(166, 138, 249)",
+     "decoration": "underline",
+     "cursor": "pointer",
+     "weight": "400"
+    }
+   },
+   "click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.bases-table-container node-insert-event in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.bases-table-container node-insert-event",
+     "activeText": "Propshttps://example.invalid/pwww.example.invalidjavascript:alert(1)Otherplain w",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div></div",
+     "selected": 0
+    }
+   },
+   "ctrl click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.bases-table-container node-insert-event in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.bases-table-container node-insert-event",
+     "activeText": "Propshttps://example.invalid/pwww.example.invalidjavascript:alert(1)Otherplain w",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div></div",
+     "selected": 0
+    }
+   },
+   "middle click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.bases-table-container node-insert-event in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.bases-table-container node-insert-event",
+     "activeText": "Propshttps://example.invalid/pwww.example.invalidjavascript:alert(1)Otherplain w",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div></div",
+     "selected": 0
+    }
+   },
+   "click beside": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [
+     "suggestion-container mod-property-value"
+    ],
+    "focus": "DIV.metadata-input-longtext in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-input-longtext",
+     "activeText": "https://example.invalid/p",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/p</div></div>",
+     "selected": 0
+    }
+   },
+   "double click": {
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.bases-table-container node-insert-event in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.bases-table-container node-insert-event",
+     "activeText": "Propshttps://example.invalid/pwww.example.invalidjavascript:alert(1)Otherplain w",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div></div",
+     "selected": 0
+    }
+   },
+   "double click beside": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [
+     "suggestion-container mod-property-value"
+    ],
+    "focus": "DIV.metadata-input-longtext in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.metadata-input-longtext",
+     "activeText": "https://example.invalid/p",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-input-longtext\" placeholder=\"Empty\" contenteditable=\"true\" spellcheck=\"true\" tabindex=\"0\">https://example.invalid/p</div></div>",
+     "selected": 0
+    }
+   },
+   "click mailto": {
+    "opened": [
+     "window.open: mailto:a@example.invalid"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.bases-table-container node-insert-event in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "DIV.bases-table-container node-insert-event",
+     "activeText": "Propshttps://example.invalid/pwww.example.invalidjavascript:alert(1)Otherplain w",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div></div",
+     "selected": 0
+    }
+   },
+   "click www": "no element",
+   "click js": "no element",
+   "click wiki": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.cm-content cm-lineWrapping in markdown",
+    "leaves": [
+     "Other.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "activeText": "Other.",
+     "cell": null,
+     "selected": 0
+    }
+   },
+   "click list": {
+    "opened": [
+     "window.open: https://example.invalid/f"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "A.external-link in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "A.external-link",
+     "activeText": "shown",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div></div",
+     "selected": 0
+    }
+   },
+   "click formula": {
+    "opened": [
+     "window.open: https://example.invalid/f"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "A.external-link in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null,
+    "state": {
+     "active": "A.external-link",
+     "activeText": "shown",
+     "cell": "bases-td | <div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"https://example.invalid/p\">https://example.invalid/p</div><div class=\"metadata-link-flair\"><svg/></div></div></div",
+     "selected": 0
+    }
+   },
+   "click name": {
+    "opened": [],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.cm-content cm-lineWrapping in markdown",
+    "leaves": [
+     "Props.md*"
+    ],
+    "caret": {
+     "from": {
+      "line": 35,
+      "ch": 0
+     },
+     "to": {
+      "line": 35,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "state": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "activeText": "Body.",
+     "cell": null,
+     "selected": 0
+    }
+   },
+   "menu link": [
+    {
+     "title": "Open link in default browser",
+     "icon": "lucide-globe-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Copy URL",
+     "icon": "lucide-link",
+     "section": "info"
+    }
+   ],
+   "menu beside": null,
+   "menu plain": null,
+   "menu wiki": [
+    {
+     "title": "Open in new tab",
+     "icon": "lucide-file-plus",
+     "section": "open"
+    },
+    {
+     "title": "Open to the right",
+     "icon": "lucide-separator-vertical",
+     "section": "open"
+    },
+    {
+     "title": "Open in new window",
+     "icon": "lucide-picture-in-picture-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Rename...",
+     "icon": "lucide-edit-3",
+     "section": "action"
+    },
+    {
+     "title": "Move file to...",
+     "icon": "lucide-folder-tree",
+     "section": "action"
+    },
+    {
+     "title": "Bookmark...",
+     "icon": "lucide-bookmark",
+     "section": "action"
+    },
+    "---",
+    {
+     "title": "Copy path",
+     "icon": "lucide-clipboard",
+     "section": null,
+     "submenu": true
+    },
+    "---",
+    "---",
+    {
+     "title": "Open in default app",
+     "icon": "lucide-arrow-up-right",
+     "section": "system"
+    },
+    {
+     "title": "Show in system explorer",
+     "icon": "lucide-arrow-up-right",
+     "section": "system"
+    },
+    {
+     "title": "Reveal file in navigation",
+     "icon": "lucide-folder-open",
+     "section": "system"
+    }
+   ],
+   "pick Open link in default browser": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy URL"
+    ],
+    "picked": true,
+    "opened": [
+     "window.open: https://example.invalid/p"
+    ],
+    "clipboard": null,
+    "notices": [],
+    "modals": [],
+    "focus": "DIV.bases-table-container node-insert-event in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null
+   },
+   "pick Copy URL": {
+    "menu": [
+     "Open link in default browser",
+     "---",
+     "Copy URL"
+    ],
+    "picked": true,
+    "opened": [],
+    "clipboard": "https://example.invalid/p",
+    "notices": [
+     "URL copied to your clipboard"
+    ],
+    "modals": [],
+    "focus": "DIV.bases-table-container node-insert-event in bases",
+    "leaves": [
+     "T.base*"
+    ],
+    "caret": null
+   },
+   "bytesAfter": "unchanged",
+   "ms": 38784
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "T - vault-link-places - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "stubs": {
+  "stub": true,
+  "here": true
+ },
+ "windowAtEnd": {
+  "title": "T - vault-link-places - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T09:28:26.622Z"
+}

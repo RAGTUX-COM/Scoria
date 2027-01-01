@@ -728,6 +728,21 @@ fn a_group_order_hides_the_groups_it_does_not_name() {
     assert!(flat.all_groups.is_empty());
 }
 
+/// `groupOrder: []` shows no group and no row, and the panel still lists
+/// every group (observed on 1.15.1, `2026-12-24-bases-cell-escape.json`, s05).
+#[test]
+fn an_empty_group_order_shows_nothing() {
+    let rows = vec![
+        note("A", &[("status", Value::str("todo"))], &[]),
+        note("B", &[], &[]),
+    ];
+    let yaml = "views:\n  - type: table\n    name: V\n    groupBy:\n      property: status\n    groupOrder: []\n    order:\n      - file.name\n";
+    let table = table::build(&base(yaml), 0, &env(rows));
+    assert!(table.groups.is_empty());
+    assert!(table.rows.is_empty());
+    assert_eq!(table.all_groups, [Some("todo".to_string()), None]);
+}
+
 /// A `groupOrder` entry that names no group is skipped rather than drawn
 /// empty. **Unprobed**: nothing in the run left a stale name behind.
 #[test]

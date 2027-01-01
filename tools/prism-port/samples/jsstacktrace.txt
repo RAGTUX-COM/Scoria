@@ -1,0 +1,6 @@
+TypeError: Cannot read properties of undefined (reading 'x')
+    at Object.<anonymous> (/home/user/app/index.js:10:15)
+    at Module._compile (node:internal/modules/cjs/loader:1105:14)
+    at async Promise.all (index 0)
+    at foo (http://example.com/bundle.js:1:2345)
+    at new Thing (src/thing.ts:42:7)

@@ -7,7 +7,7 @@ this is the cut each desktop reads: `crates/scoria/resources/windows/scoria.ico`
 which `tools/macos-app/bundle.sh` puts in `Scoria.app`; and the hicolor theme under
 `crates/scoria/resources/linux/icons`, which `tools/linux-desktop/install.sh` copies into the
 XDG data directory beside `scoria.desktop`. It also writes `docs/img/marks/favicon.svg`, which is
-the same tile the small icons are and which the scoria-site repository's `just marks` copies. Run it after changing the master, the way the two
+the same tile the small icons are and which the scoria-site repository's `jig marks` copies. Run it after changing the master, the way the two
 SVG copies are re-cut:
 
     nix-shell -p imagemagick --run tools/app-icons/cut.py

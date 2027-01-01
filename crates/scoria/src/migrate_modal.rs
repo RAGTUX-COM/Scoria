@@ -10,10 +10,11 @@
 //! The conversion itself is [`scoria_formats::migrate`]; the files are
 //! written by the workspace, which hands the counts back here.
 
+use crate::a11y::Accessible;
 use crate::theme::{Theme, FONT_UI_SMALL};
 use gpui::{
     actions, div, prelude::*, px, App, Context, EventEmitter, FocusHandle, Focusable, FontWeight,
-    KeyBinding, Window,
+    KeyBinding, SharedString, Window,
 };
 use serde_json::{json, Value};
 
@@ -134,6 +135,7 @@ impl Render for MigrateModal {
         let button = |id: &'static str, label: &'static str, kind: u8| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .h(px(30.))
                 .px(px(14.))
                 .flex()
@@ -178,6 +180,13 @@ impl Render for MigrateModal {
             .justify_end()
             .gap(px(8.))
             .pt(px(12.));
+        // What the modal says under its title, for assistive technology:
+        // the two paragraphs before a run, and "Finished!" after one.
+        let description: Option<SharedString> = match self.stage {
+            Stage::Start => Some(format!("{INTRO}\n{WARNING}").into()),
+            Stage::Running(_) => None,
+            Stage::Finished(_) => Some("Finished!".into()),
+        };
         let content = match self.stage {
             Stage::Start => div()
                 .flex()
@@ -237,6 +246,7 @@ impl Render for MigrateModal {
         };
         div()
             .id("migrate-frontmatter")
+            .a11y_dialog(Some(TITLE.into()), description)
             .key_context("MigrateFrontmatter")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::dismiss))

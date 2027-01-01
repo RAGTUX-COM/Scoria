@@ -331,7 +331,11 @@ mod tests {
             view.group_by.as_ref().unwrap().direction.as_deref(),
             Some("ASC")
         );
-        assert_eq!(view.group_order.len(), 2, "groupOrder is never rewritten");
+        assert_eq!(
+            view.group_order.as_ref().map(Vec::len),
+            Some(2),
+            "groupOrder is never rewritten"
+        );
         set_group_direction(&mut view, DESC);
         assert_eq!(
             view.group_by.as_ref().unwrap().direction.as_deref(),

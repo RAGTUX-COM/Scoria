@@ -410,7 +410,14 @@ impl FoldStore {
     /// nowhere to live (no configuration folder) keeps records for the
     /// session only.
     pub fn open(root: &Path) -> FoldStore {
-        let path = scoria_vault::registry::config_dir().map(|dir| {
+        Self::open_under(scoria_vault::registry::config_dir().as_deref(), root)
+    }
+
+    /// [`FoldStore::open`] with the configuration folder given, so a test
+    /// names its own rather than setting the process's environment under
+    /// the other tests' threads.
+    fn open_under(config: Option<&Path>, root: &Path) -> FoldStore {
+        let path = config.map(|dir| {
             dir.join("note-fold")
                 .join(format!("{}.json", vault_id(root)))
         });
@@ -624,9 +631,8 @@ mod tests {
     #[test]
     fn the_store_round_trips_a_record_outside_the_vault() {
         let dir = tempfile::tempdir().expect("a temp dir");
-        std::env::set_var("SCORIA_CONFIG_DIR", dir.path());
         let root = dir.path().join("vault");
-        let mut store = FoldStore::open(&root);
+        let mut store = FoldStore::open_under(Some(dir.path()), &root);
         store.put(
             "Sub Folder/Fold Probe.md",
             Record {
@@ -634,7 +640,7 @@ mod tests {
                 lines: 33,
             },
         );
-        let again = FoldStore::open(&root);
+        let again = FoldStore::open_under(Some(dir.path()), &root);
         assert_eq!(
             again
                 .get("Sub Folder/Fold Probe.md")
@@ -648,6 +654,5 @@ mod tests {
             .collect();
         assert_eq!(files.len(), 1);
         assert!(!root.exists());
-        std::env::remove_var("SCORIA_CONFIG_DIR");
     }
 }

@@ -4,7 +4,7 @@
 //! `tools/prism-port/port.js`, which walks the finished grammar objects;
 //! change that script and re-run it rather than editing this file.
 
-use crate::grammar::{e, p, pa, pai, pf, pi, Grammar, GR, LB};
+use crate::grammar::{e, p, pa, pai, pf, Grammar, GR, LB};
 
 pub static GRAPHQL: Grammar = Grammar::new(&[
     e("comment", &[p(&[r"#.*"])]),
@@ -83,9 +83,5 @@ pub static GRAPHQL: Grammar = Grammar::new(&[
 
 pub(super) static GRAPHQL_DESCRIPTION: Grammar = Grammar::new(&[e(
     "language-markdown",
-    &[pi(
-        &[r#"(^"(?:"")?)(?!\1)[\s\S]+(?=\1$)"#],
-        LB,
-        &super::markdown::MARKDOWN,
-    )],
+    &[pf(&[r#"(^"(?:"")?)(?!\1)[\s\S]+(?=\1$)"#], LB)],
 )]);

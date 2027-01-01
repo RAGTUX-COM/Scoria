@@ -1,5 +1,6 @@
-# The guest the host's tests load, built into ../guest.wasm by ./build.sh
-# (`just plugin-guest`). Outside the workspace: it compiles for wasm32 only.
+# The guest the host's tests load, built into ../guest.wasm and its three
+# variants by ./build.sh
+# (`jig plugin-guest`). Outside the workspace: it compiles for wasm32 only.
 [workspace]
 
 [package]
@@ -10,6 +11,25 @@ publish = false
 
 [lib]
 crate-type = ["cdylib"]
+
+[features]
+default = ["events", "settings", "menus"]
+# The `plugin-events` world's handler and the `plugin-settings` world's tab:
+# with both the guest is one of `plugin-events-settings`, with neither of
+# `plugin` alone.
+events = []
+settings = []
+# Menu rows and suggest modals, with the two above: the guest names a world
+# of its own that has all four, as a plugin outside this package would.
+menus = ["events", "settings"]
+# The workspace events' handler beside the vault's, built without the tab:
+# `guest-workspace.wasm`.
+workspace = ["events"]
+# The links' handler, built alone: `guest-protocol.wasm`.
+protocol = []
+# A links' handler that changes a file and then spins, traps or fails, built
+# alone: `guest-protocol-late.wasm`.
+protocol-late = []
 
 [dependencies]
 wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc"] }

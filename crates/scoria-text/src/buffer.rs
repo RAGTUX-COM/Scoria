@@ -9,12 +9,14 @@
 use crate::autopair;
 use crate::format;
 use crate::lists;
+use crate::marks::Marks;
+use crate::merge;
 use crate::plan::{indent_plan, newline_plan, shifted};
 use crate::table;
 use scoria_markdown::HighlightColor;
 use std::ops::Range;
 use std::time::{Duration, Instant};
-use unicode_segmentation::GraphemeCursor;
+use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
 
 /// Typing or deleting within this of the previous step of the same kind
 /// joins its undo group.
@@ -81,6 +83,23 @@ impl Cursors {
     }
 }
 
+/// How many bytes `a` and `b` share at the start, and at the end of what is
+/// left, both on character boundaries.
+pub(crate) fn common_ends(a: &str, b: &str) -> (usize, usize) {
+    let same = |(x, y): &(u8, u8)| x == y;
+    let mut start = a.bytes().zip(b.bytes()).take_while(same).count();
+    while !(a.is_char_boundary(start) && b.is_char_boundary(start)) {
+        start -= 1;
+    }
+    let (a, b) = (&a[start..], &b[start..]);
+    let ends = a.bytes().rev().zip(b.bytes().rev());
+    let mut end = ends.take_while(same).count();
+    while !(a.is_char_boundary(a.len() - end) && b.is_char_boundary(b.len() - end)) {
+        end -= 1;
+    }
+    (start, end)
+}
+
 /// What kind of step an edit is, for grouping the undo history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditKind {
@@ -106,6 +125,9 @@ struct Group {
     after: Cursors,
     kind: EditKind,
     at: Instant,
+    /// The step holds another program's change to the file, taken in by
+    /// [`TextBuffer::merge_file`] or [`TextBuffer::take_file`].
+    outside: bool,
 }
 
 #[derive(Debug, Default)]
@@ -162,6 +184,13 @@ impl FileText {
         }
         if crlf {
             out.push_str(&text.replace('\n', "\r\n"));
+        } else if text.contains("\r\n") {
+            // A `\r\n` in the text is a lone `\r` the line kept before a
+            // CRLF ending ([`FileText::parse`] took the ending's `\r` and
+            // left this one). Written with a bare `\n` it would read back as
+            // the ending, and the line's own `\r` would be gone; that line
+            // keeps its CRLF instead.
+            out.push_str(&text.replace("\r\n", "\r\r\n"));
         } else {
             out.push_str(text);
         }
@@ -199,11 +228,19 @@ pub struct TextBuffer {
     /// leaving a line forgets them, and a planted closer typed over or
     /// deleted drops out of the text and the list together.
     planted: Vec<usize>,
+    /// Vim's marks and jump list, moved by every edit below.
+    pub(crate) marks: Marks,
     history: History,
     dirty: bool,
     /// A fingerprint of the bytes last known to be on disk: what was
     /// loaded, or what was last written.
     disk: u64,
+    /// The text of those bytes: what the buffer's own edits are a change
+    /// to, which a merge has to know.
+    disk_text: String,
+    /// How many steps holding another program's change are undone
+    /// ([`TextBuffer::is_withheld`]).
+    outside_undone: usize,
     /// The file used `\r\n`; restored on save.
     crlf: bool,
     /// The file started with a byte order mark; restored on save.
@@ -220,6 +257,16 @@ pub struct TextBuffer {
 struct MixedFile {
     raw: String,
     text: String,
+}
+
+/// What [`TextBuffer::merge_file`] did with a file changed on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Takes {
+    /// The file's change is in the buffer, as one undo step.
+    Merged,
+    /// The change and the buffer's edits are in each other's way; nothing
+    /// was touched.
+    Conflict,
 }
 
 /// A cheap fingerprint of a file's bytes, so a buffer can notice the file
@@ -260,11 +307,14 @@ impl TextBuffer {
                 text: file.text.clone(),
             })
         });
+        self.disk_text.clone_from(&file.text);
+        self.outside_undone = 0;
         self.text = file.text;
         self.marked = None;
         self.goal = None;
         self.extra.clear();
         self.planted.clear();
+        self.marks = Marks::default();
         self.dirty = false;
         self.disk = fingerprint(raw);
         self.history = History::default();
@@ -340,8 +390,130 @@ impl TextBuffer {
             self.apply_edits(vec![(range, insert)], after, EditKind::Other);
         }
         self.dirty = false;
-        self.disk = fingerprint(raw);
+        self.mark_on_disk(raw);
+        self.outside_undone = 0;
         true
+    }
+
+    /// What [`TextBuffer::merge_file`] would do with `raw`, without doing
+    /// it: the edits that put its change into the text, `None` when they
+    /// are in the way of the buffer's own, or when a step that took a
+    /// change of another program in was undone: the person took that change
+    /// out, and putting it back at the next save would be a quarrel.
+    pub fn merge_plan(&self, raw: &str) -> Option<Vec<(Range<usize>, String)>> {
+        self.plan_for(&FileText::parse(raw).text)
+    }
+
+    fn plan_for(&self, theirs: &str) -> Option<Vec<(Range<usize>, String)>> {
+        if self.is_withheld() {
+            return None;
+        }
+        merge::merge_edits(&self.disk_text, &self.text, theirs)
+    }
+
+    /// Whether `raw`, which another program wrote over the bytes this
+    /// buffer last read or saved, can be merged with the buffer's unsaved
+    /// edits.
+    pub fn can_merge(&self, raw: &str) -> bool {
+        self.merge_plan(raw).is_some()
+    }
+
+    /// Takes in `raw`, which another program wrote over the bytes this
+    /// buffer last read or saved, beside the buffer's own unsaved edits
+    /// ([`merge::merge_edits`]). The change is **one undo step**, the
+    /// cursors and an open composition stay with their text, and `raw` is
+    /// the file's bytes from here on, its line endings and byte order mark
+    /// included; the buffer is dirty for as long as it holds more than
+    /// they do. A save then writes both.
+    pub fn merge_file(&mut self, raw: &str) -> Takes {
+        let file = FileText::parse(raw);
+        match self.plan_for(&file.text) {
+            Some(edits) => {
+                self.take_edits(raw, file, edits);
+                Takes::Merged
+            }
+            None => Takes::Conflict,
+        }
+    }
+
+    /// Replaces the text with a file's, giving up the buffer's unsaved
+    /// edits, as one step undo can take back: the edits are there again
+    /// then, and withheld ([`TextBuffer::is_withheld`]).
+    pub fn take_file(&mut self, raw: &str) {
+        let file = FileText::parse(raw);
+        let (head, tail) = common_ends(&self.text, &file.text);
+        let edit = (
+            head..self.text.len() - tail,
+            file.text[head..file.text.len() - tail].to_string(),
+        );
+        self.outside_undone = 0;
+        self.take_edits(raw, file, vec![edit]);
+    }
+
+    fn take_edits(&mut self, raw: &str, file: FileText, edits: Vec<(Range<usize>, String)>) {
+        self.take_outside(edits);
+        self.bom = file.bom;
+        self.crlf = file.crlf;
+        self.dirty = self.text != file.text;
+        self.mixed = file.mixed.then(|| {
+            Box::new(MixedFile {
+                raw: raw.to_string(),
+                text: file.text.clone(),
+            })
+        });
+        self.disk = fingerprint(raw);
+        self.disk_text = file.text;
+    }
+
+    /// Makes `edits` (in order, apart) as one undo step that holds another
+    /// program's change, for a view that merged a part of the file by
+    /// itself (a note's section in a canvas card).
+    pub fn take_outside(&mut self, edits: Vec<(Range<usize>, String)>) {
+        let edits: Vec<_> = edits
+            .into_iter()
+            .filter(|(range, new)| !range.is_empty() || !new.is_empty())
+            .collect();
+        if !edits.is_empty() {
+            let to = |at: usize| merge::moved_offset(&self.text, &edits, at);
+            let cursors = self.cursors();
+            let after = Cursors {
+                sels: cursors
+                    .sels
+                    .iter()
+                    .map(|s| Sel {
+                        anchor: to(s.anchor),
+                        head: to(s.head),
+                        goal: s.goal,
+                    })
+                    .collect(),
+                primary: cursors.primary,
+            };
+            let marked = self.marked.clone().map(|m| to(m.start)..to(m.end));
+            self.apply_edits(edits, after, EditKind::Other);
+            self.marked = marked;
+            if let Some(step) = self.history.undo.last_mut() {
+                step.outside = true;
+            }
+        }
+    }
+
+    /// Whether undo took a change of another program out of the text again.
+    /// What is here must not be saved by itself then: it would write over
+    /// that change without a word. Redo ends it, as does taking the file.
+    pub fn is_withheld(&self) -> bool {
+        self.outside_undone > 0
+    }
+
+    /// The text went into the file after all.
+    pub fn end_withholding(&mut self) {
+        self.outside_undone = 0;
+    }
+
+    /// The file holds exactly this text already, whoever wrote it.
+    pub fn settle_file(&mut self, raw: &str) {
+        self.dirty = false;
+        self.outside_undone = 0;
+        self.mark_on_disk(raw);
     }
 
     /// The bytes to write back: the text with the file's original line
@@ -377,6 +549,7 @@ impl TextBuffer {
     /// the bytes just written.
     pub fn mark_on_disk(&mut self, raw: &str) {
         self.disk = fingerprint(raw);
+        self.disk_text = FileText::parse(raw).text;
     }
 
     /// Whether `raw` is the bytes this buffer was loaded from or last saved
@@ -460,17 +633,50 @@ impl TextBuffer {
         }
     }
 
+    /// `col` on `line`, moved back onto the line and to the start of the
+    /// grapheme cluster it falls inside: every caret placement by column
+    /// (a click, a vertical move's goal, a row edge) goes through here or
+    /// [`TextBuffer::snap_col`].
     pub fn clamp_col(&self, line: usize, col: usize) -> usize {
-        let text = self.line_text(line);
-        let mut col = col.min(text.len());
-        while !text.is_char_boundary(col) {
-            col -= 1;
-        }
-        col
+        floor_grapheme_boundary(self.line_text(line), col)
     }
 
+    /// [`TextBuffer::clamp_col`], but a column inside a cluster goes to
+    /// whichever edge of the cluster `dist` says is nearer (the start on a
+    /// tie): a click on the right half of `é` puts the caret after it.
+    pub fn snap_col(&self, line: usize, col: usize, dist: impl Fn(usize) -> f32) -> usize {
+        nearest_grapheme_boundary(self.line_text(line), col, dist)
+    }
+
+    /// `offset`, inside the text and moved back to the start of the
+    /// grapheme cluster it falls inside.
     pub fn clamp_offset(&self, offset: usize) -> usize {
-        floor_char_boundary(&self.text, offset)
+        floor_grapheme_boundary(&self.text, offset)
+    }
+
+    /// Where a caret an edit left at `offset` comes to rest: the end of
+    /// the cluster it fell inside, if any.
+    pub fn settle(&self, offset: usize) -> usize {
+        ceil_grapheme_boundary(&self.text, offset)
+    }
+
+    /// A selection's ends made cluster-safe: a caret (both ends equal)
+    /// goes to its cluster's start, and a selection grows outwards to take
+    /// every cluster it touches whole, so typing over it never leaves half
+    /// a flag or a bare combining mark behind.
+    pub fn clamp_sel(&self, anchor: usize, head: usize) -> (usize, usize) {
+        let (anchor, head) = (anchor.min(self.text.len()), head.min(self.text.len()));
+        if anchor == head {
+            let at = self.clamp_offset(head);
+            return (at, at);
+        }
+        let start = floor_grapheme_boundary(&self.text, anchor.min(head));
+        let end = ceil_grapheme_boundary(&self.text, anchor.max(head));
+        if head < anchor {
+            (end, start)
+        } else {
+            (start, end)
+        }
     }
 
     /// One caret step back: the start of the grapheme cluster before
@@ -593,17 +799,40 @@ impl TextBuffer {
         Cursors { sels, primary: ix }
     }
 
-    /// Installs `cursors`, clamped to the text, with selections that
-    /// overlap (or cursors at the same place) merged into one.
+    /// Installs `cursors`, clamped to the text and made cluster-safe by
+    /// [`TextBuffer::clamp_sel`], with selections that overlap (or cursors
+    /// at the same place) merged into one. This is the placement path: a
+    /// click, an arrow, Find all, a new cursor above or below.
     pub fn set_cursors(&mut self, cursors: Cursors) {
+        self.install_cursors(cursors, true);
+    }
+
+    /// [`TextBuffer::set_cursors`] for the cursors an edit or an undo step
+    /// leaves (`snap` false). A selection there is exactly what the edit
+    /// made, and a caret that the edit left inside a cluster settles
+    /// forward to the cluster's end ([`TextBuffer::settle`]) rather than
+    /// back to its start: a letter typed in front of a stray combining
+    /// mark must leave the caret after the letter, not before it.
+    fn install_cursors(&mut self, cursors: Cursors, snap: bool) {
         let mut sels: Vec<(Sel, bool)> = cursors
             .sels
             .iter()
             .enumerate()
             .map(|(i, s)| {
+                let (anchor, head) = if snap {
+                    self.clamp_sel(s.anchor, s.head)
+                } else if s.anchor == s.head {
+                    let at = self.settle(s.head);
+                    (at, at)
+                } else {
+                    (
+                        floor_char_boundary(&self.text, s.anchor),
+                        floor_char_boundary(&self.text, s.head),
+                    )
+                };
                 let sel = Sel {
-                    anchor: self.clamp_offset(s.anchor),
-                    head: self.clamp_offset(s.head),
+                    anchor,
+                    head,
                     goal: s.goal,
                 };
                 (sel, i == cursors.primary)
@@ -652,11 +881,7 @@ impl TextBuffer {
     /// clamped to the text, dropping the rest.
     pub fn set_cursor(&mut self, offset: usize, anchor: Option<usize>) {
         self.collapse_cursors();
-        self.head = self.clamp_offset(offset);
-        self.anchor = match anchor {
-            Some(a) => self.clamp_offset(a),
-            None => self.head,
-        };
+        (self.anchor, self.head) = self.clamp_sel(anchor.unwrap_or(offset), offset);
         self.goal = None;
         self.marked = None;
     }
@@ -701,7 +926,7 @@ impl TextBuffer {
             s.anchor = map(s.anchor);
         }
         let cursors = self.cursors();
-        self.set_cursors(cursors);
+        self.install_cursors(cursors, false);
     }
 
     // ----- editing -------------------------------------------------------------
@@ -714,7 +939,8 @@ impl TextBuffer {
         let old = self.text[range.clone()].to_string();
         self.text.replace_range(range.clone(), insert);
         self.rebuild_lines();
-        self.head = range.start + insert.len();
+        self.marks.map([(range.start, range.len(), insert.len())]);
+        self.head = self.settle(range.start + insert.len());
         self.anchor = self.head;
         self.marked = None;
         self.goal = None;
@@ -972,10 +1198,73 @@ impl TextBuffer {
             });
         }
         self.rebuild_lines();
-        self.set_cursors(after);
+        self.marks
+            .map(recorded.iter().map(|e| (e.at, e.old.len(), e.new.len())));
+        self.install_cursors(after, false);
         self.marked = None;
         self.dirty = true;
         self.record(recorded, kind, before);
+    }
+
+    /// Replaces the text of `range` with `new` and puts the cursor at
+    /// `cursor`, as part of one growing undo step: every call since the
+    /// history was `base` steps deep is undone together, whatever time
+    /// passed between them. What typing in a table cell writes, where each
+    /// key rewrites the table around the cell.
+    ///
+    /// `range` has to be what the previous call wrote; when it is not, a
+    /// step of its own is recorded. The step keeps the first text and the
+    /// last, not one copy a key, and goes away when they are the same.
+    pub fn rewrite(&mut self, range: Range<usize>, new: &str, cursor: usize, base: usize) {
+        let before = self.cursors();
+        let current = &self.text[range.clone()];
+        let (keep, tail) = common_ends(current, new);
+        let changed = range.start + keep..range.end - tail;
+        let middle = &new[keep..new.len() - tail];
+        let joins = self.history.undo.len() == base + 1
+            && matches!(
+                self.history.undo[base].edits.as_slice(),
+                [e] if e.at == range.start && e.new.len() == range.len()
+            );
+        let old = (!joins).then(|| current.to_string());
+        self.marks.map(std::iter::once((
+            changed.start,
+            changed.len(),
+            middle.len(),
+        )));
+        self.text.replace_range(changed, middle);
+        self.rebuild_lines();
+        self.planted.clear();
+        self.install_cursors(
+            Cursors {
+                sels: vec![Sel::at(cursor)],
+                primary: 0,
+            },
+            false,
+        );
+        self.marked = None;
+        self.dirty = true;
+        if let Some(old) = old {
+            let edit = Edit {
+                at: range.start,
+                old,
+                new: new.to_string(),
+            };
+            self.record(vec![edit], EditKind::Other, before);
+            return;
+        }
+        self.history.redo.clear();
+        let after = self.cursors();
+        let group = &mut self.history.undo[base];
+        let edit = &mut group.edits[0];
+        edit.new.clear();
+        edit.new.push_str(new);
+        let undone = edit.old == edit.new;
+        group.after = after;
+        group.at = Instant::now();
+        if undone {
+            self.history.undo.pop();
+        }
     }
 
     /// Records one step's edits (in the order they were applied). A typing
@@ -1004,6 +1293,7 @@ impl TextBuffer {
             after,
             kind,
             at: now,
+            outside: false,
         });
     }
 
@@ -1017,7 +1307,11 @@ impl TextBuffer {
             self.text.replace_range(e.at..e.at + e.new.len(), &e.old);
         }
         self.rebuild_lines();
-        self.set_cursors(group.before.clone());
+        let steps = group.edits.iter().rev();
+        self.marks
+            .map(steps.map(|e| (e.at, e.new.len(), e.old.len())));
+        self.install_cursors(group.before.clone(), false);
+        self.outside_undone += usize::from(group.outside);
         self.history.redo.push(group);
         self.finish_history_step();
         true
@@ -1032,7 +1326,13 @@ impl TextBuffer {
             self.text.replace_range(e.at..e.at + e.old.len(), &e.new);
         }
         self.rebuild_lines();
-        self.set_cursors(group.after.clone());
+        let steps = group.edits.iter();
+        self.marks
+            .map(steps.map(|e| (e.at, e.old.len(), e.new.len())));
+        self.install_cursors(group.after.clone(), false);
+        self.outside_undone = self
+            .outside_undone
+            .saturating_sub(usize::from(group.outside));
         self.history.undo.push(group);
         self.finish_history_step();
         true
@@ -1058,9 +1358,20 @@ impl TextBuffer {
             first.edits.extend(group.edits);
             first.after = group.after;
             first.at = group.at;
+            first.outside |= group.outside;
         }
         first.kind = EditKind::Other;
         self.history.undo.push(first);
+    }
+
+    /// Makes the cursors as they are now the ones a redo of the last undo
+    /// step comes back to: a command that placed the cursor itself after
+    /// its edits (Vim's, through `edit_many`) says so with this.
+    pub fn redo_to_cursor(&mut self) {
+        let after = self.cursors();
+        if let Some(step) = self.history.undo.last_mut() {
+            step.after = after;
+        }
     }
 
     /// Whether anything is on the undo stack, for a test that wants to
@@ -1138,7 +1449,14 @@ impl TextBuffer {
     /// `false` when the cursor is not in a table or the command cannot
     /// apply, so nothing is written and no undo step is made.
     pub fn table_command(&mut self, cmd: table::TableCommand) -> bool {
-        let Some(at) = table::table_at(&self.text, self.head) else {
+        self.table_command_at(self.head, cmd)
+    }
+
+    /// [`TextBuffer::table_command`] on the cell at `offset`, wherever the
+    /// cursor is: a row of the table's menu, which is opened on a cell the
+    /// cursor need not be in. An undo puts the cursor back where it was.
+    pub fn table_command_at(&mut self, offset: usize, cmd: table::TableCommand) -> bool {
+        let Some(at) = table::table_at(&self.text, offset) else {
             return false;
         };
         let Some(edit) = table::apply(&at, cmd) else {
@@ -1552,17 +1870,59 @@ impl TextBuffer {
         &self.text[self.selection()]
     }
 
-    /// *Add unique internal link*: `[[inner]]` over the primary selection,
-    /// one undo step, through [`format::unique_link_insertion`]. `inner` is
-    /// the unique name with the selection already joined to it, which is
-    /// what the name was checked as. The edit is the primary selection's
-    /// alone and the other cursors go: Obsidian's command reads one
-    /// selection, and **unprobed** is what it does with several.
-    pub fn insert_unique_link(&mut self, inner: &str) -> bool {
-        let range = self.selection();
-        let (new, sel) = format::unique_link_insertion(inner, range.len());
-        let start = range.start;
-        self.edit_many(vec![(range, new)], start + sel.end, Some(start + sel.start))
+    /// Every cursor's selected text in document order, empty for a bare
+    /// caret: what *Add unique internal link* checks each name with.
+    pub fn selected_texts(&self) -> Vec<&str> {
+        let cursors = self.cursors();
+        cursors
+            .sels
+            .iter()
+            .map(|sel| &self.text[sel.range()])
+            .collect()
+    }
+
+    /// *Add unique internal link*: `[[inner]]` over every selection, each
+    /// with its own `inner`, in one undo step, through
+    /// [`format::unique_link_insertion`]. An `inner` is the unique name with
+    /// that selection's text already joined to it, which is what the name
+    /// was checked as; `inners` are in document order, one per cursor, and
+    /// with any other count nothing is written.
+    ///
+    /// Observed on 1.15.1 (`2026-12-25-text-cell-enter-unique-link-cursors.json`,
+    /// `b01`): every cursor gets a link, a caret is left before its `]]`, a
+    /// selection is left over its `inner` the way round it was made, the
+    /// main cursor stays the main one, and one undo takes all of them back.
+    pub fn insert_unique_links<S: AsRef<str>>(&mut self, inners: &[S]) -> bool {
+        let cursors = self.cursors();
+        if inners.len() != cursors.sels.len() {
+            return false;
+        }
+        let mut edits: Vec<(Range<usize>, String)> = Vec::new();
+        let mut after = Vec::with_capacity(cursors.sels.len());
+        let mut delta: isize = 0;
+        for (sel, inner) in cursors.sels.iter().zip(inners) {
+            let range = sel.range();
+            let (new, kept) = format::unique_link_insertion(inner.as_ref(), range.len());
+            let at = (range.start as isize + delta) as usize;
+            let (anchor, head) = if sel.head < sel.anchor {
+                (at + kept.end, at + kept.start)
+            } else {
+                (at + kept.start, at + kept.end)
+            };
+            after.push(Sel {
+                anchor,
+                head,
+                goal: None,
+            });
+            delta += new.len() as isize - range.len() as isize;
+            edits.push((range, new));
+        }
+        let after = Cursors {
+            sels: after,
+            primary: cursors.primary,
+        };
+        self.apply_edits(edits, after, EditKind::Other);
+        true
     }
 
     /// What each cursor copies: its selection, or its whole line when
@@ -1618,13 +1978,69 @@ impl TextBuffer {
     }
 }
 
+/// What a Unicode word segment is to a word motion: `None` for white space,
+/// else whether it is a word rather than punctuation.
+fn segment_is_word(segment: &str) -> Option<bool> {
+    if segment.chars().all(char::is_whitespace) {
+        return None;
+    }
+    Some(segment.contains(|c: char| c.is_alphanumeric() || c == '_'))
+}
+
+/// Where Ctrl+Shift+Right goes from `at` in rendered text: the end of the
+/// word it is in or before, or of the run of punctuation there, the white
+/// space between passed over; the end of the text when there is neither.
+/// Words are Unicode's, so `five's`, `a_b` and `3.14` are one each. The
+/// editor's own word motion is [`TextBuffer::word_right`].
+pub fn next_word_end(text: &str, at: usize) -> usize {
+    let mut ahead = text
+        .split_word_bound_indices()
+        .map(|(start, s)| (start + s.len(), segment_is_word(s)))
+        .filter(|(end, _)| *end > at)
+        .skip_while(|(_, word)| word.is_none());
+    match ahead.next() {
+        None => text.len(),
+        Some((end, Some(false))) => ahead
+            .take_while(|(_, word)| *word == Some(false))
+            .last()
+            .map_or(end, |(end, _)| end),
+        Some((end, _)) => end,
+    }
+}
+
+/// [`next_word_end`] the other way: the start of the word or the run of
+/// punctuation `at` is in or after.
+pub fn prev_word_start(text: &str, at: usize) -> usize {
+    let mut behind = text
+        .split_word_bound_indices()
+        .rev()
+        .map(|(start, s)| (start, segment_is_word(s)))
+        .filter(|(start, _)| *start < at)
+        .skip_while(|(_, word)| word.is_none());
+    match behind.next() {
+        None => 0,
+        Some((start, Some(false))) => behind
+            .take_while(|(_, word)| *word == Some(false))
+            .last()
+            .map_or(start, |(start, _)| start),
+        Some((start, _)) => start,
+    }
+}
+
 /// The start of the grapheme cluster before `at`, or `at` itself at the
 /// start of the text. Deletion and caret motion step by cluster because a
 /// combining accent, a regional-indicator flag pair and a zero-width-joiner
 /// emoji are each one character to whoever typed them: stepping by code
 /// point leaves a bare letter or half a flag in the note.
+///
+/// A line break is a step of its own, even after a lone `\r` the line
+/// kept (Unicode makes `\r\n` one cluster, but the buffer's lines end at
+/// the `\n`, and a line's end is always somewhere the caret can be).
 pub fn prev_grapheme_boundary(text: &str, at: usize) -> usize {
     let at = floor_char_boundary(text, at);
+    if text[..at].ends_with('\n') {
+        return at - 1;
+    }
     let mut cursor = GraphemeCursor::new(at, text.len(), true);
     // The whole text is in hand, so the chunked-scan errors cannot happen
     // and `None` only means there is nothing before `at`.
@@ -1632,11 +2048,84 @@ pub fn prev_grapheme_boundary(text: &str, at: usize) -> usize {
 }
 
 /// The end of the grapheme cluster at `at`, or `at` itself at the end of
-/// the text.
+/// the text. A line break, and a lone `\r` before one, are each a step.
 pub fn next_grapheme_boundary(text: &str, at: usize) -> usize {
     let at = floor_char_boundary(text, at);
+    let rest = &text[at..];
+    if rest.starts_with('\n') || rest.starts_with("\r\n") {
+        return at + 1;
+    }
     let mut cursor = GraphemeCursor::new(at, text.len(), true);
     cursor.next_boundary(text, 0).ok().flatten().unwrap_or(at)
+}
+
+/// Whether the caret may sit at byte `at` of `text`: a character boundary
+/// that does not split a grapheme cluster. The ends of the text and both
+/// sides of every `\n` always qualify, so a line's start and end are
+/// caret positions whatever the line holds.
+pub fn is_grapheme_boundary(text: &str, at: usize) -> bool {
+    if at == 0 || at >= text.len() {
+        return at <= text.len();
+    }
+    if !text.is_char_boundary(at) {
+        return false;
+    }
+    let b = text.as_bytes();
+    if b[at - 1] == b'\n' || b[at] == b'\n' {
+        return true;
+    }
+    GraphemeCursor::new(at, text.len(), true)
+        .is_boundary(text, 0)
+        .unwrap_or(true)
+}
+
+/// `at`, inside the text and moved back to the start of the grapheme
+/// cluster it falls inside: the rule every caret placement ends with.
+/// Clamping to a character boundary alone let a click or a vertical move
+/// put the caret between a letter and its accent, between the two halves
+/// of a flag, or after a joiner inside a family emoji.
+pub fn floor_grapheme_boundary(text: &str, at: usize) -> usize {
+    let at = floor_char_boundary(text, at);
+    if is_grapheme_boundary(text, at) {
+        return at;
+    }
+    // Inside a line, so the scan stops at the line's start at the latest:
+    // the position after a `\n` is always a boundary.
+    let mut cursor = GraphemeCursor::new(at, text.len(), true);
+    cursor.prev_boundary(text, 0).ok().flatten().unwrap_or(at)
+}
+
+/// `at`, inside the text and moved forward to the end of the grapheme
+/// cluster it falls inside.
+pub fn ceil_grapheme_boundary(text: &str, at: usize) -> usize {
+    let at = floor_char_boundary(text, at);
+    if is_grapheme_boundary(text, at) {
+        return at;
+    }
+    let mut cursor = GraphemeCursor::new(at, text.len(), true);
+    cursor
+        .next_boundary(text, 0)
+        .ok()
+        .flatten()
+        .unwrap_or(at)
+        .min(text.len())
+}
+
+/// `at`, moved to whichever edge of the grapheme cluster it falls inside
+/// is nearer by `dist` (each edge's distance from the pointer or the goal
+/// column, in whatever unit the caller measures), the start on a tie. A
+/// position already on a boundary is kept.
+pub fn nearest_grapheme_boundary(text: &str, at: usize, dist: impl Fn(usize) -> f32) -> usize {
+    let floor = floor_grapheme_boundary(text, at);
+    if floor == at.min(text.len()) {
+        return floor;
+    }
+    let ceil = ceil_grapheme_boundary(text, at);
+    if dist(ceil) < dist(floor) {
+        ceil
+    } else {
+        floor
+    }
 }
 
 /// `at`, moved back to the character boundary at or before it.
@@ -1663,6 +2152,33 @@ pub fn char_class(c: char) -> u8 {
 mod tests {
     use super::*;
 
+    /// A row of a table's menu runs on the cell the menu was opened on,
+    /// wherever the cursor is, and its one undo puts the note and the
+    /// cursor back (Obsidian 1.15.1, `table-menu.mjs` `t03`).
+    #[test]
+    fn a_table_command_at_a_cell_is_one_step_that_restores_the_cursor() {
+        let before = "Start.\n\n| A | B |\n| --- | --- |\n| 2 | x |\n| 1 | y |\n\nEnd.\n";
+        let mut buf = TextBuffer::new();
+        buf.load(before);
+        buf.set_cursor(3, None);
+        let depth = buf.undo_depth();
+        let cell = before.find("| 2").unwrap() + 2;
+        assert!(buf.table_command_at(cell, table::TableCommand::SortAscending));
+        assert_eq!(
+            buf.text(),
+            "Start.\n\n| A   | B   |\n| --- | --- |\n| 1   | y   |\n| 2   | x   |\n\nEnd.\n"
+        );
+        // The cursor is in the cell the menu was on, which holds `1` now.
+        assert_eq!(&buf.text()[buf.head..buf.head + 1], "1");
+        assert_eq!(buf.undo_depth(), depth + 1);
+        assert!(buf.undo());
+        assert_eq!(buf.text(), before);
+        assert_eq!(buf.head, 3);
+        // Outside any table nothing is written.
+        assert!(!buf.table_command_at(0, table::TableCommand::RowAfter));
+        assert_eq!(buf.undo_depth(), depth);
+    }
+
     /// Observed on Obsidian 1.15.1 (`bases-cell-undo.mjs` `u08`): a Bases
     /// cell write to a note open in an editor is one step of that editor's
     /// history, and its Ctrl+Z takes the write back in the buffer.
@@ -1687,6 +2203,38 @@ mod tests {
         // The same bytes again change nothing and add no step.
         assert!(buf.absorb_file(after));
         assert_eq!(buf.undo_depth(), 1);
+    }
+
+    /// One note in two views, a property's field open in each, the rows a
+    /// line apart: written one after the other. The second view's edit of
+    /// the text as it was has no merge with what the first saved, and went
+    /// to a copy; a view that took the save in first writes its row beside
+    /// the other's, as an edit of the file as it is.
+    #[test]
+    fn a_view_that_took_anothers_save_in_writes_the_next_line_beside_it() {
+        let note = "---\nstatus: draft\nrating: 3\n---\nBody\n";
+        let after = |text: &str, word: &str| text.find(word).unwrap() + word.len();
+        let mut left = TextBuffer::from_file(note);
+        let at = after(note, "draft");
+        left.edit(at..at, "L", EditKind::Typing);
+        let saved = left.file_contents();
+
+        let mut stale = TextBuffer::from_file(note);
+        let at = after(note, "rating: 3");
+        stale.edit(at..at, "7", EditKind::Typing);
+        assert!(!stale.disk_unchanged(&saved));
+        assert!(!stale.can_merge(&saved));
+
+        let mut right = TextBuffer::from_file(note);
+        assert!(right.absorb_file(&saved));
+        assert!(!right.is_dirty());
+        let at = after(right.text(), "rating: 3");
+        right.edit(at..at, "7", EditKind::Typing);
+        assert!(right.disk_unchanged(&saved));
+        assert_eq!(
+            right.file_contents(),
+            "---\nstatus: draftL\nrating: 37\n---\nBody\n"
+        );
     }
 
     #[test]
@@ -1726,6 +2274,34 @@ mod tests {
         assert_eq!(char_class('a'), 1);
         assert_eq!(char_class('_'), 1);
         assert_eq!(char_class('['), 2);
+    }
+
+    /// The stops Obsidian 1.15.1's reading view made in this line, pressing
+    /// Ctrl+Shift+Right from its start
+    /// (`reading-selection-and-title.mjs`, `s1a`).
+    #[test]
+    fn a_word_motion_over_rendered_text_makes_the_stops_obsidian_makes() {
+        let text = "one, two -- three (four) five's a_b 3.14 end";
+        let mut at = 0;
+        let stops: Vec<usize> = std::iter::from_fn(|| {
+            at = next_word_end(text, at);
+            Some(at)
+        })
+        .take(13)
+        .collect();
+        assert_eq!(stops, [3, 4, 8, 11, 17, 19, 23, 24, 31, 35, 40, 44, 44]);
+        // From inside a word, its own end.
+        assert_eq!(next_word_end(text, 13), 17);
+        // And Ctrl+Shift+Left from inside `end`.
+        let mut at = 43;
+        let stops: Vec<usize> = std::iter::from_fn(|| {
+            at = prev_word_start(text, at);
+            Some(at)
+        })
+        .take(13)
+        .collect();
+        assert_eq!(stops, [41, 36, 32, 25, 23, 19, 18, 12, 9, 5, 3, 0, 0]);
+        assert_eq!(next_word_end("", 0), 0);
     }
 
     #[test]
@@ -1780,6 +2356,34 @@ mod tests {
         assert_eq!(buf.file_contents(), raw, "undo did not restore the bytes");
     }
 
+    /// A lone `\r` is a character of the line, not an ending (a classic Mac
+    /// file, a paste from an old tool), and one right before a CRLF ending
+    /// in a Unix file used to be lost on the first save after an edit: the
+    /// line's `\r` and a bare `\n` read back as that CRLF.
+    #[test]
+    fn a_lone_carriage_return_survives_an_edited_save() {
+        for raw in [
+            "# Stray\nline one\r\r\nline two\nline three\n",
+            "# Old\rline\rmore\n",
+            "a\r\r\nb\r\nc\r\n",
+            "x\r\r\r\ny\nz\n",
+        ] {
+            let mut buf = TextBuffer::from_file(raw);
+            assert_eq!(buf.file_contents(), raw, "{raw:?}");
+            buf.set_cursor(buf.len(), None);
+            buf.insert_all("typed", EditKind::Typing);
+            let saved = buf.file_contents();
+            assert!(buf.matches_file(&saved), "{raw:?} saved as {saved:?}");
+            assert_eq!(
+                saved.matches('\r').count() - saved.matches("\r\n").count(),
+                raw.matches('\r').count() - raw.matches("\r\n").count(),
+                "a lone carriage return was dropped: {raw:?} saved as {saved:?}"
+            );
+            buf.undo();
+            assert_eq!(buf.file_contents(), raw, "{raw:?}");
+        }
+    }
+
     #[test]
     fn a_loaded_file_comes_back_as_its_own_bytes() {
         for raw in ["# A\n\ntext\n", "\u{feff}bom\r\nlines\r\n", "no newline"] {
@@ -1788,6 +2392,33 @@ mod tests {
             assert!(!buf.is_dirty());
             assert_eq!(buf.head, 0);
         }
+    }
+
+    #[test]
+    fn rewrites_since_one_depth_are_one_undo_step() {
+        let mut buf = TextBuffer::from_file("a |é| z");
+        buf.set_cursor(0, None);
+        buf.insert_all("x", EditKind::Typing);
+        let base = buf.undo_depth();
+        // The common ends are cut on character boundaries: é and è share
+        // their first byte.
+        buf.rewrite(3..7, "|è|", 4, base);
+        assert_eq!(buf.text(), "xa |è| z");
+        buf.rewrite(3..7, "|èü  |", 8, base);
+        buf.rewrite(3..11, "|èüa |", 9, base);
+        assert_eq!(buf.text(), "xa |èüa | z");
+        assert_eq!((buf.head, buf.undo_depth()), (9, base + 1));
+        assert!(buf.undo());
+        assert_eq!(buf.text(), "xa |é| z");
+        assert!(buf.redo());
+        assert_eq!(buf.text(), "xa |èüa | z");
+        // Back to where it began, there is nothing to undo.
+        buf.rewrite(3..11, "|é|", 4, base);
+        assert_eq!((buf.text(), buf.undo_depth()), ("xa |é| z", base));
+        // Text it did not write is a step of its own.
+        buf.rewrite(3..7, "|b|", 4, base);
+        buf.rewrite(0..1, "y", 1, base);
+        assert_eq!((buf.text(), buf.undo_depth()), ("ya |b| z", base + 2));
     }
 
     #[test]
@@ -2281,7 +2912,7 @@ mod tests {
     fn a_unique_link_goes_in_at_the_caret_or_around_the_selection_in_one_undo_step() {
         let mut buf = TextBuffer::from_file("insert here: \n");
         buf.set_cursor(13, None);
-        assert!(buf.insert_unique_link("202611092023"));
+        assert!(buf.insert_unique_links(&["202611092023"]));
         assert_eq!(buf.text(), "insert here: [[202611092023]]\n");
         assert_eq!((buf.anchor, buf.head), (27, 27));
         assert!(buf.undo());
@@ -2290,7 +2921,7 @@ mod tests {
 
         buf.set_cursor(6, Some(0));
         assert_eq!(buf.selected_text(), "insert");
-        assert!(buf.insert_unique_link("202611092021 insert"));
+        assert!(buf.insert_unique_links(&["202611092021 insert"]));
         assert_eq!(
             buf.text(),
             "[[202611092021 insert]] here: [[202611092023]]\n"
@@ -2300,12 +2931,117 @@ mod tests {
 
         let mut buf = TextBuffer::from_file("x[[202611092023]]\n");
         buf.set_cursor(17, None);
-        assert!(buf.insert_unique_link("202611092023"));
-        assert!(buf.insert_unique_link("202611092023"));
+        assert!(buf.insert_unique_links(&["202611092023"]));
+        assert!(buf.insert_unique_links(&["202611092023"]));
         assert_eq!(
             buf.text(),
             "x[[202611092023]][[202611092023[[202611092023]]]]\n"
         );
+    }
+
+    /// The probe's `b01` runs over `one\ntwo\nthree\nfour words here\n` at
+    /// 02:40 on 2026-12-25: the offsets are the ones CodeMirror read back.
+    #[test]
+    fn a_unique_link_goes_in_at_every_cursor_in_one_undo_step() {
+        const LINK: &str = "one\ntwo\nthree\nfour words here\n";
+        let sel = |anchor: usize, head: usize| Sel {
+            anchor,
+            head,
+            goal: None,
+        };
+        let ranges = |buf: &TextBuffer| -> Vec<(usize, usize)> {
+            buf.cursors()
+                .sels
+                .iter()
+                .map(|s| (s.anchor, s.head))
+                .collect()
+        };
+        let stamp = "202612250240";
+
+        // Three carets: three links of the one name, each caret before its `]]`.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), Sel::at(7), Sel::at(13)],
+            primary: 2,
+        });
+        assert_eq!(buf.selected_texts(), ["", "", ""]);
+        assert!(buf.insert_unique_links(&[stamp, stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one[[202612250240]]\ntwo[[202612250240]]\nthree[[202612250240]]\nfour words here\n"
+        );
+        assert_eq!(ranges(&buf), [(17, 17), (37, 37), (59, 59)]);
+        assert_eq!(buf.cursors().primary, 2, "the main cursor stays the main");
+        // One undo takes all three back and puts the carets where they were.
+        assert!(buf.undo());
+        assert_eq!(buf.text(), LINK);
+        assert_eq!(ranges(&buf), [(3, 3), (7, 7), (13, 13)]);
+
+        // Two selections: each joins the name and stays selected.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![sel(0, 3), sel(8, 13)],
+            primary: 0,
+        });
+        assert_eq!(buf.selected_texts(), ["one", "three"]);
+        assert!(buf.insert_unique_links(&["202612250240 one", "202612250240 three"]));
+        assert_eq!(
+            buf.text(),
+            "[[202612250240 one]]\ntwo\n[[202612250240 three]]\nfour words here\n"
+        );
+        assert_eq!(ranges(&buf), [(2, 18), (27, 45)]);
+
+        // Made backwards, they stay backwards.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![sel(3, 0), sel(13, 8)],
+            primary: 0,
+        });
+        assert!(buf.insert_unique_links(&["202612250240 one", "202612250240 three"]));
+        assert_eq!(ranges(&buf), [(18, 2), (45, 27)]);
+
+        // A caret and a selection, the selection the main one.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), sel(19, 24)],
+            primary: 1,
+        });
+        assert_eq!(buf.selected_texts(), ["", "words"]);
+        assert!(buf.insert_unique_links(&[stamp, "202612250240 words"]));
+        assert_eq!(
+            buf.text(),
+            "one[[202612250240]]\ntwo\nthree\nfour [[202612250240 words]] here\n"
+        );
+        assert_eq!(ranges(&buf), [(17, 17), (37, 55)]);
+        assert_eq!(buf.cursors().primary, 1);
+
+        // Two carets on one line.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(18), Sel::at(24)],
+            primary: 0,
+        });
+        assert!(buf.insert_unique_links(&[stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one\ntwo\nthree\nfour[[202612250240]] words[[202612250240]] here\n"
+        );
+        assert_eq!(ranges(&buf), [(32, 32), (54, 54)]);
+        // A second run nests at every caret.
+        assert!(buf.insert_unique_links(&[stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one\ntwo\nthree\nfour[[202612250240[[202612250240]]]] words[[202612250240[[202612250240]]]] here\n"
+        );
+
+        // A name for each cursor or nothing.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), Sel::at(7)],
+            primary: 0,
+        });
+        assert!(!buf.insert_unique_links(&[stamp]));
+        assert_eq!(buf.text(), LINK);
     }
 
     /// A combining accent, a regional-indicator flag pair and a
@@ -2350,6 +3086,234 @@ mod tests {
         }
     }
 
+    /// One of each kind of multi-code-point grapheme cluster the caret
+    /// must never split, with a name for the failure message.
+    const CLUSTERS: &[(&str, &str)] = &[
+        ("combining accent", "e\u{301}"),
+        ("two combining marks", "a\u{323}\u{302}"),
+        ("Hangul jamo", "\u{1100}\u{1161}\u{11a8}"),
+        ("Devanagari conjunct", "\u{915}\u{94d}\u{937}\u{93f}"),
+        ("Devanagari vowel sign", "\u{928}\u{940}"),
+        (
+            "ZWJ family",
+            "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{200d}\u{1f466}",
+        ),
+        ("flag", "\u{1f1eb}\u{1f1f7}"),
+        ("skin tone", "\u{1f44d}\u{1f3fd}"),
+        ("keycap", "1\u{fe0f}\u{20e3}"),
+    ];
+
+    /// The character boundaries strictly inside `cluster`: every place a
+    /// char-only clamp would have let the caret sit.
+    fn inside(cluster: &str) -> Vec<usize> {
+        cluster
+            .char_indices()
+            .map(|(i, _)| i)
+            .filter(|&i| i > 0)
+            .collect()
+    }
+
+    #[test]
+    fn every_test_cluster_is_one_cluster_with_room_inside() {
+        use unicode_segmentation::UnicodeSegmentation;
+        for (name, c) in CLUSTERS {
+            assert_eq!(c.graphemes(true).count(), 1, "{name}");
+            assert!(!inside(c).is_empty(), "{name}");
+        }
+    }
+
+    /// A position inside a cluster snaps to its start (floor) or its end
+    /// (ceil), wherever on the line the cluster sits: at the line's start,
+    /// in its middle, at its end, and on a last line with no newline.
+    #[test]
+    fn placement_snaps_out_of_every_kind_of_cluster() {
+        for (name, c) in CLUSTERS {
+            let text = format!("{c}ab\nx{c}y\nab{c}\n{c}");
+            let buf = TextBuffer::from_file(&text);
+            let starts = [
+                0,
+                buf.line_range(1).start + 1,
+                buf.line_range(2).start + 2,
+                buf.line_range(3).start,
+            ];
+            for start in starts {
+                assert_eq!(&text[start..start + c.len()], *c, "{name} at {start}");
+                let end = start + c.len();
+                assert!(is_grapheme_boundary(&text, start), "{name}");
+                assert!(is_grapheme_boundary(&text, end), "{name}");
+                let at_line = buf.cursor_at(start);
+                for i in inside(c) {
+                    let at = start + i;
+                    assert!(!is_grapheme_boundary(&text, at), "{name} +{i}");
+                    assert_eq!(floor_grapheme_boundary(&text, at), start, "{name} +{i}");
+                    assert_eq!(ceil_grapheme_boundary(&text, at), end, "{name} +{i}");
+                    assert_eq!(buf.clamp_offset(at), start, "{name} +{i}");
+                    // A byte inside a character inside the cluster too.
+                    if !text.is_char_boundary(at + 1) {
+                        assert_eq!(buf.clamp_offset(at + 1), start, "{name} +{i}+1");
+                    }
+                    assert_eq!(
+                        buf.clamp_col(at_line.line, at_line.col + i),
+                        at_line.col,
+                        "{name} col +{i}"
+                    );
+                    // The arrows from inside go to the cluster's edges.
+                    assert_eq!(buf.prev_grapheme_boundary(at), start, "{name} +{i}");
+                    assert_eq!(buf.next_grapheme_boundary(at), end, "{name} +{i}");
+                }
+                // And from its edges step over it whole.
+                assert_eq!(buf.next_grapheme_boundary(start), end, "{name}");
+                assert_eq!(buf.prev_grapheme_boundary(end), start, "{name}");
+            }
+            // Past the end of a line clamps to the line's end, which is a
+            // boundary even straight after a cluster.
+            assert_eq!(buf.clamp_col(2, 999), buf.line_text(2).len(), "{name}");
+            assert_eq!(buf.clamp_offset(999), text.len(), "{name}");
+        }
+    }
+
+    /// The buffer's text is `\n`-only, but a line that kept a lone `\r`
+    /// before a CRLF ending holds `\r\n`, which Unicode calls one cluster.
+    /// The line's end, between the two, must still be a caret position,
+    /// and a cluster right before a CRLF ending snaps as anywhere else.
+    #[test]
+    fn crlf_line_ends_are_caret_positions_and_clusters_beside_them_snap() {
+        for (name, c) in CLUSTERS {
+            let raw = format!("ab{c}\r\n{c}cd\r\nx\r\r\ny{c}\r\n");
+            let mut buf = TextBuffer::from_file(&raw);
+            assert!(buf.crlf(), "{name}");
+            let text = buf.text().to_string();
+            for line in [0, 1, 3] {
+                let r = buf.line_range(line);
+                let at = text[r.clone()].find(c).unwrap();
+                for i in inside(c) {
+                    assert_eq!(buf.clamp_col(line, at + i), at, "{name} line {line}");
+                    assert_eq!(
+                        buf.clamp_offset(r.start + at + i),
+                        r.start + at,
+                        "{name} line {line}"
+                    );
+                }
+                assert!(is_grapheme_boundary(&text, r.start), "{name} line {line}");
+                assert!(is_grapheme_boundary(&text, r.end), "{name} line {line}");
+            }
+            // Line 2 is "x\r": its end sits between the `\r` and the `\n`.
+            let r = buf.line_range(2);
+            assert_eq!(buf.line_text(2), "x\r");
+            assert!(is_grapheme_boundary(&text, r.end), "{name}");
+            assert_eq!(buf.clamp_offset(r.end), r.end, "{name}");
+            assert_eq!(buf.clamp_col(2, 2), 2, "{name}");
+            assert_eq!(buf.next_grapheme_boundary(r.start + 1), r.end, "{name}");
+            assert_eq!(buf.next_grapheme_boundary(r.end), r.end + 1, "{name}");
+            assert_eq!(buf.prev_grapheme_boundary(r.end + 1), r.end, "{name}");
+            assert_eq!(buf.prev_grapheme_boundary(r.end), r.start + 1, "{name}");
+            // Placing the caret writes nothing.
+            buf.set_cursor(r.end, None);
+            assert_eq!(buf.head, r.end, "{name}");
+            assert_eq!(buf.file_contents(), raw, "{name}");
+        }
+    }
+
+    /// A vertical move's goal x, or a click's x, that falls inside a
+    /// cluster lands on whichever edge is nearer, never inside it. Here
+    /// each byte is 10 px wide.
+    #[test]
+    fn a_goal_column_inside_a_cluster_lands_on_its_nearer_edge() {
+        for (name, c) in CLUSTERS {
+            let buf = TextBuffer::from_file(&format!("ab\nx{c}y\n"));
+            let (start, end) = (1, 1 + c.len());
+            for i in inside(c) {
+                let col = start + i;
+                let goal = col as f32 * 10.0;
+                let dist = |k: usize| (k as f32 * 10.0 - goal).abs();
+                let want = if dist(end) < dist(start) { end } else { start };
+                assert_eq!(buf.snap_col(1, col, dist), want, "{name} +{i}");
+                assert_ne!(buf.snap_col(1, col, dist), col, "{name} +{i}");
+                // A pointer on an edge goes to that edge.
+                let to = |e: usize| move |k: usize| (k as f32 - e as f32).abs();
+                assert_eq!(buf.snap_col(1, col, to(end)), end, "{name} +{i}");
+                assert_eq!(buf.snap_col(1, col, to(start)), start, "{name} +{i}");
+                // An edge on another wrapped row (infinitely far) loses.
+                let far_start = |k: usize| if k == start { f32::INFINITY } else { 0.0 };
+                assert_eq!(buf.snap_col(1, col, far_start), end, "{name} +{i}");
+            }
+            // On a boundary already: kept, whatever the distances say.
+            assert_eq!(buf.snap_col(1, start, |_| 0.0), start, "{name}");
+            assert_eq!(buf.snap_col(1, end, |_| 0.0), end, "{name}");
+            assert_eq!(buf.snap_col(0, 99, |_| 0.0), 2, "{name}");
+        }
+    }
+
+    /// Placing cursors (a click, Alt+click, Find all, the socket) never
+    /// leaves an end inside a cluster: a caret snaps to the cluster's
+    /// start, a selection grows to take its clusters whole and keeps its
+    /// direction.
+    #[test]
+    fn placed_cursors_and_selections_are_cluster_safe() {
+        for (name, c) in CLUSTERS {
+            let text = format!("a{c}b{c}\n");
+            let second = 2 + c.len();
+            for i in inside(c) {
+                let mut buf = TextBuffer::from_file(&text);
+                buf.set_cursor(1 + i, None);
+                assert_eq!((buf.anchor, buf.head), (1, 1), "{name} caret +{i}");
+
+                buf.set_cursor(second + i, Some(1 + i));
+                assert_eq!((buf.anchor, buf.head), (1, second + c.len()), "{name}");
+                buf.set_cursor(1 + i, Some(second + i));
+                assert_eq!((buf.anchor, buf.head), (second + c.len(), 1), "{name}");
+
+                buf.set_cursors(Cursors {
+                    sels: vec![
+                        Sel::at(1 + i),
+                        Sel {
+                            anchor: second + i,
+                            head: second + c.len(),
+                            goal: None,
+                        },
+                    ],
+                    primary: 0,
+                });
+                let sels = buf.cursors().sels;
+                assert_eq!(sels.len(), 2, "{name}");
+                assert_eq!((sels[0].anchor, sels[0].head), (1, 1), "{name}");
+                assert_eq!(
+                    (sels[1].anchor, sels[1].head),
+                    (second, second + c.len()),
+                    "{name}"
+                );
+            }
+        }
+    }
+
+    /// A caret an edit leaves inside a cluster settles at the cluster's
+    /// end, so typing a letter in front of a stray combining mark keeps
+    /// the letters in typing order.
+    #[test]
+    fn a_caret_an_edit_leaves_inside_a_cluster_settles_after_it() {
+        let mut buf = TextBuffer::from_file("\u{301}x\n");
+        buf.set_cursor(0, None);
+        buf.edit(0..0, "e", EditKind::Typing);
+        assert_eq!(buf.head, "e\u{301}".len());
+        assert!(buf.insert_all("z", EditKind::Typing));
+        assert_eq!(buf.text(), "e\u{301}zx\n");
+
+        // The same through the multi-cursor path.
+        let mut buf = TextBuffer::from_file("\u{301}\n\u{301}\n");
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(0), Sel::at(3)],
+            primary: 0,
+        });
+        assert!(buf.insert_all("e", EditKind::Typing));
+        assert_eq!(buf.text(), "e\u{301}\ne\u{301}\n");
+        let heads: Vec<usize> = buf.cursors().sels.iter().map(|s| s.head).collect();
+        assert_eq!(heads, vec![3, 7]);
+        // Undo puts back the carets the edit started from.
+        assert!(buf.undo());
+        let heads: Vec<usize> = buf.cursors().sels.iter().map(|s| s.head).collect();
+        assert_eq!(heads, vec![0, 3]);
+    }
+
     /// Ctrl+arrow and double-click keep an accented letter in its word:
     /// classifying a cluster by its last code point made the combining
     /// mark punctuation and broke the word there.
@@ -2360,5 +3324,148 @@ mod tests {
         assert_eq!(buf.word_left(end), 4);
         assert_eq!(buf.word_right(4), end);
         assert_eq!(buf.word_at(5), 4..end);
+    }
+
+    const FILE: &str = "one\ntwo\nthree\nfour\nfive\n";
+
+    /// A buffer over [`FILE`] with ` MINE` typed after `two`.
+    fn edited() -> TextBuffer {
+        let mut buf = TextBuffer::from_file(FILE);
+        buf.set_cursor(7, None);
+        buf.edit(7..7, " MINE", EditKind::Typing);
+        buf
+    }
+
+    #[test]
+    fn a_merge_keeps_both_changes_and_the_caret_in_its_text() {
+        let mut buf = edited();
+        let theirs = "zero\none\ntwo\nthree\nfour\nFIVE\n";
+        assert!(buf.can_merge(theirs));
+        assert_eq!(buf.merge_file(theirs), Takes::Merged);
+        assert_eq!(buf.text(), "zero\none\ntwo MINE\nthree\nfour\nFIVE\n");
+        assert!(buf.text()[..buf.head].ends_with("two MINE"));
+        assert!(buf.is_dirty());
+        assert!(
+            buf.disk_unchanged(theirs),
+            "the file is what the save expects"
+        );
+        // Saved, and changed again: merged from what was last saved.
+        let saved = buf.file_contents();
+        buf.mark_saved();
+        buf.mark_on_disk(&saved);
+        buf.edit(buf.head..buf.head, "!", EditKind::Typing);
+        assert_eq!(buf.merge_file(&saved.replace("zero\n", "")), Takes::Merged);
+        assert_eq!(buf.text(), "one\ntwo MINE!\nthree\nfour\nFIVE\n");
+    }
+
+    #[test]
+    fn a_conflict_touches_nothing() {
+        let mut buf = edited();
+        let theirs = FILE.replace("two", "two THEIRS");
+        assert!(!buf.can_merge(&theirs));
+        assert_eq!(buf.merge_file(&theirs), Takes::Conflict);
+        assert_eq!(buf.text(), "one\ntwo MINE\nthree\nfour\nfive\n");
+        assert!(buf.disk_unchanged(FILE));
+        assert!(!buf.disk_unchanged(&theirs));
+    }
+
+    /// Undo takes the outside change out in one step, and what is left is
+    /// withheld: neither saved over that change nor merged with it again.
+    /// Redo ends that, and the undo below it goes on to the edits.
+    #[test]
+    fn undoing_a_merge_withholds_the_text_and_redo_gives_it_back() {
+        let mut buf = edited();
+        let theirs = "zero\none\ntwo\nthree\nfour\nFIVE\n";
+        buf.merge_file(theirs);
+        let merged = buf.text().to_string();
+        assert!(!buf.is_withheld());
+        assert!(buf.undo());
+        assert_eq!(buf.text(), "one\ntwo MINE\nthree\nfour\nfive\n");
+        assert!(buf.is_withheld());
+        assert!(!buf.can_merge(theirs), "it does not come back by itself");
+        assert_eq!(buf.merge_file(theirs), Takes::Conflict);
+        assert!(buf.undo());
+        assert_eq!(buf.text(), FILE);
+        assert!(buf.is_withheld());
+        assert!(buf.redo() && buf.is_withheld());
+        assert!(buf.redo() && !buf.is_withheld());
+        assert_eq!(buf.text(), merged);
+        // Typed after the undo, there is no redo: withheld until the file
+        // is taken.
+        buf.undo();
+        buf.edit(0..0, "x", EditKind::Typing);
+        assert!(!buf.redo() && buf.is_withheld());
+        buf.take_file(theirs);
+        assert_eq!(buf.text(), theirs);
+        assert!(!buf.is_withheld() && !buf.is_dirty());
+    }
+
+    /// Taking the file gives the edits up, and undo has them, withheld.
+    #[test]
+    fn a_file_taken_over_the_edits_can_be_undone() {
+        let mut buf = edited();
+        let theirs = FILE.replace("two", "two THEIRS");
+        buf.take_file(&theirs);
+        assert_eq!(buf.text(), theirs);
+        assert!(!buf.is_dirty() && buf.disk_unchanged(&theirs));
+        assert!(buf.undo() && buf.is_withheld() && buf.is_dirty());
+        assert_eq!(buf.text(), "one\ntwo MINE\nthree\nfour\nfive\n");
+        assert!(buf.redo() && !buf.is_withheld());
+    }
+
+    /// Vim makes one step of a whole insertion; a merge inside it is taken
+    /// out with it, and that is no less withheld.
+    #[test]
+    fn a_merge_joined_into_a_larger_step_is_still_known() {
+        let mut buf = TextBuffer::from_file(FILE);
+        buf.edit(3..3, "a", EditKind::Typing);
+        buf.merge_file(&FILE.replace("five", "FIVE"));
+        buf.edit(4..4, "b", EditKind::Typing);
+        buf.merge_undo_from(0);
+        assert!(buf.undo() && buf.is_withheld());
+        assert_eq!(buf.text(), FILE);
+    }
+
+    #[test]
+    fn a_merge_goes_by_the_lines_and_takes_the_files_endings() {
+        let raw = "\u{feff}one\r\ntwo\r\nthree\r\nfour";
+        let mut buf = TextBuffer::from_file(raw);
+        buf.edit(0..0, "é", EditKind::Typing);
+        assert_eq!(
+            buf.merge_file("\u{feff}one\r\ntwo\r\nthree\r\nfour\r\nに"),
+            Takes::Merged
+        );
+        assert_eq!(
+            buf.file_contents(),
+            "\u{feff}éone\r\ntwo\r\nthree\r\nfour\r\nに"
+        );
+        // The other program changed nothing but the endings and the mark.
+        let mut buf = edited();
+        assert_eq!(buf.merge_file(&FILE.replace('\n', "\r\n")), Takes::Merged);
+        assert_eq!(
+            buf.file_contents(),
+            "one\r\ntwo MINE\r\nthree\r\nfour\r\nfive\r\n"
+        );
+        // Both made the same edit: nothing is left to save.
+        let mut buf = edited();
+        let same = buf.text().to_string();
+        assert_eq!(buf.merge_file(&same), Takes::Merged);
+        assert!(!buf.is_dirty() && buf.can_undo());
+    }
+
+    #[test]
+    fn a_composition_open_over_a_merge_stays_open_on_its_text() {
+        let mut buf = edited();
+        buf.marked = Some(8..12);
+        buf.merge_file(&format!("zero\n{FILE}"));
+        assert_eq!(&buf.text()[buf.marked.clone().unwrap()], "MINE");
+        // Saved in the middle of it, with nothing unsaved when the file
+        // changes: the same, and the buffer is the file's still.
+        let saved = buf.file_contents();
+        buf.settle_file(&saved);
+        let theirs = format!("more\n{saved}");
+        assert_eq!(buf.merge_file(&theirs), Takes::Merged);
+        assert_eq!(&buf.text()[buf.marked.clone().unwrap()], "MINE");
+        assert!(buf.text() == theirs && !buf.is_dirty());
     }
 }

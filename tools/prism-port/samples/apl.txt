@@ -1,0 +1,10 @@
+⍝ A comment
+life ← {⊃1 ⍵ ∨.∧ 3 4 = +/ +⌿ ¯1 0 1 ∘.⊖ ¯1 0 1 ⌽¨ ⊂⍵}
+avg ← {(+/⍵) ÷ ≢⍵}
+avg 1 2 3 4.5
+'a string' , 'more'
+⎕IO ← 0
+x ← 2 3 ⍴ ⍳ 6
+:If x > 3
+  ⎕ ← 'big'
+:EndIf

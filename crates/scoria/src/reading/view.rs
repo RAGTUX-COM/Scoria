@@ -5,6 +5,7 @@
 //! per run of text, with the styled ranges from the model and clickable
 //! ranges for links, tags and footnote references.
 
+use super::extend::{self, Area, Geometry, Grain, Head, Motion, Moved, Spot};
 use super::model::{
     Embed, EmbedKind, HtmlTableExtras, InlineStyle, LinkTarget, Model, RBlock, RItem, RichText,
     Script, Segment, TaskMarker,
@@ -12,18 +13,22 @@ use super::model::{
 use crate::assets::{callout_icon, icon};
 use crate::editor::{pane_field_keys, CloseFind, Editor, PropertySurface, PANE_CONTEXT};
 use crate::fold::{self, FoldKey};
+use crate::inline_field;
 use crate::math::{self, FormulaElement, Inline, Overlay, ScriptText, SpaceWidths};
 use crate::properties::{Field, Part, Target};
 use crate::properties::{PROPERTIES_FOLD_ID, PROPERTY_ID_BASE};
+use crate::text_input;
 use crate::theme::Theme;
+use crate::title_field::TitleRename;
 use gpui::{
     actions, canvas, div, img, list, prelude::*, px, AnyElement, App, Bounds, ClipboardItem,
     Context, CursorStyle, DispatchPhase, DragMoveEvent, Element, ElementId, ElementInputHandler,
-    Entity, EventEmitter, FocusHandle, Focusable, Font, FontStyle, FontWeight, GlobalElementId,
-    HighlightStyle, Hitbox, HitboxBehavior, Hsla, InspectorElementId, InteractiveText, LayoutId,
-    ListAlignment, ListOffset, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
-    Pixels, Point, SharedString, SharedUri, StrikethroughStyle, StyledText, Subscription, Task,
-    TextLayout, TextRun, UnderlineStyle, Window, WindowTextSystem,
+    Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font, FontStyle, FontWeight,
+    GlobalElementId, HighlightStyle, Hitbox, HitboxBehavior, Hsla, InspectorElementId,
+    InteractiveText, LayoutId, ListAlignment, ListOffset, ListState, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ObjectFit, Pixels, Point, SharedString, SharedUri, StrikethroughStyle,
+    StyledText, Subscription, Task, TextLayout, TextRun, UTF16Selection, UnderlineStyle, Window,
+    WindowTextSystem,
 };
 use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{PropertiesInDocument, Property, PropertyType};
@@ -31,6 +36,7 @@ use scoria_formats::FileKind;
 use scoria_highlight::{highlight, Paint};
 use scoria_markdown::Alignment;
 use serde_json::{json, Value};
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
@@ -48,16 +54,33 @@ actions!(
         ScrollToBottom,
         SelectAll,
         Copy,
+        ExtendLeft,
+        ExtendRight,
+        ExtendWordLeft,
+        ExtendWordRight,
+        ExtendUp,
+        ExtendDown,
+        ExtendLineStart,
+        ExtendLineEnd,
+        ExtendPageUp,
+        ExtendPageDown,
+        ExtendToEnd,
+        /// Tab in the inline title, which leaves it.
+        LeaveTitle,
     ]
 );
+
+/// The key context while the inline title is being typed into.
+const TITLE_CONTEXT: &str = "ReadingTitle";
 
 /// Binds the reading view's scrolling and selection keys in its own context;
 /// call once at startup. Obsidian's reading view is a DOM scroller with no
 /// commands of its own, so this is the browser's set of page-scrolling keys
 /// rather than a probed Obsidian binding: the page keys and Space for a page,
 /// the arrows for a line, Home and End (plain and with Mod, which a document
-/// scroller treats alike) for the ends, and the selection pair every document
-/// has — Mod+A for the whole note, Mod+C for what is selected.
+/// scroller treats alike) for the ends. The selection's keys were probed
+/// (`tools/obsidian-probe/reading-selection-and-title.mjs`): Shift with a
+/// motion extends a selection, Mod+C copies it, and Mod+A selects nothing.
 pub fn bind_keys(cx: &mut App) {
     crate::keys::bind(cx, keys());
 }
@@ -83,7 +106,29 @@ pub(crate) fn keys() -> Vec<crate::keys::Key> {
         key("mac:cmd-down", ScrollToBottom, ctx),
         key("mod-a", SelectAll, ctx),
         key("mod-c", Copy, ctx),
+        key("shift-left", ExtendLeft, ctx),
+        key("shift-right", ExtendRight, ctx),
+        key("pc:ctrl-shift-left", ExtendWordLeft, ctx),
+        key("pc:ctrl-shift-right", ExtendWordRight, ctx),
+        key("mac:alt-shift-left", ExtendWordLeft, ctx),
+        key("mac:alt-shift-right", ExtendWordRight, ctx),
+        key("shift-up", ExtendUp, ctx),
+        key("shift-down", ExtendDown, ctx),
+        key("pc:ctrl-shift-up", ExtendUp, ctx),
+        key("pc:ctrl-shift-down", ExtendDown, ctx),
+        key("shift-home", ExtendLineStart, ctx),
+        key("shift-end", ExtendLineEnd, ctx),
+        key("mac:cmd-shift-left", ExtendLineStart, ctx),
+        key("mac:cmd-shift-right", ExtendLineEnd, ctx),
+        key("shift-pageup", ExtendPageUp, ctx),
+        key("shift-pagedown", ExtendPageDown, ctx),
+        key("mod-shift-end", ExtendToEnd, ctx),
+        key("mac:cmd-shift-down", ExtendToEnd, ctx),
     ]
+    .into_iter()
+    .chain(text_input::field_keys(Some(TITLE_CONTEXT)))
+    .chain([key("tab", LeaveTitle, Some(TITLE_CONTEXT))])
+    .collect()
 }
 
 /// What `render` multiplies the base font size by for the line height, and so
@@ -394,23 +439,14 @@ pub(crate) fn selected_text(runs: &[Run<'_>], anchor: ReadingPos, head: ReadingP
     out
 }
 
-/// Anchor and head covering every run of the note, for Ctrl+A. `None` when
-/// the note has no selectable text at all.
-pub(crate) fn whole_note(runs: &[Run<'_>]) -> Option<(ReadingPos, ReadingPos)> {
-    let first = runs.first()?;
-    let last = runs.last()?;
-    Some((
-        ReadingPos {
-            block: first.block,
-            rich: first.rich,
-            offset: 0,
-        },
-        ReadingPos {
-            block: last.block,
-            rich: last.rich,
-            offset: last.text.len(),
-        },
-    ))
+/// The end of the note's last run of text, where Mod+Shift+End takes a
+/// selection. `None` when the note has no selectable text at all.
+pub(crate) fn note_end(runs: &[Run<'_>]) -> Option<ReadingPos> {
+    runs.last().map(|last| ReadingPos {
+        block: last.block,
+        rich: last.rich,
+        offset: last.text.len(),
+    })
 }
 
 /// The word around `offset`, the range a double-click takes: a run of
@@ -446,14 +482,11 @@ pub(crate) fn word_at(text: &str, offset: usize) -> Range<usize> {
     start..end
 }
 
-/// The largest char boundary at or below `at`, so an offset that came from
-/// a hit test against a shaped string can never slice a run apart.
+/// The start of the grapheme cluster at or below `at`, so an offset that
+/// came from a hit test against a shaped string can never slice a run
+/// apart, nor a selection end split an accent from its letter or an emoji.
 fn floor_boundary(text: &str, at: usize) -> usize {
-    let mut at = at.min(text.len());
-    while at > 0 && !text.is_char_boundary(at) {
-        at -= 1;
-    }
-    at
+    scoria_text::floor_grapheme_boundary(text, at)
 }
 
 /// One end of a selection, for the control socket's state dump.
@@ -466,6 +499,8 @@ fn describe_pos(pos: ReadingPos) -> Value {
 pub(crate) enum SelectGesture {
     /// Left button down: the anchor and the head go here.
     Press,
+    /// Left button down with Shift held: the head goes here.
+    Extend,
     /// Moved with the left button down: the head follows.
     Drag,
     /// Double-click: the word under the pointer.
@@ -486,6 +521,97 @@ pub(crate) struct SelectHost {
     pub ranges: Rc<HashMap<usize, Range<usize>>>,
     pub color: Hsla,
     pub on_select: SelectHandler,
+    /// Where each run is painted, written as it is.
+    pub painted: Rc<RefCell<Painted>>,
+}
+
+/// A run of text on screen, or one piece of a paragraph that flows around
+/// pictures ([`flow_pieces`]).
+struct PaintedPiece {
+    /// The piece's own offsets in its run.
+    range: Range<usize>,
+    layout: TextHit,
+    remap: Option<Rc<Remap>>,
+    bounds: Bounds<Pixels>,
+}
+
+/// The runs the last frame painted, by [`RichText::id`]: what the keys that
+/// go by the lines on screen measure.
+#[derive(Default)]
+pub(crate) struct Painted(HashMap<usize, Vec<PaintedPiece>>);
+
+impl Geometry for Painted {
+    fn area(&self, rich: usize) -> Option<Area> {
+        let pieces = self.0.get(&rich)?;
+        let all = pieces.iter().map(|p| p.bounds).reduce(|a, b| a.union(&b))?;
+        Some(Area {
+            left: all.left().into(),
+            top: all.top().into(),
+            right: all.right().into(),
+            bottom: all.bottom().into(),
+        })
+    }
+
+    fn spot(&self, rich: usize, offset: usize) -> Option<Spot> {
+        let pieces = self.0.get(&rich)?;
+        let piece = pieces
+            .iter()
+            .find(|p| offset <= p.range.end)
+            .or(pieces.last())?;
+        let shaped = piece.remap.as_ref().map_or(offset, |r| r.to_shaped(offset));
+        let at = piece.layout.position_for_index(shaped)?;
+        Some(Spot {
+            x: at.x.into(),
+            top: at.y.into(),
+            height: piece.layout.line_height().into(),
+        })
+    }
+
+    fn offset_at(&self, rich: usize, x: f32, y: f32) -> Option<usize> {
+        let away = |low: Pixels, high: Pixels, at: f32| {
+            (f32::from(low) - at).max(at - f32::from(high)).max(0.)
+        };
+        // Words set side by side: the ones on the point's line, then the
+        // nearest of those.
+        let piece = self.0.get(&rich)?.iter().min_by(|a, b| {
+            let key = |p: &PaintedPiece| {
+                (
+                    away(p.bounds.top(), p.bounds.bottom(), y),
+                    away(p.bounds.left(), p.bounds.right(), x),
+                )
+            };
+            key(a)
+                .partial_cmp(&key(b))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })?;
+        let shaped = piece.layout.caret_at(gpui::point(px(x), px(y)));
+        Some(
+            piece
+                .remap
+                .as_ref()
+                .map_or(shaped, |r| r.to_model(shaped))
+                .clamp(piece.range.start, piece.range.end),
+        )
+    }
+}
+
+/// What a key that extends the selection waits for: text it goes to that is
+/// not on screen yet. Tried again after each frame that brings more of the
+/// note in, a few times at most.
+#[derive(Debug, Clone, Copy)]
+struct Awaited {
+    what: Await,
+    tries: u8,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Await {
+    /// The first line of the run going down, or the last going up.
+    Line { rich: usize, down: bool, goal: f32 },
+    /// The place at this point of the window, a page away.
+    Page { x: f32, y: f32 },
+    /// The head itself, to bring its line into view.
+    Head,
 }
 
 /// Where a paragraph's own bytes landed in the string laid out for it, when
@@ -642,6 +768,74 @@ fn index_at(layout: &gpui::TextLayout, position: gpui::Point<Pixels>) -> usize {
     }
 }
 
+/// A laid-out run of text as the selection and the link hover hit-test
+/// it: gpui's layout for a left-to-right run, Scoria's rows for one that
+/// runs right to left (`crate::rtl`).
+#[derive(Clone)]
+enum TextHit {
+    Ltr(TextLayout),
+    Rtl(crate::rtl::RtlLayout),
+}
+
+impl From<TextLayout> for TextHit {
+    fn from(layout: TextLayout) -> TextHit {
+        TextHit::Ltr(layout)
+    }
+}
+
+impl From<&TextLayout> for TextHit {
+    fn from(layout: &TextLayout) -> TextHit {
+        TextHit::Ltr(layout.clone())
+    }
+}
+
+impl TextHit {
+    /// The byte a press or a drag at `position` selects from.
+    fn caret_at(&self, position: gpui::Point<Pixels>) -> usize {
+        match self {
+            TextHit::Ltr(layout) => index_at(layout, position),
+            TextHit::Rtl(layout) => layout.caret_at(position),
+        }
+    }
+
+    /// The byte of the text under `position`, `None` beside it.
+    fn glyph_at(&self, position: gpui::Point<Pixels>) -> Option<usize> {
+        match self {
+            TextHit::Ltr(layout) => layout.index_for_position(position).ok(),
+            TextHit::Rtl(layout) => layout.glyph_at(position),
+        }
+    }
+
+    fn position_for_index(&self, index: usize) -> Option<gpui::Point<Pixels>> {
+        match self {
+            TextHit::Ltr(layout) => layout.position_for_index(index),
+            TextHit::Rtl(layout) => layout.position_for_index(index),
+        }
+    }
+
+    /// The box of the text itself, `len` bytes long, once it is painted in
+    /// an element at `bounds`, whose padding is not part of it.
+    fn text_bounds(&self, bounds: Bounds<Pixels>, len: usize) -> Bounds<Pixels> {
+        if let TextHit::Ltr(layout) = self {
+            return layout.bounds();
+        }
+        let ends = self.position_for_index(0).zip(self.position_for_index(len));
+        ends.map_or(bounds, |(first, last)| {
+            Bounds::from_corners(
+                gpui::point(bounds.left(), first.y),
+                gpui::point(bounds.right(), last.y + self.line_height()),
+            )
+        })
+    }
+
+    fn line_height(&self) -> Pixels {
+        match self {
+            TextHit::Ltr(layout) => layout.line_height(),
+            TextHit::Rtl(layout) => layout.line_height(),
+        }
+    }
+}
+
 /// The wash behind selected text: the accent at the alpha the editor's own
 /// selection uses, so the two views look alike.
 pub(crate) fn selection_color(theme: &Theme) -> Hsla {
@@ -711,11 +905,26 @@ pub(crate) fn with_selection(
     out
 }
 
-/// Something the reader did to a property row. Live Preview turns each into
-/// a document edit; the reading view raises only [`PropertyAction::RemoveItem`],
-/// which the workspace turns into the same edit.
+/// Something the reader did to a property row. Every surface that draws the
+/// block -- Live Preview, the File properties pane, the reading view -- hands
+/// these to the editor holding the note, which turns each into the same
+/// document edit.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PropertyAction {
+    /// A click on a row of the open field's suggestion list: the row is
+    /// taken as Enter takes the selected one.
+    PickSuggestion {
+        index: usize,
+    },
+    /// The pointer moved onto a row of that list, which selects it.
+    PointSuggestion {
+        index: usize,
+    },
+    /// The wheel turned over that list, by so many pixels (down is
+    /// negative): the list scrolls, and nothing under it does.
+    ScrollSuggestions {
+        dy: f32,
+    },
     /// Start typing in a row's key or value.
     Edit {
         target: Target,
@@ -767,21 +976,26 @@ pub enum PropertyAction {
     Paste,
 }
 
-/// Lets the properties block be edited. The reading view passes `None` and
-/// draws the rows read-only, but for the pills' remove control, which
-/// [`ReadingHost::on_remove_item`] takes; Live Preview passes the open field
-/// and a sink for what the reader does. While `markdown:add-alias` has a
-/// field open in the reading view's block, the reading view passes one with
-/// `edits_rows` off: the field is drawn and the rows stay read-only.
+/// Lets the properties block be edited: the open field and a sink for what
+/// the reader does. Live Preview, the File properties pane and the reading
+/// view each pass one the editor holding the note builds. `None` draws the
+/// rows read-only, but for the pills' remove control when
+/// [`ReadingHost::on_remove_item`] takes it.
 pub(crate) struct PropertiesHost {
     /// The field being typed into, when it belongs to this block.
     pub field: Option<Field>,
+    /// The suggestion list under that field: the vault's property names
+    /// for a name, its values for a text, list or tags value.
+    pub suggest: Option<crate::suggest::PropertyList>,
     /// The pill a Backspace selected, by item index in `field`'s row: the
     /// first of the two presses that remove it moves focus there, and the
     /// pill is drawn focused until the second press takes it.
     pub selected_pill: Option<usize>,
     /// `propertiesInDocument`: `Hidden` draws nothing at all.
     pub mode: PropertiesInDocument,
+    /// What the vault's notes make of a key, for the type a row with no
+    /// value is drawn as ([`crate::properties::drawn_type`]).
+    pub vault_types: Option<crate::properties::VaultTypes>,
     /// The key whose menu is open, if any.
     pub menu: Option<String>,
     /// Whether that menu's "Property type" submenu is open.
@@ -807,8 +1021,12 @@ pub type PropertyHandler = Rc<dyn Fn(PropertyAction, &mut Window, &mut App)>;
 /// of these; Live Preview turns each into a document edit.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TableAction {
-    /// Start typing in the cell standing for these bytes.
-    Edit { span: Range<usize> },
+    /// Start typing in the cell standing for these bytes. `cell` says which
+    /// it is: where its table's first cell starts, its row and its column.
+    Edit {
+        span: Range<usize>,
+        cell: Option<(usize, usize, usize)>,
+    },
     /// A press on a row or column handle: that line is selected. `table`
     /// names the table by where its first cell starts.
     Select {
@@ -828,6 +1046,22 @@ pub enum TableAction {
     /// A click on the "+" bar under the table (`Row`) or to its right
     /// (`Col`): an empty line is appended there.
     Append { table: usize, axis: TableAxis },
+    /// A left press on a link in a cell: the press is the link's, which is
+    /// followed when it is let go, and the cell is not opened. Whatever
+    /// field is open is left as on any click away from it (Obsidian 1.15.1,
+    /// `link-places.mjs` `p02`, `table-menu.mjs` `t05`, `t08`), in a
+    /// callout's table as in the note's own (`table-callout-leftovers.mjs`
+    /// `l01`).
+    LinkPress,
+    /// A middle press on a link in a cell: it opens in a new tab.
+    LinkInNewTab(LinkTarget),
+    /// A right press landed in this cell, at `position`: the menu it raises
+    /// carries the table's rows. `cell` is where the table's first cell
+    /// starts, the row and the column.
+    Menu {
+        cell: (usize, usize, usize),
+        position: Point<Pixels>,
+    },
 }
 
 /// Whether a handle moves a row or a column.
@@ -877,23 +1111,75 @@ pub struct TableDragView {
 /// What a table cell does when clicked.
 pub type TableHandler = Rc<dyn Fn(TableAction, &mut Window, &mut App)>;
 
+/// The table cell being typed into: the bytes it stands for and the text in
+/// hand.
+#[derive(Clone)]
+pub(crate) struct OpenCell {
+    pub span: Range<usize>,
+    /// Which cell of the note it is; `None` in a callout's table.
+    pub place: Option<NoteCell>,
+    pub field: Field,
+}
+
+/// A cell of a table of the note, told by what typing in it does not move.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NoteCell {
+    /// The bytes of the table's header line, in which its first cell starts.
+    pub header: Range<usize>,
+    /// The row, the header being 0, and the column.
+    pub row: usize,
+    pub col: usize,
+}
+
+impl NoteCell {
+    /// Whether a widget whose first cell starts at `first` draws this
+    /// cell's table. The widget can be a key older than the text: the
+    /// header's padding may have changed, not the line it is on.
+    pub fn is_table_of(&self, first: usize) -> bool {
+        self.header.start <= first && first <= self.header.end
+    }
+}
+
+impl OpenCell {
+    /// The row and column of the cell in the table drawn with `spans`, when
+    /// it is in that table. By its place, not its bytes: a key moves the
+    /// cells of the whole table, and until the note is parsed again the
+    /// widget has them where they were.
+    fn position(&self, spans: &[Vec<Range<usize>>]) -> Option<(usize, usize)> {
+        let Some(place) = self.place.as_ref() else {
+            return spans.iter().enumerate().find_map(|(row, cells)| {
+                let ix = cells.iter().position(|s| *s == self.span)?;
+                Some((row, ix))
+            });
+        };
+        let first = spans.first()?.first()?.start;
+        place.is_table_of(first).then_some((place.row, place.col))
+    }
+}
+
 /// Lets a table's cells be edited. The reading view passes `None` and draws
 /// the cells read-only; Live Preview passes the open cell and a sink for
 /// what the reader does.
 pub(crate) struct TableHost {
-    /// The cell being typed into: the bytes it stands for and the text in
-    /// hand, which has not reached the document yet.
-    pub cell: Option<(Range<usize>, Field)>,
+    /// The cell being typed into.
+    pub cell: Option<OpenCell>,
     /// The row or column a handle press selected, and the drag in progress.
     pub select: Option<TableSelect>,
     pub drag: Option<TableDragView>,
+    /// Filled as a table is laid out: the window bounds of its rows, the
+    /// header first. The editor reads it after each table of its own, to
+    /// know where in the table's height a caret is.
+    pub rows: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     pub on_action: TableHandler,
 }
 
 /// What a rendered link does when clicked.
 pub type LinkHandler = Rc<dyn Fn(LinkTarget, &mut Window, &mut App)>;
 /// What a rendered link does when right-clicked, at the click's position.
-pub type MenuHandler = Rc<dyn Fn(LinkTarget, Point<Pixels>, &mut Window, &mut App)>;
+pub type MenuHandler = Rc<dyn Fn(LinkTarget, Option<String>, Point<Pixels>, &mut Window, &mut App)>;
+/// Told that a left or a middle press at a point landed on a rendered
+/// link, ahead of whatever else takes the press.
+pub type PressHandler = Rc<dyn Fn(LinkTarget, MouseButton, Point<Pixels>, &mut Window, &mut App)>;
 /// The pointer resting on a rendered link, for page preview: the link, the
 /// first glyph's line box in window coordinates (Obsidian anchors the
 /// popover to the hovered element's left edge and its bottom), and the
@@ -939,11 +1225,12 @@ pub(crate) struct ReadingHost {
     pub copied: Option<usize>,
     pub on_copy: CopyHandler,
     pub on_task: TaskHandler,
-    /// The one property affordance the reading view has: a pill's remove
-    /// control, handed [`PropertyAction::RemoveItem`] and nothing else. The
-    /// rest of the block stays read-only, with no [`PropertiesHost`] to
-    /// open a field or a menu. `None` draws no control at all, for a host
-    /// with no way to write the note (a canvas card).
+    /// A pill's remove control where the block has no [`PropertiesHost`]
+    /// (the reading view before its editor holds the note it shows), handed
+    /// [`PropertyAction::RemoveItem`] and nothing else. With a host the
+    /// pill's control goes to the host like every other affordance. `None`
+    /// draws no control at all, for a host with no way to write the note
+    /// (a canvas card).
     pub on_remove_item: Option<PropertyHandler>,
     /// What a right click on a rendered link raises. The reading view
     /// passes the file menu; a host with no menu of its own passes `None`
@@ -965,10 +1252,19 @@ pub enum ReadingEvent {
     /// ([[Specification#Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)]]).
     ContextMenu {
         target: LinkTarget,
+        /// The link's words as drawn, which its Copy row copies; `None` on
+        /// a property's link, whose menu has no such row.
+        text: Option<String>,
         position: Point<Pixels>,
     },
     /// The pointer came onto a rendered link, or left it (`None`).
     Hover(Option<LinkHover>),
+    /// The inline title was left with another name in it, by Enter or by
+    /// losing the keyboard: the workspace renames the file, as it does for
+    /// the editor's title.
+    RenameTo(TitleRename),
+    /// Something to say the way Obsidian says it in a notice.
+    Notice(SharedString),
 }
 
 /// A reader clicked a task checkbox. The reading view does not write the
@@ -999,6 +1295,13 @@ pub struct ReadingView {
     focus_handle: FocusHandle,
     pub path: Option<String>,
     model: Arc<Model>,
+    /// The note was opened into the leaf and this view has not drawn it
+    /// since: its first render asks again for its remote images that failed
+    /// to load, as Obsidian's reading view does on its first render of a
+    /// note it opened (and not on a tab switch or a second switch to
+    /// reading). Kept until a render, not a build: a fold restore or a
+    /// state dump builds the model of a view nobody sees.
+    remote_opened: bool,
     list: ListState,
     /// What the host draws under the last block, as the list's one item
     /// past the blocks (see [`FooterBuilder`]).
@@ -1020,8 +1323,9 @@ pub struct ReadingView {
     /// `showInlineTitle`: the note's name at h1 size above its first block.
     show_inline_title: bool,
     /// What the header item was last measured for: the title, the base
-    /// font size and the readable line length (see `render`).
-    header_key: Option<(Option<String>, u32, bool)>,
+    /// font size, the readable line length and whether the title is a field,
+    /// which does not wrap (see `render`).
+    header_key: Option<(Option<String>, u32, bool, bool)>,
     properties_in_document: PropertiesInDocument,
     /// The vault's `types.json`, for the type each property row shows.
     property_types: PropertyTypes,
@@ -1045,6 +1349,25 @@ pub struct ReadingView {
     /// from `selection` whenever it changes, because the painted blocks ask
     /// for it on every frame.
     selected: Rc<HashMap<usize, Range<usize>>>,
+    /// The selection's head as the keys that move it left it: which line of
+    /// a wrap it is on and the column Up and Down keep to. The place itself
+    /// is `selection`'s, and one that differs is another selection's.
+    head: Option<Head>,
+    /// The word or paragraph a double or triple click took, until the next
+    /// plain click or key.
+    grain: Option<Grain>,
+    /// Where the runs of the last frame are.
+    painted: Rc<RefCell<Painted>>,
+    awaited: Option<Awaited>,
+    /// The inline title while it is being edited, painted and edited by the
+    /// module the editor's own title is.
+    title_edit: Option<inline_field::Editing>,
+    /// Hears the view lose the keyboard while the title is open.
+    title_blur: Option<Subscription>,
+    title_layout: Rc<RefCell<Option<inline_field::Layout>>>,
+    /// The box the title was last painted in; none while it is scrolled off.
+    title_hit: Rc<Cell<Option<Bounds<Pixels>>>>,
+    title_blink: crate::caret::CaretBlink,
     /// The live views behind the note's embedded bases, shared with the
     /// workspace that made them; `None` until it hands them over.
     embed_views: Option<crate::bases::embed::EmbedViews>,
@@ -1059,14 +1382,19 @@ pub struct ReadingView {
     /// The note the current `model` was built from, which is what a reload
     /// of the same note compares against to keep the reader's place.
     built_path: Option<String>,
-    /// The editor holding the note, once `markdown:add-alias` has put a
-    /// field in this view's properties block: the field, its keys and its
-    /// writer are that editor's ([`Editor::reading_properties_host`]), and
-    /// the block draws it while the editor says it is the reading view's.
+    /// The editor behind this view, which holds the note it shows: the
+    /// properties block is edited through it -- its field, keys, menu and
+    /// writer ([`Editor::reading_properties_host`]) -- and draws the field
+    /// while the editor says it is the reading view's. `None` (a view with
+    /// no editor, such as a stacked tab's) draws the block read-only.
     property_editor: Option<Entity<Editor>>,
     /// Redraws the view as the editor's field changes, and writes the field
     /// when the view loses the keyboard.
     property_subscriptions: Vec<Subscription>,
+    /// Whether the editor's field or menu was this view's at its last
+    /// change, so the view redraws when one leaves as well as when it
+    /// comes, and not on every keystroke typed in Live Preview.
+    property_shown: bool,
 }
 
 impl EventEmitter<ReadingEvent> for ReadingView {}
@@ -1135,6 +1463,7 @@ impl ReadingView {
             focus_handle: cx.focus_handle(),
             path: None,
             model: Arc::new(Model::default()),
+            remote_opened: false,
             list: ListState::new(HEAD, ListAlignment::Top, px(1200.)),
             footer: None,
             toggled: HashSet::new(),
@@ -1154,43 +1483,71 @@ impl ReadingView {
             dragging: false,
             hover_current: Rc::default(),
             selected: Rc::new(HashMap::new()),
+            head: None,
+            grain: None,
+            painted: Rc::default(),
+            awaited: None,
+            title_edit: None,
+            title_blur: None,
+            title_layout: Rc::default(),
+            title_hit: Rc::default(),
+            title_blink: crate::caret::CaretBlink::default(),
             embed_views: None,
             id: cx.entity_id(),
             pending: None,
             built_path: None,
             property_editor: None,
             property_subscriptions: Vec::new(),
+            property_shown: false,
         }
     }
 
-    /// `markdown:add-alias` in reading view with the properties table
-    /// shown: the field goes in this view's own block, as Obsidian 1.15.0
-    /// puts it there (`add-alias-reading.mjs`, `s01`). `editor` holds the
-    /// note and has already opened the field
-    /// ([`Editor::add_alias_on`] with [`PropertySurface::Reading`]); this
-    /// unfolds the block, as the command does a collapsed one (`s04`), and
-    /// takes the keyboard. The view follows the field from then on, and
-    /// writes it when it loses the keyboard, as a click away does (`s05`).
-    pub fn edit_alias_with(
+    /// Pairs the view with the editor behind it, through which its
+    /// properties block is edited. Called once, when the workspace makes
+    /// the two; a second call with the same editor does nothing.
+    pub fn attach_property_editor(
+        &mut self,
+        editor: Entity<Editor>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .property_editor
+            .as_ref()
+            .is_some_and(|e| e.entity_id() == editor.entity_id())
+        {
+            return;
+        }
+        self.property_subscriptions = vec![
+            cx.observe(&editor, |this, editor, cx| {
+                let shown = editor.read(cx).property_surface() == PropertySurface::Reading;
+                if shown || this.property_shown {
+                    cx.notify();
+                }
+                this.property_shown = shown;
+            }),
+            cx.on_focus_out(&self.focus_handle, window, |this, _, window, cx| {
+                this.leave_property_field(window, cx)
+            }),
+        ];
+        self.property_editor = Some(editor);
+    }
+
+    /// A field the editor has just opened in this view's block from a
+    /// command -- `markdown:add-alias` (Obsidian 1.15.0 puts it there,
+    /// `add-alias-reading.mjs`, `s01`) or `markdown:add-metadata-property`
+    /// -- with `editor` already holding it on [`PropertySurface::Reading`].
+    /// This unfolds the block, as the command does a collapsed one (`s04`),
+    /// and takes the keyboard. The view writes the field when it loses the
+    /// keyboard, as a click away does (`s05`).
+    pub fn edit_properties_with(
         &mut self,
         editor: Entity<Editor>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.toggled.remove(&PROPERTIES_FOLD_ID);
-        let same = self
-            .property_editor
-            .as_ref()
-            .is_some_and(|e| e.entity_id() == editor.entity_id());
-        if !same {
-            self.property_subscriptions = vec![
-                cx.observe(&editor, |_, _, cx| cx.notify()),
-                cx.on_focus_out(&self.focus_handle, window, |this, _, window, cx| {
-                    this.leave_property_field(window, cx)
-                }),
-            ];
-            self.property_editor = Some(editor);
-        }
+        self.attach_property_editor(editor, window, cx);
         window.focus(&self.focus_handle, cx);
         cx.notify();
     }
@@ -1249,10 +1606,18 @@ impl ReadingView {
         state: Arc<crate::workspace::VaultState>,
         cx: &mut Context<Self>,
     ) {
+        if self.path.as_deref() != Some(&path) {
+            self.blur_title(cx);
+        }
         if !same_note(self.built_path.as_deref(), Some(&path)) {
             self.model = Arc::new(Model::default());
             self.list.reset(item_count(0, self.footer.is_some()));
             self.built_path = None;
+        }
+        if !same_note(self.path.as_deref(), Some(&path)) {
+            // Another note in the leaf: an open the workspace announced is
+            // announced again after this, and a tab switch is not one.
+            self.remote_opened = false;
         }
         self.path = Some(path.clone());
         self.pending = Some((path, text, state));
@@ -1319,8 +1684,43 @@ impl ReadingView {
         self.property_types = types;
     }
 
+    /// The note just handed over was opened into the leaf: this view's
+    /// first render of it asks again for its remote images that failed to
+    /// load.
+    pub fn opened_note(&mut self) {
+        self.remote_opened = true;
+    }
+
+    /// The note shown was renamed: the same note under another path, so the
+    /// rebuild that follows keeps the reader's place.
+    pub fn renamed(&mut self, to: &str) {
+        if self.built_path.is_some() && self.built_path == self.path {
+            self.built_path = Some(to.to_string());
+        }
+        self.path = Some(to.to_string());
+    }
+
     pub fn set_note(&mut self, path: Option<String>, model: Model, cx: &mut Context<Self>) {
+        if self.path != path {
+            // Another note is a blur of this one's title.
+            self.blur_title(cx);
+        }
         let same = same_note(self.built_path.as_deref(), path.as_deref());
+        // A failed remote image is asked for again when this view draws a
+        // new picture of it: a rebuild that changed the block holding it
+        // (and the first render of a note it was opened with, below in
+        // `render`). A tab switch, or a rebuild that left the block alone,
+        // draws from gpui's cache
+        // ([[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]]).
+        if !same_note(self.path.as_deref(), path.as_deref()) {
+            // Another note than the one handed over: an open the workspace
+            // announces after this. (The first build of the note handed
+            // over by `set_note_later` keeps the announcement.)
+            self.remote_opened = false;
+        } else if same && !self.remote_opened {
+            let again = super::model::changed_remote_images(&self.model, &model);
+            crate::remote::ask_again(again, &mut **cx);
+        }
         let top = self.list.logical_scroll_top();
         self.pending = None;
         self.built_path = path.clone();
@@ -1331,6 +1731,10 @@ impl ReadingView {
             // A reload after a change on disk keeps the reader's place.
             self.list.scroll_to(top);
         }
+        // A selection names runs of the model that is being replaced, so it
+        // goes unless the rebuild came to the same runs: an autosave, or the
+        // rename a click into the text has just made of the title.
+        let kept = same && runs(&self.model) == runs(&model);
         self.model = Arc::new(model);
         // The embedded bases of this model get live views: new ones made,
         // the ones still drawn kept with their panels, the rest dropped.
@@ -1347,12 +1751,12 @@ impl ReadingView {
         }
         self.recompute_hidden();
         self.copied = None;
-        // A selection names runs of the model that has just been replaced,
-        // so it goes even on a reload: the ids a rebuild hands out are not
-        // the ones the reader pressed on.
-        self.selection = None;
-        self.dragging = false;
-        self.selected = Rc::new(HashMap::new());
+        if !kept {
+            self.selection = None;
+            self.dragging = false;
+            self.selected = Rc::new(HashMap::new());
+            self.awaited = None;
+        }
         cx.notify();
     }
 
@@ -1383,7 +1787,15 @@ impl ReadingView {
         match gesture {
             SelectGesture::Press => {
                 self.dragging = true;
+                self.grain = None;
                 self.set_selection(Some((pos, pos)), cx);
+            }
+            SelectGesture::Extend => {
+                self.dragging = true;
+                let model = self.model.clone();
+                let anchor = self.selection.map(|(anchor, _)| anchor);
+                let ends = extend::shift_click(&runs(&model), anchor, self.grain, pos);
+                self.set_selection(Some(ends), cx);
             }
             SelectGesture::Drag => {
                 // A drag fires for every move the pointer makes, and most
@@ -1405,25 +1817,24 @@ impl ReadingView {
                 else {
                     return;
                 };
-                let range = if gesture == SelectGesture::Word {
-                    word_at(runs[at].text, pos.offset)
-                } else {
-                    0..runs[at].text.len()
-                };
+                let range = extend::grain_range(&runs[at], gesture, pos.offset);
                 self.dragging = false;
-                self.set_selection(
-                    Some((
-                        ReadingPos {
-                            offset: range.start,
-                            ..pos
-                        },
-                        ReadingPos {
-                            offset: range.end,
-                            ..pos
-                        },
-                    )),
-                    cx,
+                let (start, end) = (
+                    ReadingPos {
+                        offset: range.start,
+                        ..pos
+                    },
+                    ReadingPos {
+                        offset: range.end,
+                        ..pos
+                    },
                 );
+                self.grain = Some(Grain {
+                    by: gesture,
+                    start,
+                    end,
+                });
+                self.set_selection(Some((start, end)), cx);
             }
         }
     }
@@ -1445,16 +1856,23 @@ impl ReadingView {
         selected_text(&runs(&self.model), anchor, head)
     }
 
+    /// Ctrl+A selects nothing, and leaves a selection there is alone:
+    /// Obsidian answers it with a notice about Ctrl+C, which copies the
+    /// whole note when nothing is selected (`s18`, `s19`).
     fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
-        let model = self.model.clone();
-        let whole = whole_note(&runs(&model));
-        self.dragging = false;
-        self.set_selection(whole, cx);
+        let hotkey = scoria_commands::hotkey_label(&scoria_formats::config::Hotkey {
+            modifiers: vec!["Mod".into()],
+            key: "C".into(),
+            extra: Default::default(),
+        });
+        cx.emit(ReadingEvent::Notice(
+            format!("Press {hotkey} to copy source").into(),
+        ));
     }
 
-    /// Ctrl+C: the selection as plain text. With nothing selected the
-    /// clipboard is left alone, as a copy out of a browser with no
-    /// selection writes nothing.
+    /// Ctrl+C: the selection as plain text, or with nothing selected the
+    /// note's own source, frontmatter and line endings included, with a
+    /// notice saying so (`s19`).
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
         self.copy_selection(cx);
     }
@@ -1464,7 +1882,308 @@ impl ReadingView {
         let text = self.selected_text();
         if !text.is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
+            return;
         }
+        // The editor behind the view holds the note's text.
+        let source = self.property_editor.as_ref().and_then(|editor| {
+            let editor = editor.read(cx);
+            (self.path.as_deref() == Some(editor.name.as_ref())).then(|| editor.file_contents())
+        });
+        if let Some(source) = source {
+            cx.write_to_clipboard(ClipboardItem::new_string(source));
+            cx.emit(ReadingEvent::Notice("Copied to your clipboard".into()));
+        }
+    }
+
+    // ----- extending it from the keyboard ----------------------------------------
+
+    /// The runs a key can move the selection to: not those a collapsed
+    /// heading hides, nor those of a painted block that are not painted,
+    /// which a collapsed callout or `<details>` hides.
+    fn reachable<'a>(&self, all: &[Run<'a>]) -> Vec<Run<'a>> {
+        let painted = self.painted.borrow();
+        let shown: HashSet<usize> = all
+            .iter()
+            .filter(|r| painted.0.contains_key(&r.rich))
+            .map(|r| r.block)
+            .collect();
+        all.iter()
+            .filter(|r| !self.hidden.get(r.block).copied().unwrap_or(false))
+            .filter(|r| !shown.contains(&r.block) || painted.0.contains_key(&r.rich))
+            .cloned()
+            .collect()
+    }
+
+    /// The selection's two ends when it covers something. A key does not
+    /// extend a bare click, nor a selection a key has shrunk to nothing
+    /// (`s13`, and `s16`'s `throughTheAnchor`).
+    fn range(&self) -> Option<(ReadingPos, Head)> {
+        let (anchor, head) = self.selection.filter(|(a, h)| a != h)?;
+        let head = self
+            .head
+            .filter(|h| h.pos == head)
+            .unwrap_or(Head::at(head));
+        Some((anchor, head))
+    }
+
+    /// Puts the head of the selection at `head` and its line in view.
+    fn move_head(&mut self, anchor: ReadingPos, head: Head, cx: &mut Context<Self>) {
+        self.grain = None;
+        self.head = Some(head);
+        self.set_selection(Some((anchor, head.pos)), cx);
+        self.reveal_head(3, cx);
+    }
+
+    fn extend(&mut self, motion: Motion, cx: &mut Context<Self>) {
+        let Some((anchor, head)) = self.range() else {
+            return;
+        };
+        let model = self.model.clone();
+        let runs = self.reachable(&runs(&model));
+        let moved = extend::extend(&runs, &*self.painted.borrow(), head, motion);
+        match moved {
+            Some(Moved::To(head)) => self.move_head(anchor, head, cx),
+            Some(Moved::Offscreen { run, goal }) => {
+                let Motion::Line { down } = motion else {
+                    return;
+                };
+                self.wait_for(
+                    Await::Line {
+                        rich: runs[run].rich,
+                        down,
+                        goal,
+                    },
+                    runs[run].block,
+                    3,
+                    cx,
+                );
+            }
+            // The head was scrolled out of the view: back to it first.
+            None => self.reveal_head(3, cx),
+        }
+    }
+
+    /// Scrolls top-level block `block` in, for `what` to be tried again once
+    /// it has been painted.
+    fn wait_for(&mut self, what: Await, block: usize, tries: u8, cx: &mut Context<Self>) {
+        self.awaited = Some(Awaited { what, tries });
+        self.list.scroll_to_reveal_item(item_of_block(block));
+        cx.notify();
+    }
+
+    /// Scrolls no further than it takes to have the head's line in view.
+    fn reveal_head(&mut self, tries: u8, cx: &mut Context<Self>) {
+        let Some((_, head)) = self.selection else {
+            return;
+        };
+        let head = self
+            .head
+            .filter(|h| h.pos == head)
+            .unwrap_or(Head::at(head));
+        let spot = {
+            let model = self.model.clone();
+            let runs = runs(&model);
+            run_index(&runs, head.pos)
+                .and_then(|ix| extend::spot_of(&*self.painted.borrow(), &runs[ix], head))
+        };
+        let Some(spot) = spot else {
+            if tries > 0 {
+                self.wait_for(Await::Head, head.pos.block, tries - 1, cx);
+            }
+            return;
+        };
+        let view = self.list.viewport_bounds();
+        let (top, bottom) = (f32::from(view.top()), f32::from(view.bottom()));
+        if spot.top < top {
+            self.scroll_by(spot.top - top, cx);
+        } else if spot.top + spot.height > bottom {
+            self.scroll_by(spot.top + spot.height - bottom, cx);
+        }
+    }
+
+    /// Shift+PageUp and PageDown: the head goes the distance the page keys
+    /// scroll, and the view follows it only as far as it has to (`s14`: 26 px
+    /// from a head near the top of an 846 px view).
+    fn extend_page(&mut self, down: bool, cx: &mut Context<Self>) {
+        let Some((_, head)) = self.range() else {
+            return;
+        };
+        let model = self.model.clone();
+        let runs = self.reachable(&runs(&model));
+        let spot = run_index(&runs, head.pos)
+            .and_then(|ix| extend::spot_of(&*self.painted.borrow(), &runs[ix], head));
+        let Some(spot) = spot else {
+            self.reveal_head(3, cx);
+            return;
+        };
+        let view = self.list.viewport_bounds();
+        let (top, bottom) = (f32::from(view.top()), f32::from(view.bottom()));
+        let dy = page_distance(bottom - top);
+        let y = spot.top + spot.height / 2. + if down { dy } else { -dy };
+        let (low, high) = (top + spot.height / 2., bottom - spot.height / 2.);
+        let past = y - y.clamp(low, high.max(low));
+        self.awaited = Some(Awaited {
+            what: Await::Page {
+                x: head.goal.unwrap_or(spot.x),
+                y: y - past,
+            },
+            tries: 1,
+        });
+        // At either end of the note there is nothing more to scroll to, and
+        // the page ends where the note does.
+        let at_end = if down {
+            self.list.is_scrolled_to_end() == Some(true)
+        } else {
+            let at = self.list.logical_scroll_top();
+            at.item_ix == 0 && at.offset_in_item <= px(0.)
+        };
+        if past == 0. {
+            self.settle_awaited(cx);
+        } else if at_end {
+            self.awaited = None;
+            let run = if down { runs.last() } else { runs.first() };
+            if let (Some(run), Some((anchor, _))) = (run, self.range()) {
+                let offset = if down { run.text.len() } else { 0 };
+                let to = ReadingPos {
+                    block: run.block,
+                    rich: run.rich,
+                    offset,
+                };
+                self.move_head(anchor, Head::at(to), cx);
+            }
+        } else {
+            self.scroll_by(past, cx);
+        }
+    }
+
+    /// Mod+Shift+End.
+    fn extend_to_end(&mut self, _: &ExtendToEnd, _: &mut Window, cx: &mut Context<Self>) {
+        let model = self.model.clone();
+        let runs = self.reachable(&runs(&model));
+        if let (Some((anchor, _)), Some(end)) = (self.range(), note_end(&runs)) {
+            self.move_head(anchor, Head::at(end), cx);
+        }
+    }
+
+    /// A frame has been painted: what a key was waiting for is tried again.
+    fn settle_awaited(&mut self, cx: &mut Context<Self>) {
+        let Some(Awaited { what, tries }) = self.awaited.take() else {
+            return;
+        };
+        let Some((anchor, _)) = self.range() else {
+            return;
+        };
+        let model = self.model.clone();
+        let runs = self.reachable(&runs(&model));
+        match what {
+            Await::Head => self.reveal_head(tries, cx),
+            Await::Page { x, y } => {
+                let head = extend::nearest(&runs, &*self.painted.borrow(), x, y);
+                if let Some(head) = head {
+                    self.move_head(anchor, head, cx);
+                }
+            }
+            Await::Line { rich, down, goal } => {
+                let Some(ix) = runs.iter().position(|r| r.rich == rich) else {
+                    return;
+                };
+                let head = extend::land(&runs, &*self.painted.borrow(), ix, down, goal);
+                match head {
+                    Some(head) => self.move_head(anchor, head, cx),
+                    None if tries > 0 => self.wait_for(what, runs[ix].block, tries - 1, cx),
+                    None => {}
+                }
+            }
+        }
+    }
+
+    // ----- the inline title --------------------------------------------------------
+
+    /// Whether the inline title is being typed into.
+    pub fn title_open(&self) -> bool {
+        self.title_edit.is_some()
+    }
+
+    /// A press on the title: it is a field in its resting state here as in
+    /// the editing modes (Obsidian 1.15.1, `s20`), with the caret where the
+    /// pointer landed. `at` is the offset pressed in the text on screen.
+    fn click_title(
+        &mut self,
+        at: usize,
+        event: &gpui::MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(title) = self.inline_title().map(str::to_string) else {
+            return;
+        };
+        let edit = self
+            .title_edit
+            .get_or_insert_with(|| inline_field::Editing::new(title));
+        edit.field
+            .click(at, event.click_count, event.modifiers.shift);
+        self.title_blink.restart();
+        window.focus(&self.focus_handle, cx);
+        let focus = self.focus_handle.clone();
+        self.title_blur =
+            Some(cx.on_focus_out(&focus, window, |this, _, _, cx| this.blur_title(cx)));
+        cx.notify();
+    }
+
+    /// The title opened with the caret at its start and nothing selected,
+    /// which is where closing the quick switcher leaves a title that had the
+    /// keyboard when it opened (Obsidian 1.15.1, `s30` `blur-by-switcher`).
+    pub fn enter_title_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.property_editor.is_none() {
+            return false;
+        }
+        let Some(title) = self.inline_title().map(str::to_string) else {
+            return false;
+        };
+        let mut edit = inline_field::Editing::new(title);
+        edit.field.move_to(0, false);
+        self.title_edit = Some(edit);
+        self.title_blink.restart();
+        window.focus(&self.focus_handle, cx);
+        let focus = self.focus_handle.clone();
+        self.title_blur =
+            Some(cx.on_focus_out(&focus, window, |this, _, _, cx| this.blur_title(cx)));
+        cx.notify();
+        true
+    }
+
+    /// The open title, for the tooltip the workspace draws under it: the
+    /// text typed and the box the title was last painted in.
+    pub fn title_typed(&self) -> Option<(&str, Option<Bounds<Pixels>>)> {
+        let edit = self.title_edit.as_ref()?;
+        Some((edit.field.text(), self.title_hit.get()))
+    }
+
+    /// Closes the title without asking for anything: Escape, and what the
+    /// workspace calls once the name Enter gave is one the file can take.
+    /// The keyboard stays in the view.
+    pub fn close_title(&mut self, cx: &mut Context<Self>) {
+        self.title_edit = None;
+        self.title_blur = None;
+        cx.notify();
+    }
+
+    /// The name the open title asks for as it is left, if it asks.
+    fn title_rename(&self, entered: bool) -> Option<TitleRename> {
+        let typed = self.title_edit.as_ref()?.field.text();
+        TitleRename::new(self.path.as_deref()?, self.inline_title()?, typed, entered)
+    }
+
+    /// The title lost the keyboard, or the note went from under it: a
+    /// changed name is taken as Enter takes it, and the field closes.
+    fn blur_title(&mut self, cx: &mut Context<Self>) {
+        if self.title_edit.is_none() {
+            return;
+        }
+        if let Some(rename) = self.title_rename(false) {
+            cx.emit(ReadingEvent::RenameTo(rename));
+        }
+        self.close_title(cx);
     }
 
     // ----- heading folds --------------------------------------------------------
@@ -1668,6 +2387,11 @@ impl ReadingView {
         let top = self.list.logical_scroll_top();
         json!({
             "path": self.path,
+            // The inline title while it is being typed into.
+            "title_edit": self.title_edit.as_ref().map(|edit| json!({
+                "text": edit.field.text(),
+                "selection": [edit.field.selection().start, edit.field.selection().end],
+            })),
             "scroll": {
                 "item": top.item_ix,
                 "block": block_at_top(top.item_ix),
@@ -1788,10 +2512,86 @@ impl ReadingView {
                             .line_height(px(h1 * line_height))
                             .font_weight(FontWeight(weight))
                             .mb(px(h1 * 0.5))
-                            .child(title)
+                            .child(self.render_title(title, h1 * line_height, cx))
                     })),
             )
             .into_any_element()
+    }
+
+    /// The inline title: text that a press opens as a field, and the field
+    /// while it is open. Only a view paired with an editor has one, as with
+    /// the properties block; a stacked tab's or the release notes' draws it.
+    fn render_title(&self, title: SharedString, line: f32, cx: &mut Context<Self>) -> AnyElement {
+        if self.property_editor.is_none() {
+            return title.into_any_element();
+        }
+        let hit = self.title_hit.clone();
+        let measured = canvas(move |bounds, _, _| hit.set(Some(bounds)), |_, _, _, _| {})
+            .absolute()
+            .size_full();
+        let host = div().relative().w_full().cursor_text().child(measured);
+        let Some(edit) = self.title_edit.clone() else {
+            let text = StyledText::new(title);
+            let layout = text.layout().clone();
+            return host
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                        this.click_title(index_at(&layout, event.position), event, window, cx)
+                    }),
+                )
+                .child(text)
+                .into_any_element();
+        };
+        let theme = cx.global::<Theme>();
+        let color = theme.tokens.text_normal;
+        let selection = selection_color(theme);
+        let text = SharedString::from(edit.field.text().to_string());
+        let slot = self.title_layout.clone();
+        let scrolled = slot.borrow().as_ref().map_or(px(0.), |l| l.scroll_x);
+        let view = cx.entity();
+        let focus = self.focus_handle.clone();
+        host.on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
+                let Some(text) = this.title_edit.as_ref().map(|e| e.field.text().to_string())
+                else {
+                    return;
+                };
+                let at = this
+                    .title_layout
+                    .borrow()
+                    .as_ref()
+                    .and_then(|l| l.offset_for(event.position, &text));
+                this.click_title(at.unwrap_or(text.len()), event, window, cx)
+            }),
+        )
+        .child(
+            canvas(
+                move |bounds, window, cx| {
+                    let live = focus.is_focused(window) && window.is_window_active();
+                    let key = edit.caret_key();
+                    let caret = view.update(cx, |v, cx| v.title_blink.frame(key, live, cx));
+                    inline_field::shape(
+                        text,
+                        Some(&edit),
+                        color,
+                        live && caret,
+                        bounds,
+                        scrolled,
+                        window,
+                    )
+                },
+                move |bounds, prepaint, window, cx| {
+                    let layout =
+                        inline_field::paint(prepaint, bounds, selection, color, window, cx);
+                    *slot.borrow_mut() = Some(layout);
+                },
+            )
+            .w_full()
+            .h(px(line)),
+        )
+        .into_any_element()
     }
 
     /// List item `item`: the header, a top-level block, or the footer.
@@ -1868,9 +2668,9 @@ impl ReadingView {
         let on_remove_item: PropertyHandler = Rc::new({
             let view = view.clone();
             move |action, _window, cx| {
-                // The block is read-only but for this one gesture; a host
-                // that handed anything else over would be a bug, and it is
-                // ignored rather than written.
+                // Only the pill gesture, for a view whose editor does not
+                // hold its note; anything else handed over is ignored
+                // rather than written.
                 if let PropertyAction::RemoveItem { key, index } = action {
                     view.update(cx, |v, cx| {
                         if let Some(path) = v.path.clone() {
@@ -1882,9 +2682,13 @@ impl ReadingView {
         });
         let on_menu: MenuHandler = Rc::new({
             let view = view.clone();
-            move |target, position, _window, cx| {
+            move |target, text, position, _window, cx| {
                 view.update(cx, |_, cx| {
-                    cx.emit(ReadingEvent::ContextMenu { target, position })
+                    cx.emit(ReadingEvent::ContextMenu {
+                        target,
+                        text,
+                        position,
+                    })
                 });
             }
         });
@@ -1912,6 +2716,7 @@ impl ReadingView {
         let select = SelectHost {
             ranges: self.selected.clone(),
             color: selection_color(&theme),
+            painted: self.painted.clone(),
             on_select: Rc::new({
                 let view = view.clone();
                 move |gesture, rich, offset, _window, cx| {
@@ -1929,13 +2734,24 @@ impl ReadingView {
                 }
             }),
         };
-        // Read-only: the reading view edits neither properties nor table
-        // cells, but for the field Add alias opens in the properties block.
+        // The properties block is the editor's widget, edited through the
+        // editor holding the note, as Obsidian's reading view edits it.
+        // A click on one of its affordances takes the keyboard into the
+        // view, whose keys then go to the field, and stops there: the
+        // view's own press handler would otherwise take it for a click
+        // away and write the field it has just opened.
         let properties_host = match block {
-            RBlock::Properties(_) => self
-                .property_editor
-                .as_ref()
-                .and_then(|e| Editor::reading_properties_host(e, cx)),
+            RBlock::Properties(_) => self.property_editor.as_ref().and_then(|e| {
+                let mut host = Editor::reading_properties_host(e, self.path.as_deref(), cx)?;
+                let inner = host.on_action.clone();
+                let focus = self.focus_handle.clone();
+                host.on_action = Rc::new(move |action, window, cx| {
+                    window.focus(&focus, cx);
+                    inner(action, window, cx);
+                    cx.stop_propagation();
+                });
+                Some(host)
+            }),
             _ => None,
         };
         let r = Renderer::new(
@@ -2050,6 +2866,13 @@ impl ReadingView {
 impl Render for ReadingView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.ensure_built(cx);
+        // Filled again by what this frame paints.
+        self.painted.borrow_mut().0.clear();
+        self.title_hit.set(None);
+        if self.built_path.is_some() && std::mem::take(&mut self.remote_opened) {
+            let model = self.model.clone();
+            crate::remote::ask_again(model.remote.iter().map(|r| r.url.as_str()), &mut **cx);
+        }
         // A field open in the properties block: the block grows and shrinks
         // as it is typed into, which the list cannot see, so it is measured
         // again each frame; the view wears the pane's key context, whose
@@ -2094,6 +2917,7 @@ impl Render for ReadingView {
             self.inline_title().map(str::to_string),
             base.to_bits(),
             self.readable_line_length,
+            self.title_open(),
         );
         if self.header_key.as_ref() != Some(&header_key) {
             self.header_key = Some(header_key);
@@ -2101,8 +2925,22 @@ impl Render for ReadingView {
                 self.list.remeasure_items(0..HEAD);
             }
         }
+        let title_open = self.title_open();
+        let title_input = title_open.then(|| {
+            let (focus, view) = (self.focus_handle.clone(), cx.entity());
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, cx| {
+                    window.handle_input(&focus, ElementInputHandler::new(bounds, view), cx);
+                },
+            )
+            .absolute()
+            .size_full()
+        });
         let root = div()
-            .key_context(if field_editor.is_some() {
+            .key_context(if title_open {
+                TITLE_CONTEXT
+            } else if field_editor.is_some() {
                 PANE_CONTEXT
             } else {
                 "ReadingView"
@@ -2116,6 +2954,7 @@ impl Render for ReadingView {
                 cx.listener(|this, _, window, cx| this.leave_property_field(window, cx)),
             )
             .children(field_input)
+            .children(title_input)
             .on_action(cx.listener(Self::scroll_page_down))
             .on_action(cx.listener(Self::scroll_page_up))
             .on_action(cx.listener(Self::scroll_line_down))
@@ -2124,14 +2963,51 @@ impl Render for ReadingView {
             .on_action(cx.listener(Self::scroll_to_bottom))
             .on_action(cx.listener(Self::select_all))
             .on_action(cx.listener(Self::copy))
-            // A left press anywhere in the view drops the selection; a
-            // press that landed on a run puts one back, because the run's
+            .on_action(cx.listener(|this, _: &ExtendLeft, _, cx| {
+                this.extend(Motion::Step { forward: false }, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExtendRight, _, cx| {
+                this.extend(Motion::Step { forward: true }, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExtendWordLeft, _, cx| {
+                this.extend(Motion::Word { forward: false }, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExtendWordRight, _, cx| {
+                this.extend(Motion::Word { forward: true }, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExtendUp, _, cx| {
+                this.extend(Motion::Line { down: false }, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExtendDown, _, cx| {
+                this.extend(Motion::Line { down: true }, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExtendLineStart, _, cx| {
+                this.extend(Motion::Edge { end: false }, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExtendLineEnd, _, cx| {
+                this.extend(Motion::Edge { end: true }, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExtendPageUp, _, cx| this.extend_page(false, cx)))
+            .on_action(cx.listener(|this, _: &ExtendPageDown, _, cx| this.extend_page(true, cx)))
+            .on_action(cx.listener(Self::extend_to_end))
+            // A press off the inline title is a blur of it. A left press
+            // anywhere in the view drops the selection, but one with Shift,
+            // which extends it; a press that landed on a run puts one back, because the run's
             // own handler is a bubble listener and so runs after this
             // capture one. A right press leaves the selection alone, so a
             // context menu can still act on it.
             .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                 if event.button == MouseButton::Left {
-                    this.clear_selection(cx);
+                    let on_title = this
+                        .title_hit
+                        .get()
+                        .is_some_and(|b| b.contains(&event.position));
+                    if !on_title {
+                        this.blur_title(cx);
+                    }
+                    if !event.modifiers.shift || on_title {
+                        this.clear_selection(cx);
+                    }
                 }
             }))
             .on_mouse_up(
@@ -2183,16 +3059,147 @@ impl Render for ReadingView {
                             });
                         }
                     },
-                    |_, _, _, _| {},
+                    {
+                        // Painted after the text: a key waiting for a line
+                        // to come on screen can measure it now.
+                        let view = cx.entity();
+                        move |_, _, _, cx| {
+                            if view.read(cx).awaited.is_some() {
+                                cx.defer(move |cx| view.update(cx, |v, cx| v.settle_awaited(cx)));
+                            }
+                        }
+                    },
                 )
                 .absolute()
                 .inset_0(),
             )
-            .child(crate::theme::fonts::quick_size_layer());
+            .child(crate::theme::fonts::quick_size_layer(true));
+        let root = if title_open {
+            // Up and Down are the field's own ends and its way out (`s21`).
+            inline_field::bind_keys(root, cx)
+                .on_action(cx.listener(|this, _: &text_input::Up, _, cx| {
+                    inline_field::apply(this, cx, |f| f.move_to_edge(false, false))
+                }))
+                .on_action(cx.listener(|this, _: &text_input::Down, _, cx| this.blur_title(cx)))
+                .on_action(cx.listener(|this, _: &LeaveTitle, _, cx| this.blur_title(cx)))
+        } else {
+            root
+        };
         match self.property_editor.as_ref() {
             Some(editor) => pane_field_keys(root, editor, PropertySurface::Reading),
             None => root,
         }
+    }
+}
+
+/// Enter and Escape in the inline title.
+impl inline_field::Host for ReadingView {
+    fn editing(&mut self) -> Option<&mut inline_field::Editing> {
+        self.title_edit.as_mut()
+    }
+
+    fn commit(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        // The workspace closes the field if the file can take the name.
+        match self.title_rename(true) {
+            Some(rename) => cx.emit(ReadingEvent::RenameTo(rename)),
+            None => self.close_title(cx),
+        }
+    }
+
+    fn cancel(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.close_title(cx);
+    }
+}
+
+/// Typed, composed and pasted text while the inline title is open; the
+/// handler is registered only then.
+impl EntityInputHandler for ReadingView {
+    fn text_for_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        adjusted_range: &mut Option<Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        inline_field::text_for_range(self.title_edit.as_ref()?, range_utf16, adjusted_range)
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _ignore_disabled_input: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        Some(inline_field::selected_text_range(self.title_edit.as_ref()?))
+    }
+
+    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+        inline_field::marked_text_range(self.title_edit.as_ref()?)
+    }
+
+    fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        if let Some(edit) = self.title_edit.as_mut() {
+            edit.marked = None;
+        }
+    }
+
+    fn replace_text_in_range(
+        &mut self,
+        range_utf16: Option<Range<usize>>,
+        new_text: &str,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(edit) = self.title_edit.as_mut() {
+            inline_field::replace_text_in_range(edit, range_utf16, new_text);
+            cx.notify();
+        }
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        range_utf16: Option<Range<usize>>,
+        new_text: &str,
+        new_selected_range: Option<Range<usize>>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(edit) = self.title_edit.as_mut() {
+            inline_field::replace_and_mark_text_in_range(
+                edit,
+                range_utf16,
+                new_text,
+                new_selected_range,
+            );
+            cx.notify();
+        }
+    }
+
+    fn bounds_for_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        _element_bounds: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        // The handler covers the view; the text is where the title is.
+        let layout = self.title_layout.borrow();
+        let layout = layout.as_ref()?;
+        Some(inline_field::bounds_for_range(
+            self.title_edit.as_ref()?,
+            layout,
+            range_utf16,
+            layout.bounds,
+        ))
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        _: gpui::Point<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        None
     }
 }
 
@@ -2276,6 +3283,9 @@ pub(crate) struct Renderer<'a> {
     /// selection painted.
     select: Option<&'a SelectHost>,
     on_link: LinkHandler,
+    /// Set by Live Preview: what a right click on a link in one of its
+    /// rendered blocks raises, ahead of the editor's own menu.
+    widget_menu: Option<MenuHandler>,
     on_toggle: ToggleHandler,
     text_system: Rc<WindowTextSystem>,
     /// Inner width of a top-level block, in pixels.
@@ -2294,6 +3304,28 @@ pub(crate) struct Renderer<'a> {
     /// host's [`crate::caret::CaretBlink`] decides; the caret keeps its
     /// width when it is off, so the text beside it does not move.
     caret_shown: bool,
+    /// Set while a cell of a table Live Preview edits is being built: the
+    /// text in it hands a press on one of its links to the cell.
+    cell_press: RefCell<Option<CellPress>>,
+    /// Set by Live Preview: told of a press on a link in one of its
+    /// rendered blocks before anything acts on the press.
+    widget_press: Option<PressHandler>,
+}
+
+/// A cell's side of a press on a link inside it. The link's text sees the
+/// press first and sets `link`; the cell, which sees it next, then leaves
+/// its field shut.
+#[derive(Clone)]
+struct CellPress {
+    link: Rc<Cell<bool>>,
+    on_action: TableHandler,
+}
+
+/// Whether a press on `link` in a table's cell is the link's rather than
+/// the cell's. A footnote's number is not: Obsidian draws it as plain text
+/// in a cell, and a click on it opens the cell (`table-menu.mjs` `t08`).
+pub(crate) fn cell_link_takes_press(link: &LinkTarget) -> bool {
+    !matches!(link, LinkTarget::Footnote(_))
 }
 
 impl<'a> Renderer<'a> {
@@ -2319,6 +3351,7 @@ impl<'a> Renderer<'a> {
             reading_host: None,
             select: None,
             on_link,
+            widget_menu: None,
             on_toggle,
             embeds: None,
             media_host: None,
@@ -2326,7 +3359,28 @@ impl<'a> Renderer<'a> {
             available: available.max(100.),
             chrome: crate::gutter::Chrome::default(),
             caret_shown: true,
+            cell_press: RefCell::new(None),
+            widget_press: None,
         }
+    }
+
+    /// Live Preview's part in a press on a link in a rendered block: the
+    /// editor would put the caret in a callout that is pressed, which
+    /// shows its source and takes the link away before the button is let
+    /// go. In Obsidian 1.15.1 the link is followed and the callout stays
+    /// drawn (`table-callout-leftovers.mjs` `l01`).
+    pub(crate) fn with_widget_press(mut self, on_press: PressHandler) -> Renderer<'a> {
+        self.widget_press = Some(on_press);
+        self
+    }
+
+    /// Live Preview's menu on a link in a rendered block: Obsidian draws a
+    /// table's cells as the reading view draws them, and a right click on a
+    /// link there raises the reading view's link menu, not the editor's
+    /// (`link-places.mjs` `p02`).
+    pub(crate) fn with_widget_menu(mut self, on_menu: MenuHandler) -> Renderer<'a> {
+        self.widget_menu = Some(on_menu);
+        self
     }
 
     /// The Editor tab's `showIndentGuide` and `rightToLeft`.
@@ -2458,16 +3512,23 @@ impl<'a> Renderer<'a> {
     /// A cell's content widths: its longest line (max-content) and its
     /// longest word (min-content).
     fn cell_extent(&self, cell: &RichText, font_size: f32, bold: bool) -> (f32, f32) {
-        let mono = cell.runs.iter().any(|(_, s)| s.code || s.kbd);
+        let mono = cell.runs.iter().any(|(_, s)| s.code || s.kbd || s.mono);
         // A picture in the cell is as wide as its box, and is a word no
         // narrower than itself; its placeholder is not text to measure.
         let pictures: Vec<f32> = cell
             .images
             .iter()
+            .filter(|(_, e)| e.is_inline_image())
             .map(|(_, e)| e.image_box().map_or(0., |b| b.0))
             .collect();
+        // An embedded note in the cell is a block as wide as the cell is
+        // given: it asks for the note's whole width and settles for
+        // `BLOCK_EMBED_MIN_WIDTH`. (Obsidian's cell takes the embed's own
+        // longest line, 281 px in the probe's table; that is not measured
+        // here, so a table holding a note runs the note's width.)
+        let block = cell.images.iter().any(|(_, e)| !e.is_inline_image());
         let owned;
-        let text = if pictures.is_empty() {
+        let text = if cell.images.is_empty() {
             cell.text.as_str()
         } else {
             owned = cell.text.replace(super::model::IMAGE_PLACEHOLDER, " ");
@@ -2479,11 +3540,16 @@ impl<'a> Renderer<'a> {
             .max_by_key(|w| w.chars().count())
             .unwrap_or("");
         let widest_picture = pictures.iter().copied().fold(0f32, f32::max);
-        (
+        let (max, min) = (
             self.measure(longest_line, font_size, bold, mono) + pictures.iter().sum::<f32>(),
             self.measure(longest_word, font_size, bold, mono)
                 .max(widest_picture),
-        )
+        );
+        if block {
+            (max.max(self.available), min.max(BLOCK_EMBED_MIN_WIDTH))
+        } else {
+            (max, min)
+        }
     }
 
     /// Column widths from each column's content widths: the padding added,
@@ -2552,7 +3618,7 @@ impl<'a> Renderer<'a> {
     }
 
     /// A raw table whose cells span columns or rows: a grid with every cell
-    /// placed where the table model puts it ([`super::model::CellPlace`]), columns sized
+    /// placed where the table model puts it ([`super::model::NoteCell`]), columns sized
     /// the way `column_widths` sizes them from the cells that span one
     /// column, with a spanning cell's extra need shared over its columns,
     /// and rows as tall as their content (a cell spanning rows as tall as
@@ -3021,12 +4087,10 @@ impl<'a> Renderer<'a> {
                 let host = self.table_host;
                 // The column holding the open cell measures the text in
                 // hand, so it grows as the cell is typed into.
-                let editing = host.and_then(|h| h.cell.as_ref()).and_then(|(at, f)| {
-                    spans
-                        .iter()
-                        .find_map(|row| row.iter().position(|s| s == at))
-                        .map(|ix| (ix, f.text.as_str()))
-                });
+                let open = host
+                    .and_then(|h| h.cell.as_ref())
+                    .and_then(|c| Some((c.position(spans)?, &c.field)));
+                let editing = open.map(|((_, ix), f)| (ix, f.text.as_str()));
                 let columns = self.column_widths(header, rows, font_size, editing);
                 let table_width: f32 = columns.iter().sum();
                 // A table is named by where its first cell starts, which is
@@ -3050,10 +4114,16 @@ impl<'a> Renderer<'a> {
                     let span = spans.get(row).and_then(|r| r.get(ix)).cloned();
                     // The cell being typed into shows the text in hand with
                     // a caret, the way a property row's field does.
-                    let editing = host
-                        .and_then(|h| h.cell.as_ref())
-                        .filter(|(at, _)| Some(at) == span.as_ref())
-                        .map(|(_, f)| f);
+                    let editing = open.filter(|(at, _)| *at == (row, ix)).map(|(_, f)| f);
+                    // A cell that can be clicked into leaves a press on one
+                    // of its links to the link.
+                    *self.cell_press.borrow_mut() = match (host, &span, editing) {
+                        (Some(host), Some(_), None) => Some(CellPress {
+                            link: Rc::new(Cell::new(false)),
+                            on_action: host.on_action.clone(),
+                        }),
+                        _ => None,
+                    };
                     // `th` and `td`: `--table-border-width` lines in
                     // `--table-border-color`, the header in
                     // `--table-header-color` at `--table-header-weight`
@@ -3087,6 +4157,8 @@ impl<'a> Renderer<'a> {
                             Some(field) => d.child(self.property_field(field, false)),
                             None => d.child(self.rich(text)),
                         });
+                    // What the cell's links told it of the press, if any.
+                    let link_press = self.cell_press.borrow_mut().take().map(|p| p.link);
                     if handles {
                         let id = table_id.unwrap_or(0);
                         let host = host.expect("handles are only drawn with a host");
@@ -3290,14 +4362,31 @@ impl<'a> Renderer<'a> {
                             drawn = drawn.child(make(TableAxis::Row, row));
                         }
                     }
-                    // A cell is clicked into, the way a property row is.
+                    // A cell is clicked into, the way a property row is; a
+                    // press on a link in it is the link's. A right press
+                    // names the cell before anything acts on it, so the
+                    // menu that follows has the table's rows.
                     match (host, span) {
                         (Some(host), Some(span)) => {
                             let on_action = host.on_action.clone();
+                            let on_menu = host.on_action.clone();
                             drawn
                                 .cursor_text()
+                                .capture_any_mouse_down(move |event, window, cx| {
+                                    let cell = table_id.map(|first| (first, row, ix));
+                                    if let (MouseButton::Right, Some(cell)) = (event.button, cell) {
+                                        let position = event.position;
+                                        on_menu(TableAction::Menu { cell, position }, window, cx);
+                                    }
+                                })
                                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                                    on_action(TableAction::Edit { span: span.clone() }, window, cx);
+                                    let cell = table_id.map(|first| (first, row, ix));
+                                    let span = span.clone();
+                                    if link_press.as_ref().is_some_and(|p| p.replace(false)) {
+                                        on_action(TableAction::LinkPress, window, cx);
+                                        return;
+                                    }
+                                    on_action(TableAction::Edit { span, cell }, window, cx);
                                 })
                                 .into_any_element()
                         }
@@ -3358,7 +4447,13 @@ impl<'a> Renderer<'a> {
                     .children(plus(TableAxis::Row))
                     .children(plus(TableAxis::Col))
                     .child({
+                        let laid_out = host.map(|h| h.rows.clone());
                         let grid = div()
+                            .when_some(laid_out, |d, slot| {
+                                d.on_children_prepainted(move |rows, _, _| {
+                                    *slot.borrow_mut() = rows;
+                                })
+                            })
                             .w(px(table_width))
                             .flex_shrink_0()
                             .flex()
@@ -3656,10 +4751,14 @@ impl<'a> Renderer<'a> {
             // at the line height).
             EmbedKind::Remote(url) => {
                 let alt = SharedString::from(embed.alt.clone());
+                let failed = url.clone();
                 let mut image = img(SharedUri::from(url.clone()))
                     .max_w_full()
                     .object_fit(ObjectFit::Fill)
-                    .with_fallback(move || div().child(alt.clone()).into_any_element());
+                    .with_fallback(move || {
+                        crate::remote::record_failure(&failed);
+                        div().child(alt.clone()).into_any_element()
+                    });
                 if let Some(w) = embed.width {
                     image = image.w(px(w));
                 }
@@ -3752,11 +4851,13 @@ impl<'a> Renderer<'a> {
             EmbedKind::Video(media) => crate::media::video(media, t),
             // A missing canvas is offered for creation, as a missing note is
             // (observed: `“Missing.canvas” is not created yet. Click to
-            // create.`, `file-embed mod-empty`).
-            EmbedKind::Missing
-                if FileKind::from_path(scoria_markdown::parse_linktext(&embed.link).path)
-                    == FileKind::Canvas =>
-            {
+            // create.`, `file-embed mod-empty`; `![[Nope]]` measured on
+            // 1.15.1 in a paragraph, a heading, a cell, a callout's title,
+            // a list item, a quote and a footnote: the same centred box in
+            // each, [[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+            // A note that is there with a heading or a block that is not
+            // was not probed and keeps the line below.
+            EmbedKind::Missing if missing_is_offered(&embed.link) => {
                 let on_link = self.on_link.clone();
                 let link = embed.link.clone();
                 div()
@@ -3835,11 +4936,12 @@ impl<'a> Renderer<'a> {
 
     /// The properties block: a foldable "Properties" heading and one row per
     /// property, each with its type glyph, its key and its value. Links and
-    /// tags inside a value are clickable. Without a [`PropertiesHost`] the
-    /// rows are not editable, bar a list pill's remove control, which the
-    /// reading view takes through [`ReadingHost::on_remove_item`]; the fields,
-    /// type menu and add-row control are the way the reading view still
-    /// differs from Obsidian's (it edits properties in reading view too).
+    /// tags inside a value are clickable. With a [`PropertiesHost`] whose
+    /// rows edit (Live Preview, the File properties pane, the reading view)
+    /// a key or value opens a field, the type icon its menu, and "Add
+    /// property" ends the block. Without one the rows are not editable, bar
+    /// a list pill's remove control when [`ReadingHost::on_remove_item`]
+    /// takes it.
     pub(crate) fn properties(&self, entries: &[Property]) -> AnyElement {
         let t = self.theme;
         let base = t.base_font_size;
@@ -3856,9 +4958,10 @@ impl<'a> Renderer<'a> {
         let heading = host.is_none_or(|h| h.heading);
         let folded = heading && self.toggled.contains(&PROPERTIES_FOLD_ID);
         let mut next_id = PROPERTY_ID_BASE;
+        let vault_types = host.and_then(|h| h.vault_types.as_ref());
         let rows = crate::properties::rows(
             entries,
-            |key| scoria_formats::properties::type_of(key, entries, self.property_types),
+            |key| crate::properties::drawn_type(key, entries, self.property_types, vault_types),
             &mut next_id,
         );
         let on_toggle = self.on_toggle.clone();
@@ -3921,7 +5024,7 @@ impl<'a> Renderer<'a> {
                                     .text_color(t.tokens.text_faint)
                                     .child(SharedString::from("T")),
                             )
-                            .child(self.property_field(&field, false)),
+                            .child(self.suggesting_field(&field, false)),
                     )
                 },
             )
@@ -3956,11 +5059,53 @@ impl<'a> Renderer<'a> {
             .into_any_element()
     }
 
+    /// A properties field with its suggestion list hung under it, 5 px
+    /// below as Obsidian hangs its own (a name field ending at y 511.5 had
+    /// the list at 516.5). The list is drawn over whatever follows, and is
+    /// kept inside the window: where there is no room under the field it
+    /// goes above it ([`crate::suggest::hang`]), so that the field stays in
+    /// sight.
+    fn suggesting_field(&self, field: &Field, wide: bool) -> AnyElement {
+        let input = self.property_field(field, wide);
+        let Some((host, list)) = self
+            .properties_host
+            .and_then(|h| Some((h, h.suggest.as_ref()?)))
+        else {
+            return input;
+        };
+        let pick = host.on_action.clone();
+        let point = host.on_action.clone();
+        let wheel = host.on_action.clone();
+        let popup = crate::suggest::render_property_list(
+            list,
+            self.theme,
+            Rc::new(move |index, window, cx| {
+                pick(PropertyAction::PickSuggestion { index }, window, cx)
+            }),
+            Rc::new(move |index, window, cx| {
+                point(PropertyAction::PointSuggestion { index }, window, cx)
+            }),
+            Rc::new(move |dy, window, cx| {
+                wheel(PropertyAction::ScrollSuggestions { dy }, window, cx)
+            }),
+        );
+        div()
+            .relative()
+            .flex()
+            .flex_row()
+            .when(wide, |d| d.flex_1())
+            .min_w_0()
+            .child(input)
+            .child(crate::suggest::hung(popup))
+            .into_any_element()
+    }
+
     /// The caret-bearing field a row shows while it is being typed into.
     fn property_field(&self, field: &Field, wide: bool) -> AnyElement {
         let t = self.theme;
         let before = &field.text[..field.cursor];
         let after = &field.text[field.cursor..];
+        let caret = field.caret.clone();
         div()
             .flex()
             .flex_row()
@@ -3976,7 +5121,11 @@ impl<'a> Renderer<'a> {
                     .w(px(1.))
                     .h(px(t.base_font_size))
                     .when(self.caret_shown, |d| d.bg(t.tokens.interactive_accent))
-                    .flex_shrink_0(),
+                    .flex_shrink_0()
+                    // The input method puts its candidate window here.
+                    .child(
+                        canvas(move |bounds, _, _| caret.set(bounds), |_, _, _, _| {}).size_full(),
+                    ),
             )
             .child(SharedString::from(after.to_string()))
             .into_any_element()
@@ -4035,7 +5184,7 @@ impl<'a> Renderer<'a> {
                         }
                     })
                     .child(match self.open_field(&row, Part::Key) {
-                        Some(field) => self.property_field(field, true),
+                        Some(field) => self.suggesting_field(field, true),
                         None => {
                             let cell = div()
                                 .flex_1()
@@ -4078,7 +5227,7 @@ impl<'a> Renderer<'a> {
                     .items_center()
                     .gap_1()
                     .child(match self.open_field(&row, Part::Value) {
-                        Some(field) => self.property_field(field, true),
+                        Some(field) => self.suggesting_field(field, true),
                         None => self.property_value_cell(&row, host),
                     })
                     .when(row.mismatched, |d| {
@@ -4440,16 +5589,14 @@ impl<'a> Renderer<'a> {
     /// field past the last item draws last, as the empty input Obsidian
     /// keeps after the pills.
     ///
-    /// In Live Preview each pill is its own affordance — clicking it opens
-    /// that item alone, and its remove button drops that item — which is
-    /// the markup a real Obsidian was observed to draw
+    /// With an editing host each pill is its own affordance — clicking it
+    /// opens that item alone, and its remove button drops that item — which
+    /// is the markup a real Obsidian was observed to draw in both views
     /// (`div.multi-select-pill` with its own
-    /// `div.multi-select-pill-remove-button` holding a `lucide-x`). The
-    /// reading view passes no properties host, so a click on the pill
-    /// itself opens nothing there, but it draws the same remove button —
-    /// Obsidian draws one in its reading view too — and routes it through
-    /// [`ReadingHost::on_remove_item`] to the workspace, which writes the
-    /// note.
+    /// `div.multi-select-pill-remove-button` holding a `lucide-x`). With no
+    /// host a click on the pill opens nothing, but the remove button is
+    /// still drawn when [`ReadingHost::on_remove_item`] can take it to the
+    /// workspace, which writes the note.
     fn property_pills(
         &self,
         row: &crate::properties::Row,
@@ -4472,7 +5619,7 @@ impl<'a> Renderer<'a> {
         let item_field = |field: &Field| {
             div()
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(self.property_field(field, false))
+                .child(self.suggesting_field(field, false))
                 .into_any_element()
         };
         let mut cells: Vec<AnyElement> = Vec::new();
@@ -4612,6 +5759,22 @@ impl<'a> Renderer<'a> {
                     items.push(self.rich_run(&piece, size, start, Some(n)));
                     after_break = false;
                 }
+                // An embedded note (a PDF, a base, the box of a note not
+                // yet created) written among the words: Obsidian's
+                // `span.internal-embed` is `display: block` there, so the
+                // words before it end their row, the embed takes the
+                // place's whole width under them and the words after start
+                // a row of their own. Drawn by the same `embed` a paragraph
+                // of its own is drawn by.
+                FlowPiece::Image(ix) if !text.images[ix].1.is_inline_image() => {
+                    items.push(
+                        div()
+                            .w_full()
+                            .child(self.embed(&text.images[ix].1))
+                            .into_any_element(),
+                    );
+                    after_break = false;
+                }
                 FlowPiece::Image(ix) => {
                     let (range, embed) = &text.images[ix];
                     let link = text
@@ -4702,11 +5865,15 @@ impl<'a> Renderer<'a> {
             // A failed load is its alt text, one line of it (observed).
             EmbedKind::Remote(url) => {
                 let alt = SharedString::from(embed.alt.clone());
+                let failed = url.clone();
                 (
                     sized(
                         img(SharedUri::from(url.clone()))
                             .object_fit(ObjectFit::Fill)
-                            .with_fallback(move || div().child(alt.clone()).into_any_element()),
+                            .with_fallback(move || {
+                                crate::remote::record_failure(&failed);
+                                div().child(alt.clone()).into_any_element()
+                            }),
                     )
                     .into_any_element(),
                     below,
@@ -4781,7 +5948,7 @@ impl<'a> Renderer<'a> {
         // gpui's wrapping cannot (see `crate::rtl`); its scripted runs stay
         // at the paragraph's size there.
         if formulas.is_empty() && crate::rtl::is_rtl(&text.text) {
-            return self.rtl_text(text);
+            return self.rtl_text(id, text, base);
         }
         let scripts: Vec<(Range<usize>, InlineStyle, Script)> = text
             .runs
@@ -4805,7 +5972,7 @@ impl<'a> Renderer<'a> {
                 remap.as_deref(),
             );
             let element = self.selectable(interactive.into_any_element(), text, &layout, remap);
-            return self.with_link_menu(element, layout, text.id, text.links.clone());
+            return self.with_link_menu(element, layout, text, text.links.clone());
         }
         let t = self.theme;
         let em = px(size);
@@ -4865,8 +6032,7 @@ impl<'a> Renderer<'a> {
                         range: start..shaped.len(),
                         text: SharedString::from(own.to_string()),
                         highlight: self.highlight(*style),
-                        family: (style.code || style.kbd || style.html)
-                            .then(|| t.mono_font.clone()),
+                        family: style.monospace().then(|| t.mono_font.clone()),
                         script: *script,
                     });
                 }
@@ -4902,14 +6068,14 @@ impl<'a> Renderer<'a> {
         .with_texts(texts)
         .into_any_element();
         let element = self.selectable(overlay, text, &layout, Some(remap));
-        self.with_link_menu(element, layout, text.id, links)
+        self.with_link_menu(element, layout, text, links)
     }
 
     /// The advance of `text` set at `size` in the run style `s`.
     fn measure_styled(&self, text: &str, size: f32, s: InlineStyle) -> f32 {
         let t = self.theme;
         let font = Font {
-            family: if s.code || s.kbd || s.html {
+            family: if s.monospace() {
                 t.mono_font.clone()
             } else {
                 t.text_font.clone()
@@ -4955,22 +6121,52 @@ impl<'a> Renderer<'a> {
     fn with_link_menu(
         &self,
         child: AnyElement,
-        layout: TextLayout,
-        text_id: usize,
+        layout: impl Into<TextHit>,
+        text: &RichText,
         links: Vec<(Range<usize>, LinkTarget)>,
     ) -> AnyElement {
-        let on_menu = self.reading_host.and_then(|h| h.on_menu.clone());
+        let host_menu = self.reading_host.and_then(|h| h.on_menu.clone());
+        // The editor takes every right click over its text in the bubble
+        // phase, ahead of its widgets, so a widget's link answers first.
+        let ahead = host_menu.is_none() && self.widget_menu.is_some();
+        let on_menu = host_menu.or_else(|| self.widget_menu.clone());
         let hover = self.reading_host.and_then(|h| h.hover.clone());
-        if (on_menu.is_none() && hover.is_none()) || links.is_empty() {
+        // A value's cell opens its field on a press anywhere in it, so the
+        // link in a value takes the press itself and is followed: in
+        // Obsidian a click on the link opens it and a click beside it
+        // edits (`link-places.mjs` `p04`).
+        let press = (text.id >= crate::properties::PROPERTY_ID_BASE
+            && self.properties_host.is_some_and(|h| h.edits_rows))
+        .then(|| self.on_link.clone());
+        let cell = self.cell_press.borrow().clone();
+        // A property's link takes its own press, above.
+        let widget_press = self.widget_press.clone().filter(|_| press.is_none());
+        let idle = on_menu.is_none() && hover.is_none() && press.is_none() && cell.is_none();
+        if (idle && widget_press.is_none()) || links.is_empty() {
             return child;
         }
+        // Each link's words as drawn, for its Copy row: by its place in the
+        // text it was written in, since `links` may be laid out anew.
+        // A property's value is not the note's text: Obsidian's menu on
+        // its link has no Copy (`p04`), so none is named.
+        let in_note = text.id < crate::properties::PROPERTY_ID_BASE;
+        let labels = if in_note {
+            link_labels(text)
+        } else {
+            Vec::new()
+        };
         LinkMenu {
             child,
-            layout,
-            text_id,
+            layout: layout.into(),
+            text_id: text.id,
             links,
+            labels,
             on_menu,
+            ahead,
             hover,
+            press,
+            cell,
+            widget_press,
         }
         .into_any_element()
     }
@@ -4985,25 +6181,48 @@ impl<'a> Renderer<'a> {
         &self,
         element: AnyElement,
         text: &RichText,
-        layout: &gpui::TextLayout,
+        layout: impl Into<TextHit>,
         remap: Option<Rc<Remap>>,
     ) -> AnyElement {
         let Some(host) = self.select else {
             return element;
         };
         let id = text.id;
+        let layout: TextHit = layout.into();
+        // Where the run is, once it is painted: until then its layout has
+        // no place to answer with.
+        let place = canvas(|_, _, _| {}, {
+            let (painted, layout, remap) = (host.painted.clone(), layout.clone(), remap.clone());
+            let from = remap.as_ref().map_or(0, |r| r.base);
+            let range = from..from + text.text.len();
+            move |bounds, _, _, _| {
+                let bounds = layout.text_bounds(bounds, range.len());
+                let mut painted = painted.borrow_mut();
+                painted.0.entry(id).or_default().push(PaintedPiece {
+                    range,
+                    layout,
+                    remap,
+                    bounds,
+                });
+            }
+        })
+        .absolute()
+        .size_full();
         // A hit in the laid-out string, as an offset of the paragraph's own.
-        let at = move |layout: &gpui::TextLayout, position| {
-            let shaped = index_at(layout, position);
+        let at = move |layout: &TextHit, position| {
+            let shaped = layout.caret_at(position);
             remap.as_ref().map_or(shaped, |r| r.to_model(shaped))
         };
         let at2 = at.clone();
         div()
+            .relative()
             .child(element)
+            .child(place)
             .on_mouse_down(MouseButton::Left, {
                 let (on_select, layout) = (host.on_select.clone(), layout.clone());
                 move |event: &gpui::MouseDownEvent, window, cx| {
                     let gesture = match event.click_count {
+                        _ if event.modifiers.shift => SelectGesture::Extend,
                         0 | 1 => SelectGesture::Press,
                         2 => SelectGesture::Word,
                         _ => SelectGesture::Line,
@@ -5047,7 +6266,7 @@ impl<'a> Renderer<'a> {
             .collect();
         let mono: Vec<_> = runs
             .iter()
-            .filter(|(_, s)| s.code || s.kbd || s.html)
+            .filter(|(_, s)| s.monospace())
             .map(|(range, _)| (range.clone(), t.mono_font.clone()))
             .collect();
         // The selection is a background behind whatever styles the runs
@@ -5069,21 +6288,38 @@ impl<'a> Renderer<'a> {
             styled = styled.with_font_family_overrides(mono);
         }
         let layout = styled.layout().clone();
+        let (ranges, on_click) = self.link_clicks(links);
+        let interactive = InteractiveText::new(id, styled).on_click(ranges, on_click);
+        (interactive, layout)
+    }
+
+    /// The clickable ranges of `links` and what a click on the `ix`th
+    /// does: follow its link (in a new tab with Mod held).
+    fn link_clicks(
+        &self,
+        links: &[(Range<usize>, LinkTarget)],
+    ) -> (
+        Vec<Range<usize>>,
+        impl Fn(usize, &mut Window, &mut App) + 'static,
+    ) {
         let ranges: Vec<_> = links.iter().map(|(r, _)| r.clone()).collect();
         let targets: Vec<LinkTarget> = links.iter().map(|(_, l)| l.clone()).collect();
         let on_link = self.on_link.clone();
-        let interactive =
-            InteractiveText::new(id, styled).on_click(ranges, move |ix, window, cx| {
-                if let Some(target) = targets.get(ix).cloned() {
-                    on_link(target, window, cx);
-                }
-            });
-        (interactive, layout)
+        (ranges, move |ix, window: &mut Window, cx: &mut App| {
+            if let Some(target) = targets.get(ix).cloned() {
+                on_link(target, window, cx);
+            }
+        })
     }
 
     /// A right-to-left run of inline content, in its styles, right-aligned
     /// in rows of the block's width.
-    fn rtl_text(&self, text: &RichText) -> AnyElement {
+    ///
+    /// It takes a press, a drag, a multiple click, a click on a link and
+    /// the pointer over one as a left-to-right run does (`selectable`,
+    /// `with_link_menu`), hit-tested through Scoria's rows; `base` and the
+    /// selection are as in [`Self::rich_run`].
+    fn rtl_text(&self, id: ElementId, text: &RichText, base: usize) -> AnyElement {
         let highlights: Vec<_> = text
             .runs
             .iter()
@@ -5092,11 +6328,32 @@ impl<'a> Renderer<'a> {
         let mono: Vec<_> = text
             .runs
             .iter()
-            .filter(|(_, s)| s.code || s.kbd || s.html)
+            .filter(|(_, s)| s.monospace())
             .map(|(range, _)| (range.clone(), self.theme.mono_font.clone()))
             .collect();
-        crate::rtl::RtlText::new(SharedString::from(text.text.clone()), highlights, mono)
-            .into_any_element()
+        let remap = (base > 0).then(|| {
+            Rc::new(Remap {
+                edits: Vec::new(),
+                base,
+            })
+        });
+        let (ranges, on_click) = self.link_clicks(&text.links);
+        let mut rtl =
+            crate::rtl::RtlText::new(id, SharedString::from(text.text.clone()), highlights, mono)
+                .on_click(ranges, on_click);
+        if let Some((range, color)) = self
+            .select
+            .and_then(|h| h.ranges.get(&text.id).map(|range| (range.clone(), h.color)))
+        {
+            let range = match &remap {
+                Some(r) => r.to_shaped(range.start)..r.to_shaped(range.end),
+                None => range,
+            };
+            rtl = rtl.with_selection(range, color);
+        }
+        let layout = TextHit::Rtl(rtl.layout());
+        let element = self.selectable(rtl.into_any_element(), text, layout.clone(), remap);
+        self.with_link_menu(element, layout, text, text.links.clone())
     }
 
     /// The inline runs, by the tokens Obsidian's reading view paints them
@@ -5143,11 +6400,12 @@ impl<'a> Renderer<'a> {
         // An inline `style`'s colour and background (or `<font color>`):
         // after the tags' own looks, as an author's style attribute wins
         // over the stylesheet, and before a link's colour, since in
-        // Obsidian `a { color }` is the anchor's own rule.
-        if let Some(c) = s.color {
+        // Obsidian `a { color }` is the anchor's own rule. A `var(--…)` is
+        // read from this theme, so it is the light or dark one's as drawn.
+        if let Some(c) = s.color.and_then(|c| c.resolve(&t.vars)) {
             h.color = Some(rgba_hsla(c));
         }
-        if let Some(c) = s.background {
+        if let Some(c) = s.background.and_then(|c| c.resolve(&t.vars)) {
             h.background_color = Some(rgba_hsla(c));
         }
         if s.math {
@@ -5177,6 +6435,24 @@ impl<'a> Renderer<'a> {
 
 /// A table cell's horizontal padding, both sides, plus its border.
 const TABLE_CELL_PADDING: f32 = 17.;
+
+/// Whether an embed whose target did not resolve is the box that offers to
+/// create it: a canvas, or a note named with no heading or block (so it is
+/// the file that is missing, not a part of one that is there).
+pub(crate) fn missing_is_offered(link: &str) -> bool {
+    let parsed = scoria_markdown::parse_linktext(link);
+    // A name with no extension is a note's, as a wikilink reads it.
+    let name = parsed.path.rsplit('/').next().unwrap_or("").trim();
+    match FileKind::from_path(parsed.path) {
+        FileKind::Canvas => true,
+        FileKind::Markdown => parsed.subpath.is_none(),
+        FileKind::Other => parsed.subpath.is_none() && !name.is_empty() && !name.contains('.'),
+        _ => false,
+    }
+}
+
+/// The least a table gives a cell that holds an embedded note.
+const BLOCK_EMBED_MIN_WIDTH: f32 = 160.;
 
 /// A `0xRRGGBBAA` colour as gpui's.
 pub(crate) fn rgba_hsla(c: u32) -> Hsla {
@@ -5214,11 +6490,47 @@ pub(crate) fn uppercased(text: &RichText) -> RichText {
 /// the right button's mouse up.
 struct LinkMenu {
     child: AnyElement,
-    layout: TextLayout,
+    layout: TextHit,
     text_id: usize,
     links: Vec<(Range<usize>, LinkTarget)>,
+    /// Each link's words as drawn, in the order of `links`; empty where
+    /// the menu has no Copy row.
+    labels: Vec<String>,
     on_menu: Option<MenuHandler>,
+    /// Whether the menu is raised in the capture phase, ahead of a host
+    /// that takes the right click itself (the editor, over its widgets).
+    ahead: bool,
     hover: Option<HoverHost>,
+    /// What follows a link on a left press, where the text stands in a
+    /// box that would take the press for itself (a property's value).
+    press: Option<LinkHandler>,
+    /// The table cell the text stands in, where Live Preview would open
+    /// the cell on a press: a press on a link is told to it instead.
+    cell: Option<CellPress>,
+    /// Live Preview's editor, told of a press on a link before it acts on
+    /// the press itself ([`Renderer::with_widget_press`]).
+    widget_press: Option<PressHandler>,
+}
+
+/// Each link's words as drawn, in the order the text holds its links.
+fn link_labels(text: &RichText) -> Vec<String> {
+    let words = |range: &Range<usize>| text.text.get(range.clone()).unwrap_or_default();
+    text.links
+        .iter()
+        .map(|(range, _)| words(range).to_string())
+        .collect()
+}
+
+/// The link under glyph `at` with its own words, for its menu's Copy row.
+/// `labels` runs beside `links` (or is empty, for a menu with no such row),
+/// so two links to one address each copy what they show.
+fn link_under<'a>(
+    links: &'a [(Range<usize>, LinkTarget)],
+    labels: &[String],
+    at: usize,
+) -> Option<(&'a LinkTarget, Option<String>)> {
+    let ix = links.iter().position(|(range, _)| range.contains(&at))?;
+    Some((&links[ix].1, labels.get(ix).cloned()))
 }
 
 impl Element for LinkMenu {
@@ -5281,7 +6593,7 @@ impl Element for LinkMenu {
                     return;
                 }
                 let over = (event.pressed_button.is_none() && hitbox.is_hovered(window))
-                    .then(|| layout.index_for_position(event.position).ok())
+                    .then(|| layout.glyph_at(event.position))
                     .flatten()
                     .and_then(|at| links.iter().position(|(range, _)| range.contains(&at)));
                 let now = host.current.get();
@@ -5311,27 +6623,109 @@ impl Element for LinkMenu {
                 }
             });
         }
+        if let Some(on_link) = self.press.clone() {
+            let (hitbox, layout, links) = (hitbox.clone(), layout.clone(), links.clone());
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                let left = event.button == MouseButton::Left;
+                if phase != DispatchPhase::Bubble || !left || !hitbox.is_hovered(window) {
+                    return;
+                }
+                let press = crate::properties::link_press(event.modifiers.shift, event.click_count);
+                let at = layout.glyph_at(event.position);
+                let link = at.and_then(|at| links.iter().find(|(range, _)| range.contains(&at)));
+                if let (Some(follows), Some((_, target))) = (press, link) {
+                    cx.stop_propagation();
+                    // A double click follows once, on its first press.
+                    if follows {
+                        on_link(target.clone(), window, cx);
+                    }
+                }
+            });
+        }
+        if let Some(on_press) = self.widget_press.clone() {
+            let (hitbox, layout, links) = (hitbox.clone(), layout.clone(), links.clone());
+            // A cell's own middle press is told to the cell, below.
+            let in_cell = self.cell.is_some();
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture || !hitbox.is_hovered(window) {
+                    return;
+                }
+                let at = layout.glyph_at(event.position);
+                let link = at.and_then(|at| links.iter().find(|(range, _)| range.contains(&at)));
+                let Some((_, target)) = link else {
+                    return;
+                };
+                // A footnote's number is plain text to a press, as in a cell.
+                let takes = cell_link_takes_press(target);
+                match event.button {
+                    MouseButton::Left if takes => {}
+                    // The text under this would follow it in this tab.
+                    MouseButton::Middle if !in_cell => {
+                        cx.stop_propagation();
+                        if !takes {
+                            return;
+                        }
+                    }
+                    _ => return,
+                }
+                on_press(target.clone(), event.button, event.position, window, cx);
+            });
+        }
+        if let Some(cell) = self.cell.clone() {
+            let (hitbox, layout, links) = (hitbox.clone(), layout.clone(), links.clone());
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
+                    return;
+                }
+                let at = layout.glyph_at(event.position);
+                let link = at.and_then(|at| links.iter().find(|(range, _)| range.contains(&at)));
+                let Some((_, target)) = link.filter(|(_, l)| cell_link_takes_press(l)) else {
+                    return;
+                };
+                match event.button {
+                    // The text under this follows the link when the button
+                    // is let go on it; the cell only has to stay shut.
+                    MouseButton::Left => cell.link.set(true),
+                    // That text would follow it in this tab.
+                    MouseButton::Middle => {
+                        cx.stop_propagation();
+                        (cell.on_action)(TableAction::LinkInNewTab(target.clone()), window, cx);
+                    }
+                    _ => {}
+                }
+            });
+        }
         let Some(on_menu) = self.on_menu.clone() else {
             return;
         };
+        let labels = std::mem::take(&mut self.labels);
+        let ahead = self.ahead;
+        let at_phase = match ahead {
+            true => DispatchPhase::Capture,
+            false => DispatchPhase::Bubble,
+        };
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble
-                || event.button != MouseButton::Right
-                || !hitbox.is_hovered(window)
+            if phase != at_phase || event.button != MouseButton::Right || !hitbox.is_hovered(window)
             {
                 return;
             }
             // `index_for_position` is an `Err` for a point past the end of a
             // row, so a click in the empty space beside the text raises
             // nothing, like a click on text that is not a link.
-            let Ok(at) = layout.index_for_position(event.position) else {
+            let Some(at) = layout.glyph_at(event.position) else {
                 return;
             };
-            let Some((_, target)) = links.iter().find(|(range, _)| range.contains(&at)) else {
+            let Some((target, label)) = link_under(&links, &labels, at) else {
                 return;
             };
+            // Ahead of the editor, only a link with a menu to raise takes
+            // the right click: on a tag or a footnote's number it stays the
+            // editor's, whose menu it raised before.
+            if ahead && !crate::file_menu::Target::has_reading_menu(target) {
+                return;
+            }
             cx.stop_propagation();
-            on_menu(target.clone(), event.position, window, cx);
+            on_menu(target.clone(), label, event.position, window, cx);
         });
     }
 }
@@ -5340,10 +6734,91 @@ impl Element for LinkMenu {
 mod tests {
     use super::{
         block_at_top, block_of_item, header_height, inline_title, item_count, item_of_block,
-        line_distance, ordered, page_distance, runs, same_note, scroll_item, selected_ranges,
-        selected_text, shown_title, whole_note, with_selection, word_at, ReadingPos, Remap,
-        HEADER_TOP, LINE_HEIGHT,
+        line_distance, note_end, ordered, page_distance, runs, same_note, scroll_item,
+        selected_ranges, selected_text, shown_title, with_selection, word_at, Field, NoteCell,
+        OpenCell, ReadingPos, Remap, HEADER_TOP, LINE_HEIGHT,
     };
+
+    /// A press on a link in a table's cell is the link's, and the cell
+    /// stays shut: an address, a note, a tag. A footnote's number is the
+    /// cell's (Obsidian 1.15.1, `table-menu.mjs` `t05`, `t08`).
+    #[test]
+    fn a_press_on_a_cells_link_is_the_links_but_for_a_footnote() {
+        use super::{cell_link_takes_press, LinkTarget};
+        assert!(cell_link_takes_press(&LinkTarget::External(
+            "https://e.com".into()
+        )));
+        assert!(cell_link_takes_press(&LinkTarget::Internal("Other".into())));
+        assert!(cell_link_takes_press(&LinkTarget::Tag("tag".into())));
+        assert!(!cell_link_takes_press(&LinkTarget::Footnote(1)));
+    }
+
+    /// Copy in a link's menu copies that link's words: two links to one
+    /// address each have their own, also where the links were laid out
+    /// anew and their ranges are not the text's. A menu with no Copy row
+    /// names none.
+    #[test]
+    fn two_links_to_one_address_each_copy_their_own_words() {
+        use super::{link_labels, link_under};
+        use crate::reading::model::{LinkTarget, RichText};
+        let same = LinkTarget::External("https://example.invalid/same".into());
+        let text = RichText {
+            text: "one then two".into(),
+            links: vec![(0..3, same.clone()), (9..12, same.clone())],
+            ..Default::default()
+        };
+        let labels = link_labels(&text);
+        assert_eq!(labels, ["one", "two"]);
+        assert_eq!(
+            link_under(&text.links, &labels, 1),
+            Some((&same, Some("one".into())))
+        );
+        assert_eq!(
+            link_under(&text.links, &labels, 10),
+            Some((&same, Some("two".into())))
+        );
+        assert_eq!(link_under(&text.links, &labels, 5), None);
+        // Laid out anew, the second link stands elsewhere and is still the
+        // second.
+        let moved = [(0..3, same.clone()), (20..23, same.clone())];
+        assert_eq!(
+            link_under(&moved, &labels, 21),
+            Some((&same, Some("two".into())))
+        );
+        assert_eq!(link_under(&text.links, &[], 10), Some((&same, None)));
+    }
+
+    /// The open cell is found in a widget one key older than the text: the
+    /// table's cells have moved, the header line has not.
+    #[test]
+    fn an_open_cell_is_drawn_by_its_place_not_its_bytes() {
+        let field = Field::new(
+            crate::properties::Target::New,
+            crate::properties::Part::Value,
+            "wide",
+        );
+        let open = |place| OpenCell {
+            span: 45..49,
+            place,
+            field: field.clone(),
+        };
+        // `|   A |   B |`, the first column right-aligned, before a key made
+        // it wider.
+        let stale = [vec![14..15, 20..21], vec![42..43, 46..46]];
+        let place = NoteCell {
+            header: 10..25,
+            row: 1,
+            col: 1,
+        };
+        assert_eq!(open(Some(place.clone())).position(&stale), Some((1, 1)));
+        // Another table's cells are not it, even one inside the bytes this
+        // one has grown to.
+        let other = [vec![40..41, 43..44], vec![45..49, 52..53]];
+        assert_eq!(open(Some(place)).position(&other), None);
+        // A callout's table is told by the cell's bytes.
+        assert_eq!(open(None).position(&other), Some((1, 0)));
+        assert_eq!(open(None).position(&stale), None);
+    }
 
     /// A paragraph with a scripted run or a formula is laid out with a
     /// placeholder in its place: offsets either side map across both ways,
@@ -5695,23 +7170,21 @@ mod tests {
     fn a_tables_cells_copy_tab_separated_and_its_rows_by_line() {
         let m = model("| a | b |\n| - | - |\n| c | d |\n");
         let r = runs(&m);
-        let (from, to) = whole_note(&r).unwrap();
-        assert_eq!(selected_text(&r, from, to), "a\tb\nc\td");
+        let to = note_end(&r).unwrap();
+        assert_eq!(selected_text(&r, at(&m, 0, 0), to), "a\tb\nc\td");
     }
 
     #[test]
-    fn select_all_takes_the_whole_note_and_a_note_with_no_text_nothing() {
+    fn the_note_ends_with_its_last_run_and_a_note_with_no_text_nowhere() {
         let m = model("alpha\n\nbeta\n");
         let r = runs(&m);
-        let (from, to) = whole_note(&r).unwrap();
-        assert_eq!(from, at(&m, 0, 0));
+        let to = note_end(&r).unwrap();
         assert_eq!(to, at(&m, 1, 4));
-        assert_eq!(selected_text(&r, from, to), "alpha\nbeta");
-        // A note that is nothing but a code block has no selectable run,
-        // so Ctrl+A selects nothing rather than panicking on an end.
+        assert_eq!(selected_text(&r, at(&m, 0, 0), to), "alpha\nbeta");
+        // A note that is nothing but a code block has no selectable run.
         let bare = model("```\ncode\n```\n");
         assert!(runs(&bare).is_empty());
-        assert_eq!(whole_note(&runs(&bare)), None);
+        assert_eq!(note_end(&runs(&bare)), None);
     }
 
     #[test]

@@ -607,6 +607,14 @@ fn needs_quotes(s: &str) -> bool {
             s,
             "true" | "false" | "True" | "False" | "TRUE" | "FALSE" | "null" | "Null" | "NULL" | "~"
         )
+        // And what the reader of this file takes for a number, a boolean or
+        // a null though Rust's own number parser does not: `0x10` is 16,
+        // `0o17` 15, `0b11` 3, `.inf` and `.nan` floats. Written plain, a
+        // text typed that way came back as that number (until 2026-12-25).
+        || matches!(
+            serde_yaml::from_str::<serde_yaml::Value>(s),
+            Ok(serde_yaml::Value::Null | serde_yaml::Value::Bool(_) | serde_yaml::Value::Number(_))
+        )
 }
 
 fn quote(s: &str) -> String {
@@ -861,6 +869,37 @@ pub fn new_block(key: &str, value: &Value, newline: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A text is written so that it reads back as that text: quoted where
+    /// YAML would make a number, a boolean or a null of it, plain otherwise.
+    #[test]
+    fn a_text_that_yaml_reads_as_another_value_is_quoted() {
+        for s in [
+            "0x10", "0o17", "0b11", ".inf", "-.inf", ".nan", ".NaN", "007", "1e3", "+5", ".5",
+            "true", "~", "null",
+        ] {
+            assert_eq!(render_scalar(s), format!("\"{s}\""), "{s}");
+        }
+        for s in [
+            "abc",
+            "1,5",
+            "1_000",
+            "2026-12-25",
+            "say \"hi\"",
+            "https://x",
+            "0xZZ",
+            "x0x10",
+            "yes",
+            "a, b",
+            "1:30",
+        ] {
+            assert_eq!(render_scalar(s), s, "{s}");
+            // And each does read back as itself.
+            let entry = format!("k: {s}");
+            let back: serde_yaml::Value = serde_yaml::from_str(&entry).expect("yaml");
+            assert_eq!(back["k"], serde_yaml::Value::String(s.to_string()), "{s}");
+        }
+    }
 
     /// Splits a note the way `scoria_markdown::extract_frontmatter` does, so
     /// these tests do not depend on the parser crate.

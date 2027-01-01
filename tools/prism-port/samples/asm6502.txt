@@ -1,0 +1,13 @@
+; a comment
+        .org $C000
+start:  LDA #$01
+        STA $0200
+        LDX #%00001111
+        INX
+        CPX #10
+        BNE start
+        JSR subroutine
+        LDA ($20),Y
+        .byte "text", 0
+subroutine:
+        RTS

@@ -159,8 +159,16 @@ pub struct InlineStyle {
     /// `<u>`: underlined in the text colour, where a link is underlined in
     /// the link colour.
     pub underline: bool,
-    /// `<kbd>`: drawn the way inline code is.
+    /// `<kbd>`: drawn the way inline code is, at `--code-size` (seven
+    /// eighths of the text around it: 14 px over a 16 px body).
     pub kbd: bool,
+    /// `<code>` written as HTML, which sets `code` too: in the reading view
+    /// it takes `--code-size` as `kbd` does, where Markdown's backticks are
+    /// `code` alone. Live Preview's widget draws it as `mono` instead.
+    pub html_code: bool,
+    /// `<samp>` and `<tt>` (and `<code>` in Live Preview's widget):
+    /// Chromium's `monospace` at the text's own size, with no box.
+    pub mono: bool,
     /// `<sup>` and `<sub>`: five sixths of the size around them, raised a
     /// third of that size plus a pixel or lowered a fifth plus a pixel
     /// ([`InlineStyle::script`]). Drawn over a placeholder, since a gpui
@@ -171,9 +179,36 @@ pub struct InlineStyle {
     pub small: bool,
     pub big: bool,
     /// A colour from an inline `style` (`color`) or `<font color>`, and a
-    /// `background-color`, as `0xRRGGBBAA`.
-    pub color: Option<u32>,
-    pub background: Option<u32>,
+    /// `background-color`.
+    pub color: Option<CssColor>,
+    pub background: Option<CssColor>,
+}
+
+/// A colour an inline `style` gives a run: a literal, read with the note,
+/// or a value that names a custom property (`var(--text-accent)`,
+/// `var(--x, red)`, `rgba(var(--mono-rgb-100), 0.5)`), kept as written and
+/// read against the theme's table whenever the run is painted, so that it
+/// follows the theme and the light/dark mode as Obsidian's computed style
+/// does (probe of 2026-11-15: the theme's accent, following the theme).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CssColor {
+    /// `0xRRGGBBAA`.
+    Rgba(u32),
+    /// The declaration's value, interned so that the style stays `Copy`.
+    Var(&'static str),
+}
+
+impl CssColor {
+    /// The colour as `0xRRGGBBAA` against the custom properties `vars`.
+    /// `None` when a `var()` neither resolves nor falls back to a colour:
+    /// CSS then makes the declaration invalid at computed-value time, and
+    /// the run keeps the colour it would have had without it.
+    pub fn resolve(self, vars: &crate::theme::value::Table) -> Option<u32> {
+        match self {
+            CssColor::Rgba(c) => Some(c),
+            CssColor::Var(value) => color_against(value, vars),
+        }
+    }
 }
 
 /// How a run set at another size than its paragraph sits: the size as a
@@ -208,11 +243,40 @@ impl InlineStyle {
         *self == InlineStyle::default()
     }
 
+    /// Whether the run is set in the monospace family: inline code,
+    /// `<kbd>`, `<samp>` and `<tt>`, and raw HTML shown as its source.
+    pub fn monospace(&self) -> bool {
+        self.code || self.kbd || self.mono || self.html
+    }
+
     /// The run's size and baseline when it is not the paragraph's: `<sup>`
     /// and `<sub>` (and a footnote reference, which Obsidian renders as a
-    /// `<sup>`), `<small>` and `<big>`. One level only: a `<sup>` inside a
-    /// `<sup>` is drawn as one.
+    /// `<sup>`), `<small>` and `<big>`, and `<kbd>` or an HTML `<code>` at
+    /// `--code-size`, seven eighths of the size around them (14 px over the
+    /// 16 px body, 13.125 px over 15 px), which compounds with the others:
+    /// a `<kbd>` in a `<sup>` is seven eighths of the superscript's size.
+    /// One level only otherwise: a `<sup>` inside a `<sup>` is drawn as one.
     pub fn script(&self) -> Option<Script> {
+        let code = if self.kbd || self.html_code {
+            7. / 8.
+        } else {
+            1.
+        };
+        match self.shifted() {
+            Some(sc) => Some(Script {
+                scale: sc.scale * code,
+                ..sc
+            }),
+            None => (code != 1.).then_some(Script {
+                scale: code,
+                rise_em: 0.,
+                rise_px: 0.,
+            }),
+        }
+    }
+
+    /// [`InlineStyle::script`] before the code size.
+    fn shifted(&self) -> Option<Script> {
         let scale = if self.big && !(self.small || self.sup || self.sub) {
             6. / 5.
         } else {
@@ -268,6 +332,10 @@ pub struct RichText {
     /// (`[![badge](https://…)](https://…)` is a picture that is a link).
     /// Obsidian puts such an image inside its paragraph, heading or cell,
     /// between the words ([[Specification#Image embeds that share a line with text]]).
+    /// An embed that is no picture ([`Embed::is_inline_image`]) stands here
+    /// too when it was written in a heading, a table cell, a callout's
+    /// title or inside emphasis: a block between the words before its
+    /// placeholder and the words after.
     pub images: Vec<(Range<usize>, Embed)>,
 }
 
@@ -389,13 +457,17 @@ pub enum EmbedKind {
 /// embedded notes, quotes, callouts, lists and footnotes: the walk the
 /// control socket's dumps and the canvas's dependency lists share.
 pub fn each_embed<'a>(blocks: &'a [RBlock], f: &mut dyn FnMut(&'a Embed)) {
-    // An image flowing with text is an embed like any other: listed where
-    // its text is, and never a note to descend into.
-    let inline = |text: &'a RichText, f: &mut dyn FnMut(&'a Embed)| {
+    // An embed standing in a text (a picture among the words, a note in a
+    // heading or a cell) is an embed like any other: listed where its text
+    // is, and a note descended into.
+    fn inline<'a>(text: &'a RichText, f: &mut dyn FnMut(&'a Embed)) {
         for (_, embed) in &text.images {
             f(embed);
+            if let EmbedKind::Note { blocks, .. } = &embed.kind {
+                each_embed(blocks, f);
+            }
         }
-    };
+    }
     for block in blocks {
         match block {
             RBlock::Paragraph(segments) => {
@@ -581,6 +653,128 @@ pub struct Model {
     /// inline has no definition of its own and carries the offset of the
     /// reference instead.
     pub footnotes: Vec<usize>,
+    /// Every remote image the model draws, in order, with the top-level
+    /// block it is in: what a reading view asks for again when it opens the
+    /// note, and, on a rebuild, for the blocks whose source changed
+    /// ([`changed_remote_images`]).
+    pub remote: Vec<RemoteImage>,
+}
+
+/// One remote image of a [`Model`]: its URL and a hash of the source of
+/// the top-level block that holds it (for the Footnotes section, which has
+/// no one span, of the built section).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteImage {
+    pub url: String,
+    pub block: u64,
+}
+
+/// The remote images of `new` that a reading view rebuilt from `old` draws
+/// afresh: those in a top-level block whose source changed, or that is new.
+/// An unchanged block keeps its images: Obsidian 1.15.1 asked again for a
+/// failed image when the paragraph holding it changed, not when another
+/// part of the note did.
+pub fn changed_remote_images<'a>(old: &Model, new: &'a Model) -> Vec<&'a str> {
+    new.remote
+        .iter()
+        .filter(|r| !old.remote.contains(r))
+        .map(|r| r.url.as_str())
+        .collect()
+}
+
+/// The remote images of `blocks`, wherever they stand: a paragraph, a
+/// heading, a cell, a quote, a list, a callout, a footnote, an embedded
+/// note.
+pub fn remote_urls(blocks: &[RBlock], out: &mut Vec<String>) {
+    fn embed(e: &Embed, out: &mut Vec<String>) {
+        match &e.kind {
+            EmbedKind::Remote(url) => out.push(url.clone()),
+            EmbedKind::Note { blocks, .. } => remote_urls(blocks, out),
+            _ => {}
+        }
+    }
+    fn rich(t: &RichText, out: &mut Vec<String>) {
+        for (_, e) in &t.images {
+            embed(e, out);
+        }
+    }
+    for block in blocks {
+        match block {
+            RBlock::Paragraph(segments) => {
+                for segment in segments {
+                    match segment {
+                        Segment::Text(t) => rich(t, out),
+                        Segment::Embed(e) => embed(e, out),
+                        Segment::Math(_) => {}
+                    }
+                }
+            }
+            RBlock::Heading { text, .. } => rich(text, out),
+            RBlock::Details { summary, body, .. } => {
+                rich(summary, out);
+                remote_urls(body, out);
+            }
+            RBlock::Quote(children) | RBlock::Processed(children) => remote_urls(children, out),
+            RBlock::Callout {
+                title, children, ..
+            } => {
+                rich(title, out);
+                remote_urls(children, out);
+            }
+            RBlock::List { items, .. } => {
+                for item in items {
+                    remote_urls(&item.children, out);
+                }
+            }
+            RBlock::Table {
+                header, rows, html, ..
+            } => {
+                if let Some(caption) = html.as_ref().and_then(|h| h.caption.as_ref()) {
+                    rich(caption, out);
+                }
+                for cell in header.iter().chain(rows.iter().flatten()) {
+                    rich(cell, out);
+                }
+            }
+            RBlock::Footnotes(notes) => {
+                for (_, body) in notes {
+                    remote_urls(body, out);
+                }
+            }
+            RBlock::Properties(_)
+            | RBlock::ThematicBreak
+            | RBlock::Code { .. }
+            | RBlock::Html(_)
+            | RBlock::Math(_)
+            | RBlock::ProcessorError { .. } => {}
+        }
+    }
+}
+
+/// [`Model::remote`] for top-level `blocks`, each with its source `span`
+/// in `text` (`None` for the Footnotes section).
+fn remote_images(
+    blocks: &[RBlock],
+    spans: &[Option<Range<usize>>],
+    text: &str,
+) -> Vec<RemoteImage> {
+    use std::hash::{Hash, Hasher};
+    let mut out = Vec::new();
+    for (block, span) in blocks.iter().zip(spans) {
+        let mut urls = Vec::new();
+        remote_urls(std::slice::from_ref(block), &mut urls);
+        if urls.is_empty() {
+            continue;
+        }
+        let mut h = std::hash::DefaultHasher::new();
+        match span.as_ref().and_then(|s| text.get(s.clone())) {
+            Some(source) => source.hash(&mut h),
+            None => format!("{block:?}").hash(&mut h),
+        }
+        let hash = h.finish();
+        out.extend(urls.into_iter().map(|url| RemoteImage { url, block: hash }));
+    }
+    out
 }
 
 impl Model {
@@ -632,19 +826,23 @@ pub fn build_with(
         bases: &bases,
     };
     b.footnotes.definitions = collect_definitions(&doc.blocks);
-    let (mut blocks, mut starts) = b.blocks_with_starts(&doc.blocks);
+    let (mut blocks, mut spans) = b.blocks_with_spans(&doc.blocks);
+    let mut starts: Vec<usize> = spans.iter().flatten().map(|s| s.start).collect();
     let mut footnotes = Vec::new();
     if let Some((section, offsets)) = b.footnote_section(&doc) {
         // The appended section needs a start of its own, or an offset
         // inside a definition resolves past the end of the list.
         starts.push(offsets.iter().copied().min().unwrap_or(doc.source.len()));
         blocks.push(section);
+        spans.push(None);
         footnotes = offsets;
     }
+    let remote = remote_images(&blocks, &spans, doc.source);
     Model {
         blocks,
         starts,
         footnotes,
+        remote,
     }
 }
 
@@ -680,27 +878,107 @@ pub(crate) fn build_section(
         bases: &bases,
     };
     b.footnotes.definitions = collect_definitions(&doc.blocks);
-    let (mut blocks, mut starts) = b.blocks_with_starts(&selected);
+    let (mut blocks, mut spans) = b.blocks_with_spans(&selected);
+    let mut starts: Vec<usize> = spans.iter().flatten().map(|s| s.start).collect();
     let mut footnotes = Vec::new();
     if let Some((section, offsets)) = b.footnote_section(&doc) {
         starts.push(offsets.iter().copied().min().unwrap_or(doc.source.len()));
         blocks.push(section);
+        spans.push(None);
         footnotes = offsets;
     }
+    let remote = remote_images(&blocks, &spans, doc.source);
     Some(Model {
         blocks,
         starts,
         footnotes,
+        remote,
     })
 }
 
+/// The language of a fence: the first word of its info string.
+fn fence_language(info: Option<&str>) -> Option<&str> {
+    info.and_then(|i| i.split_whitespace().next())
+}
+
+/// A fence's content with `\n` endings.
+fn lf_endings(content: &str) -> std::borrow::Cow<'_, str> {
+    if content.contains('\r') {
+        content.replace("\r\n", "\n").into()
+    } else {
+        content.into()
+    }
+}
+
+/// The part of a note a canvas card with a `subpath` edits in place, as byte
+/// offsets into `text` (the note with `\n` line endings): under a heading
+/// path, the lines after the heading's own up to the next heading of the
+/// same or a higher level, with the heading's text as the title; for a
+/// block id, the block alone and no title. `None` when the note has no such
+/// heading or block. The same blocks [`build_section`] draws, so the card
+/// edits what it shows (less the heading line, which Obsidian keeps out of
+/// the editor too).
+pub(crate) fn section_span(text: &str, subpath: &Subpath<'_>) -> Option<(String, Range<usize>)> {
+    let doc = parse(text);
+    match subpath {
+        Subpath::Headings(names) => {
+            let blocks = section(&doc.blocks, names)?;
+            let heading = blocks.first()?;
+            let title = match &heading.kind {
+                BlockKind::Heading { content, .. } => scoria_markdown::plain_text(content),
+                _ => String::new(),
+            };
+            // The slice is the tail of `doc.blocks` it was cut from: what
+            // follows its last block, at any depth of the path, is the next
+            // heading that ends the section.
+            let last_end = blocks.last()?.span.end;
+            let next = doc
+                .blocks
+                .iter()
+                .map(|b| b.span.start)
+                .find(|start| *start >= last_end && *start > heading.span.start);
+            Some((
+                title.trim().to_string(),
+                scoria_canvas::note_edit::heading_body(
+                    text,
+                    heading.span.start..heading.span.end,
+                    next,
+                ),
+            ))
+        }
+        Subpath::Block(id) => {
+            let block = block_by_id(&doc.blocks, id)?;
+            Some((String::new(), block.span.start..block.span.end))
+        }
+    }
+}
+
 /// A top-level block Live Preview renders in place of its source lines:
-/// a table, a math block, or a paragraph that is one embed.
+/// a table, a math block, a fence a plugin renders, or a paragraph that is
+/// one embed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Widget {
     /// Byte span of the block in the note (newline after it excluded).
     pub span: Range<usize>,
     pub block: RBlock,
+    /// An embed with words before it on its line (or in a heading's line):
+    /// the words are a row above the embed, which then takes the line's
+    /// whole width.
+    pub before: bool,
+    /// An embed with words after it on its line: they are a row below it.
+    pub after: bool,
+}
+
+impl Widget {
+    /// A widget that stands in place of all it spans.
+    fn whole(span: Range<usize>, block: RBlock) -> Widget {
+        Widget {
+            span,
+            block,
+            before: false,
+            after: false,
+        }
+    }
 }
 
 /// The blocks of `doc` (the content of `source_path`) that Live Preview
@@ -730,13 +1008,18 @@ pub fn build_widgets(
             // The properties block is a widget so Live Preview can draw it as
             // an editable table instead of raw YAML.
             BlockKind::Yaml { .. } => true,
-            BlockKind::Table { .. } | BlockKind::Math { .. } => true,
-            // A ```mermaid fence is the one code block Live Preview draws
-            // rendered: Obsidian's `cm-preview-code-block cm-embed-block
-            // cm-lang-mermaid`, the diagram with an Edit this block button.
-            BlockKind::CodeBlock { info, .. } => scoria_mermaid::is_mermaid(
-                info.as_deref().and_then(|i| i.split_whitespace().next()),
-            ),
+            // An indented table stays lines, as in Obsidian's Live Preview.
+            BlockKind::Table { .. } => {
+                scoria_text::table::edited_in_place(doc.source, block.span.start)
+            }
+            BlockKind::Math { .. } => true,
+            // A rendered fence (see `fence_widget`); any other stays lines.
+            BlockKind::CodeBlock { .. } => {
+                if let Some(built) = fence_widget(&mut b, block) {
+                    out.push(Widget::whole(block.span.start..block.span.end, built));
+                }
+                continue;
+            }
             // A callout is drawn as the same tinted block the reading view
             // draws; a cursor inside it still brings its source lines back.
             BlockKind::Callout { .. } => true,
@@ -750,14 +1033,29 @@ pub fn build_widgets(
                 if is_lone_embed(content) {
                     true
                 } else {
-                    line_embed_widgets(&mut b, content, &mut out);
+                    line_embed_widgets(&mut b, content, false, true, &mut out);
                     false
                 }
+            }
+            // A heading stays a line; a note embedded in it is drawn in
+            // the line, under the heading's words.
+            BlockKind::Heading { content, .. } => {
+                line_embed_widgets(&mut b, content, true, false, &mut out);
+                false
+            }
+            // A footnote's definition is lines too.
+            BlockKind::FootnoteDefinition { children, .. } => {
+                for child in children {
+                    if let BlockKind::Paragraph { content } = &child.kind {
+                        line_embed_widgets(&mut b, content, false, false, &mut out);
+                    }
+                }
+                false
             }
             // An image alone in a list item or a quote is drawn on the
             // marker's own line, which stays painted beside it.
             BlockKind::List { .. } | BlockKind::BlockQuote { .. } => {
-                nested_widgets(&mut b, block, &mut out);
+                nested_widgets(&mut b, block, false, &mut out);
                 false
             }
             _ => false,
@@ -766,10 +1064,7 @@ pub fn build_widgets(
             continue;
         }
         if let Some(built) = b.block(block, false) {
-            out.push(Widget {
-                span: block.span.start..block.span.end,
-                block: built,
-            });
+            out.push(Widget::whole(block.span.start..block.span.end, built));
         }
     }
     out
@@ -918,20 +1213,62 @@ fn is_embed(inline: &Inline<'_>) -> bool {
     }
 }
 
-/// The widgets of a paragraph that is more than one embed: every embed that
-/// has a source line to itself, the paragraph's other lines staying text.
-/// Obsidian draws `![[Map.canvas]]` followed by `#tag` on the next line as
-/// the canvas over the tag (Parity gate day 2); an embed sharing its line
-/// with text stays source here.
-fn line_embed_widgets(b: &mut Builder<'_>, content: &[Inline<'_>], out: &mut Vec<Widget>) {
+/// The widgets of a paragraph that is more than one embed, of a heading
+/// (`heading`) and of a footnote's definition: the embeds in its lines.
+///
+/// An embed that has a source line to itself is drawn in that line's place,
+/// the paragraph's other lines staying text: Obsidian draws
+/// `![[Map.canvas]]` followed by `#tag` on the next line as the canvas over
+/// the tag (Parity gate day 2). An embed that shares its line with words is
+/// drawn in the line as well, a block between them: the words before it a
+/// row above, the embed across the line's width, the words after it a row
+/// below ([[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+/// The widget spans the embed alone; `before` and `after` say which rows it
+/// has. A picture sharing its line is not one of these: it is drawn among
+/// the words ([`line_pictures`]). One widget to a line: a second embed on a
+/// line that has one stays the link it was. `lone_pictures` is the top
+/// level's rule that a picture alone on a line of its paragraph is a widget
+/// too; anywhere else every picture is the line's own.
+fn line_embed_widgets(
+    b: &mut Builder<'_>,
+    content: &[Inline<'_>],
+    heading: bool,
+    lone_pictures: bool,
+    out: &mut Vec<Widget>,
+) {
     let text = b.text;
-    for inline in content.iter().filter(|i| is_embed(i)) {
+    let breaks = |i: &&Inline<'_>| match i.kind {
+        InlineKind::HardBreak => true,
+        // A source line ends at a soft break whatever "Strict line
+        // breaks" says: these are the editor's lines, not the reader's.
+        InlineKind::SoftBreak => true,
+        _ => false,
+    };
+    let blank = |i: &Inline<'_>| match &i.kind {
+        InlineKind::Text(t) => t.trim().is_empty(),
+        InlineKind::Comment(_) => true,
+        _ => false,
+    };
+    for (ix, inline) in content.iter().enumerate() {
+        if !is_embed(inline) {
+            continue;
+        }
         let (start, end) = (inline.span.start, inline.span.end);
         let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);
         let line_end = text[end..].find('\n').map_or(text.len(), |i| end + i);
-        if !text[line_start..start].trim().is_empty() || !text[end..line_end].trim().is_empty() {
+        if out.last().is_some_and(|w| w.span.end > line_start) {
             continue;
         }
+        let before = heading
+            || !(content[..ix].iter().rev())
+                .take_while(|i| !breaks(i))
+                .all(blank);
+        let after = !(content[ix + 1..].iter())
+            .take_while(|i| !breaks(i))
+            .all(blank);
+        // What the parser left out of the inlines but is on the line: a
+        // heading's closing hashes, a block id.
+        let after = after && !text[end..line_end].trim().is_empty();
         let alone = Block {
             kind: BlockKind::Paragraph {
                 content: vec![inline.clone()],
@@ -939,12 +1276,27 @@ fn line_embed_widgets(b: &mut Builder<'_>, content: &[Inline<'_>], out: &mut Vec
             span: inline.span,
             id: None,
         };
-        if let Some(built) = b.block(&alone, false) {
-            out.push(Widget {
-                span: start..end,
-                block: built,
-            });
+        let Some(built) = b.block(&alone, false) else {
+            continue;
+        };
+        if before || after || !lone_pictures {
+            let drawn_in_line = match &built {
+                RBlock::Paragraph(segments) => match segments.as_slice() {
+                    [Segment::Embed(embed)] => embed.is_inline_image(),
+                    _ => true,
+                },
+                _ => true,
+            };
+            if drawn_in_line {
+                continue;
+            }
         }
+        out.push(Widget {
+            span: start..end,
+            block: built,
+            before,
+            after,
+        });
     }
 }
 
@@ -957,26 +1309,65 @@ fn line_embed_widgets(b: &mut Builder<'_>, content: &[Inline<'_>], out: &mut Vec
 /// The widget's span starts at the embed, not the line: the bytes before it
 /// on the line are the marker the editor paints beside the widget. A
 /// callout is a widget whole, so nothing inside one is looked at here.
-fn nested_widgets(b: &mut Builder<'_>, block: &Block<'_>, out: &mut Vec<Widget>) {
-    let children: Vec<&Block<'_>> = match &block.kind {
-        BlockKind::List { items, .. } => items.iter().flat_map(|i| i.children.iter()).collect(),
-        BlockKind::BlockQuote { children } => children.iter().collect(),
+///
+/// A rendered fence ([`fence_widget`]) in a list item is a widget too, its
+/// span from its opening backticks, so the indent before them stays on the
+/// line; one under a quote, at any depth (`in_quote`), stays lines. Both as
+/// Obsidian draws them
+/// ([[Specification#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]).
+fn nested_widgets(b: &mut Builder<'_>, block: &Block<'_>, in_quote: bool, out: &mut Vec<Widget>) {
+    let (children, in_quote): (Vec<&Block<'_>>, bool) = match &block.kind {
+        BlockKind::List { items, .. } => (
+            items.iter().flat_map(|i| i.children.iter()).collect(),
+            in_quote,
+        ),
+        BlockKind::BlockQuote { children } => (children.iter().collect(), true),
         _ => return,
     };
     for child in children {
         match &child.kind {
             BlockKind::Paragraph { content } if is_lone_embed(content) => {
                 if let Some(built) = b.block(child, false) {
-                    out.push(Widget {
-                        span: child.span.start..child.span.end,
-                        block: built,
-                    });
+                    out.push(Widget::whole(child.span.start..child.span.end, built));
                 }
             }
-            BlockKind::List { .. } | BlockKind::BlockQuote { .. } => nested_widgets(b, child, out),
+            // A paragraph of more than one embed: the embeds in its lines.
+            BlockKind::Paragraph { content } => line_embed_widgets(b, content, false, false, out),
+            BlockKind::CodeBlock { .. } if !in_quote => {
+                if let Some(built) = fence_widget(b, child) {
+                    out.push(Widget::whole(child.span.start..child.span.end, built));
+                }
+            }
+            BlockKind::List { .. } | BlockKind::BlockQuote { .. } => {
+                nested_widgets(b, child, in_quote, out)
+            }
             _ => {}
         }
     }
+}
+
+/// What Live Preview draws for a fence it renders, or `None` for one it
+/// leaves as lines. A fence a plugin's code-block processor claims is what
+/// the plugin made of it, or its source under the message when the
+/// processor failed, as the reading view draws either. The answer comes
+/// from the cache the reading view fills, so a note open in both calls the
+/// plugin once; and this runs with the parse, off the UI thread, so a slow
+/// processor delays the widget and never a keystroke. The other is a
+/// ```mermaid fence (`mermaid` itself cannot be claimed). Obsidian draws
+/// both as `cm-preview-code-block cm-embed-block cm-lang-<language>` with
+/// an Edit this block button.
+fn fence_widget(b: &mut Builder<'_>, block: &Block<'_>) -> Option<RBlock> {
+    let BlockKind::CodeBlock { info, content, .. } = &block.kind else {
+        return None;
+    };
+    let language = fence_language(info.as_deref());
+    if let Some(built) = language.and_then(|l| b.processed(l, content)) {
+        return Some(built);
+    }
+    if scoria_mermaid::is_mermaid(language) {
+        return b.block(block, false);
+    }
+    None
 }
 
 /// Builds the model of an embedded note or section with the given nesting.
@@ -1085,20 +1476,23 @@ impl<'v> Builder<'v> {
         blocks.iter().filter_map(|b| self.block(b, tight)).collect()
     }
 
-    /// The top level, where each block kept has to keep its source offset
+    /// The top level, where each block kept has to keep its source span
     /// too: `block` returns `None` for a comment and for a footnote
     /// definition, so deriving the offsets from the *parsed* list instead
     /// would leave the two lists one apart for every block dropped.
-    fn blocks_with_starts(&mut self, blocks: &[Block<'_>]) -> (Vec<RBlock>, Vec<usize>) {
+    fn blocks_with_spans(
+        &mut self,
+        blocks: &[Block<'_>],
+    ) -> (Vec<RBlock>, Vec<Option<Range<usize>>>) {
         let mut out = Vec::new();
-        let mut starts = Vec::new();
+        let mut spans = Vec::new();
         for block in blocks {
             if let Some(built) = self.block(block, false) {
                 out.push(built);
-                starts.push(block.span.start);
+                spans.push(Some(block.span.start..block.span.end));
             }
         }
-        (out, starts)
+        (out, spans)
     }
 
     fn block(&mut self, block: &Block<'_>, _tight: bool) -> Option<RBlock> {
@@ -1116,18 +1510,14 @@ impl<'v> Builder<'v> {
             },
             BlockKind::ThematicBreak => RBlock::ThematicBreak,
             BlockKind::CodeBlock { info, content, .. } => {
+                let language = fence_language(info.as_deref());
+                if let Some(processed) = language.and_then(|l| self.processed(l, content)) {
+                    return Some(processed);
+                }
                 // Obsidian renders and copies a code block with `\n`
                 // endings whatever the file holds, and its copy button
                 // drops exactly one trailing newline rather than trimming.
-                let body = if content.contains('\r') {
-                    content.replace("\r\n", "\n")
-                } else {
-                    content.to_string()
-                };
-                let language = info.as_deref().and_then(|i| i.split_whitespace().next());
-                if let Some(processed) = language.and_then(|l| self.processed(l, &body)) {
-                    return Some(processed);
-                }
+                let body = lf_endings(content);
                 RBlock::Code {
                     id: self.id(),
                     language: language.map(str::to_string),
@@ -1230,11 +1620,14 @@ impl<'v> Builder<'v> {
     /// Markdown it returns built one level down, like an embed's, so its
     /// task boxes are not this note's and its own fences nest only as deep
     /// as embeds do. `None` when no plugin claims the language.
-    fn processed(&mut self, language: &str, body: &str) -> Option<RBlock> {
+    fn processed(&mut self, language: &str, content: &str) -> Option<RBlock> {
         if self.depth + 1 >= MAX_EMBED_DEPTH {
             return None;
         }
-        let source = body.strip_suffix('\n').unwrap_or(body);
+        // The processor sees `\n` endings whatever the file holds, as the
+        // code block it replaces is drawn with.
+        let body = lf_endings(content);
+        let source = body.strip_suffix('\n').unwrap_or(&body);
         Some(
             match self
                 .vault
@@ -1581,6 +1974,9 @@ impl<'v> Builder<'v> {
                         .position(scoria_markdown::html::renders_as_anchor);
                     let head = split.unwrap_or(children.len());
                     self.wrap(acc, &children[..head], |s| s.link = true);
+                    // A picture that is drawn as its address is a link on
+                    // its own only, not inside another: one click opened both.
+                    acc.links.retain(|(range, _)| range.start < start);
                     acc.link(start, target);
                     if let Some(at) = split {
                         for child in &children[at..] {
@@ -1588,6 +1984,18 @@ impl<'v> Builder<'v> {
                         }
                     }
                 }
+            }
+            // `![](Note.md)` is the note embedded, as `![[Note]]` is.
+            InlineKind::Image {
+                destination,
+                kind: LinkKind::Inline,
+                children,
+                ..
+            } if !has_scheme(destination) => {
+                let (alt, width, height) = alias_parts(&plain_text(children));
+                let dest = percent_decode(destination).into_owned();
+                let embed = self.embed(&dest, alt.unwrap_or_default(), width, height);
+                acc.image(embed);
             }
             InlineKind::Image {
                 destination,
@@ -1606,11 +2014,19 @@ impl<'v> Builder<'v> {
                 acc.styled(|s| s.link = true, |a| a.push(&shown));
                 acc.link(start, LinkTarget::External(destination.to_string()));
             }
-            // An embed that is not a picture reaches this walk only where a
-            // block-level embed has no room -- a heading, a table cell, a
-            // callout title -- since `segments()` takes the paragraph case
-            // first. Obsidian draws a note's content there; the link to it
-            // is the readable, clickable stand-in, never the raw `![[...]]`.
+            // An embed that is not a picture reaches this walk where a
+            // paragraph did not take it as a segment of its own: a heading,
+            // a table cell, a callout's title, or inside emphasis. Obsidian
+            // draws the note (or the box of a note not yet created) there
+            // too, as a block between the words before it and the words
+            // after ([[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+            // It is kept as a picture is, at a placeholder in the text, and
+            // built as any embed is: the same depth limit, the same box for
+            // a target that is not there.
+            InlineKind::Wikilink { body, embed: true } => {
+                let embed = self.wikilink_embed(body);
+                acc.image(embed);
+            }
             InlineKind::Wikilink { body, embed } => {
                 let link = scoria_markdown::parse_linktext(body);
                 let target = scoria_markdown::link_target(body).to_string();
@@ -1930,9 +2346,26 @@ impl<'v> Builder<'v> {
 /// Markdown between the tags stays literal, which is what both a raw block
 /// and Live Preview's inline widget show.
 fn rich_from_html(html: &str, id: usize) -> RichText {
-    let mut acc = RichBuilder::default();
+    rich_from_html_with(RichBuilder::default(), html, id)
+}
+
+fn rich_from_html_with(mut acc: RichBuilder, html: &str, id: usize) -> RichText {
     let mut rest = html.trim();
     while !rest.is_empty() {
+        // A `<script>` or `<style>` holds raw text, which only its own
+        // closer ends: `a<b` inside one is not a tag.
+        if let Some(name) = acc.dropping {
+            match find_ignore_ascii_case(rest, &format!("</{name}")) {
+                Some(at) => {
+                    rest = &rest[at..];
+                    let end = rest.find('>').map(|i| i + 1).unwrap_or(rest.len());
+                    acc.html(&rest[..end]);
+                    rest = &rest[end..];
+                    continue;
+                }
+                None => break,
+            }
+        }
         match rest.find('<') {
             Some(0) => {
                 let end = rest.find('>').map(|i| i + 1).unwrap_or(rest.len());
@@ -1960,11 +2393,33 @@ fn rich_from_html(html: &str, id: usize) -> RichText {
 /// an element that renders nothing (`<script>`), carries a tag the overlay
 /// cannot draw, or breaks the line (`<br>`), since one display line cannot
 /// hold a second row.
+///
+/// The widget sits outside `.markdown-rendered`, so an HTML `<code>` in it
+/// gets Chromium's own style and not inline code's: `monospace` at the
+/// line's size with no box, as `<samp>` does (16 px where the reading
+/// view's is 14 px on the code background, probe of 2026-11-15). `<kbd>`
+/// is themed in both.
+///
+/// The widget keeps the pre-sanitizer handling of a tag outside the
+/// subset -- muted, so `<foo>x</foo>` and `<script>` stay source here --
+/// while the reading view drops or unwraps it: Live Preview's own
+/// handling is left to its own change.
 pub fn html_inline_widget(element: &str) -> Option<RichText> {
-    let rich = rich_from_html(element, 0);
+    let acc = RichBuilder {
+        keep_unknown: true,
+        ..RichBuilder::default()
+    };
+    let mut rich = rich_from_html_with(acc, element, 0);
     let drawable = !rich.text.trim().is_empty()
         && !rich.text.contains('\n')
         && !rich.runs.iter().any(|(_, s)| s.html);
+    for (_, s) in &mut rich.runs {
+        if s.html_code {
+            s.code = false;
+            s.html_code = false;
+            s.mono = true;
+        }
+    }
     drawable.then_some(rich)
 }
 
@@ -1980,9 +2435,167 @@ struct RichBuilder {
     /// c</b>` closes the emphasis before the bold, and the overlay keeps
     /// each from restoring over the other.
     html: Vec<HtmlOpen>,
+    /// Inside an element the sanitizer takes out with its content
+    /// (`<script>`, `<style>`): its lowercase name, whose closer ends it.
+    /// Nothing is set until then -- text, links, images -- and an element
+    /// never closed runs to the end of the text.
+    dropping: Option<&'static str>,
+    /// Live Preview's widget: a tag outside the subset keeps its muted
+    /// source instead of going through the sanitizer's drop or unwrap.
+    keep_unknown: bool,
     runs: Vec<(Range<usize>, InlineStyle)>,
     links: Vec<(Range<usize>, LinkTarget)>,
     images: Vec<(Range<usize>, Embed)>,
+}
+
+/// What Obsidian's sanitizer does with an inline tag the overlay does not
+/// draw ([[Specification#Sanitizer, 26 single-construct cases]], the
+/// 2026-10-25 pass's table of which tags survive, and the 2026-11-04
+/// reading view of `Unknown <foo>foo tag</foo> and <script>x</script> end`,
+/// which rendered `Unknown foo tag and  end`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sanitized {
+    /// `<script>`, `<style>`: the element and everything in it removed.
+    Drop(&'static str),
+    /// An unknown element (`<foo>`, `<not an autolink>`), `<object>`, and
+    /// the void `<embed>`, `<link>` and `<meta>`: the tags removed, the
+    /// content kept.
+    Unwrap,
+    /// A real HTML element the sanitizer keeps but the overlay cannot
+    /// draw (`<iframe>`, `<input>`, `<q>`, ...), or a construct no probe
+    /// has covered (a custom element's hyphenated name): muted source.
+    Source,
+}
+
+/// Every element name the HTML standard defines, current and obsolete,
+/// that [`HtmlTag`] does not map. Anything outside it and outside
+/// `HtmlTag` is an unknown element, which the sanitizer unwraps.
+const KNOWN_HTML_ELEMENTS: &[&str] = &[
+    "abbr",
+    "acronym",
+    "address",
+    "applet",
+    "area",
+    "aside",
+    "audio",
+    "base",
+    "basefont",
+    "bdi",
+    "bdo",
+    "bgsound",
+    "blink",
+    "blockquote",
+    "body",
+    "button",
+    "canvas",
+    "caption",
+    "cite",
+    "col",
+    "colgroup",
+    "data",
+    "datalist",
+    "dd",
+    "details",
+    "dfn",
+    "dialog",
+    "dir",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "frame",
+    "frameset",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hgroup",
+    "hr",
+    "html",
+    "iframe",
+    "image",
+    "img",
+    "input",
+    "isindex",
+    "keygen",
+    "label",
+    "legend",
+    "li",
+    "listing",
+    "main",
+    "map",
+    "marquee",
+    "math",
+    "menu",
+    "menuitem",
+    "meter",
+    "multicol",
+    "nav",
+    "nextid",
+    "nobr",
+    "noembed",
+    "noframes",
+    "noscript",
+    "ol",
+    "optgroup",
+    "option",
+    "output",
+    "param",
+    "picture",
+    "plaintext",
+    "pre",
+    "progress",
+    "q",
+    "rb",
+    "rp",
+    "rt",
+    "rtc",
+    "ruby",
+    "search",
+    "select",
+    "slot",
+    "source",
+    "spacer",
+    "summary",
+    "svg",
+    "table",
+    "tbody",
+    "td",
+    "template",
+    "textarea",
+    "tfoot",
+    "th",
+    "thead",
+    "time",
+    "title",
+    "tr",
+    "track",
+    "ul",
+    "video",
+    "wbr",
+    "xmp",
+];
+
+impl Sanitized {
+    /// The fate of a tag `HtmlTag::from_name` does not map.
+    fn of(name: &str) -> Sanitized {
+        let name = name.to_ascii_lowercase();
+        match name.as_str() {
+            "script" => Sanitized::Drop("script"),
+            "style" => Sanitized::Drop("style"),
+            "object" | "embed" | "link" | "meta" => Sanitized::Unwrap,
+            n if n.contains('-') => Sanitized::Source,
+            n if KNOWN_HTML_ELEMENTS.contains(&n) => Sanitized::Source,
+            _ => Sanitized::Unwrap,
+        }
+    }
 }
 
 /// One open raw HTML tag.
@@ -1997,7 +2610,7 @@ struct HtmlOpen {
 
 /// The inline HTML tags the reading model maps onto its own styles: the
 /// part of the raw-HTML subset the spec records Obsidian keeping that a
-/// flat `RichText` can carry. Anything else stays muted source.
+/// flat `RichText` can carry. Anything else goes by [`Sanitized`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum HtmlTag {
     Bold,
@@ -2010,8 +2623,15 @@ enum HtmlTag {
     Sub,
     Small,
     Big,
-    /// `<code>` written as HTML: inline code's look (probe of 2026-11-15).
+    /// `<code>` written as HTML: inline code's look at `--code-size`
+    /// (probe of 2026-11-15).
     Code,
+    /// `<samp>` and `<tt>`: Chromium's `font-family: monospace` and no
+    /// more, which Obsidian's sheet leaves alone; `<var>`: Chromium's
+    /// `font-style: italic` (the same probe's computed styles).
+    Samp,
+    Tt,
+    Var,
     Anchor,
     /// `<span>`, `<div>`, `<font>`, ...: dropped, content kept.
     Transparent,
@@ -2031,9 +2651,13 @@ impl HtmlTag {
             "small" => HtmlTag::Small,
             "big" => HtmlTag::Big,
             "code" => HtmlTag::Code,
+            "samp" => HtmlTag::Samp,
+            "tt" => HtmlTag::Tt,
+            "var" => HtmlTag::Var,
             "a" => HtmlTag::Anchor,
-            "span" | "div" | "font" | "center" | "p" | "section" | "article" | "ins" | "samp"
-            | "var" | "tt" => HtmlTag::Transparent,
+            "span" | "div" | "font" | "center" | "p" | "section" | "article" | "ins" => {
+                HtmlTag::Transparent
+            }
             _ => return None,
         })
     }
@@ -2050,7 +2674,12 @@ impl HtmlTag {
             HtmlTag::Sub => s.sub = true,
             HtmlTag::Small => s.small = true,
             HtmlTag::Big => s.big = true,
-            HtmlTag::Code => s.code = true,
+            HtmlTag::Code => {
+                s.code = true;
+                s.html_code = true;
+            }
+            HtmlTag::Samp | HtmlTag::Tt => s.mono = true,
+            HtmlTag::Var => s.italic = true,
             // The link style belongs to an anchor with somewhere to go, so
             // `open_tag` sets it on the entry instead.
             HtmlTag::Anchor | HtmlTag::Transparent => {}
@@ -2061,13 +2690,14 @@ impl HtmlTag {
 /// The part of an inline `style` attribute the reading model draws: the
 /// text colour, the background, the weight, the slant and the line
 /// (`text-decoration`), which map onto a text run's own style. Every other
-/// property -- a size, a font, a box, `display` -- is dropped, and a
-/// `var(--…)` colour too, since the theme it names is not known here.
-/// `<font color>` is the same colour by another spelling.
+/// property -- a size, a font, a box, `display` -- is dropped. A colour
+/// that names a custom property is kept as written and read against the
+/// theme when it is painted ([`CssColor::Var`]). `<font color>` is the
+/// same colour by another spelling.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct InlineCss {
-    color: Option<u32>,
-    background: Option<u32>,
+    color: Option<CssColor>,
+    background: Option<CssColor>,
     bold: Option<bool>,
     italic: Option<bool>,
     underline: Option<bool>,
@@ -2083,8 +2713,9 @@ impl InlineCss {
         for (name, value) in attrs {
             match name.as_str() {
                 "style" => css.declarations(&value),
+                // HTML's legacy colour attribute, which reads no `var()`.
                 "color" if font => {
-                    if let Some(c) = css_color(&value) {
+                    if let Some(c @ CssColor::Rgba(_)) = css_color(&value) {
                         css.color = Some(c);
                     }
                 }
@@ -2101,20 +2732,19 @@ impl InlineCss {
                 continue;
             };
             let prop = prop.trim().to_ascii_lowercase();
-            let value = value
-                .trim()
-                .trim_end_matches("!important")
-                .trim()
-                .to_ascii_lowercase();
+            // A custom property's name keeps its case (`--Accent` is not
+            // `--accent`), so a colour is read as written.
+            let raw = value.trim().trim_end_matches("!important").trim();
+            let value = raw.to_ascii_lowercase();
             match prop.as_str() {
                 "color" => {
-                    if let Some(c) = css_color(&value) {
+                    if let Some(c) = css_color(raw) {
                         self.color = Some(c);
                     }
                 }
                 // The shorthand's colour, when it is the whole value.
                 "background-color" | "background" => {
-                    if let Some(c) = css_color(&value) {
+                    if let Some(c) = css_color(raw) {
                         self.background = Some(c);
                     }
                 }
@@ -2174,16 +2804,26 @@ impl InlineCss {
     }
 }
 
-/// A CSS colour value as `0xRRGGBBAA`: a hex literal, a named colour,
-/// `rgb()`/`rgba()`/`hsl()`/`hsla()`, read by the theme loader's own value
-/// grammar. `None` for anything else (`var()`, `currentcolor`, a gradient).
-fn css_color(value: &str) -> Option<u32> {
-    use crate::theme::value::{parse, Table, Value};
+/// A CSS colour value: a hex literal, a named colour, `rgb()`/`rgba()`/
+/// `hsl()`/`hsla()`, read by the theme loader's own value grammar, or a
+/// value naming a custom property, kept for the theme to answer when the
+/// run is painted. `None` for anything else (`currentcolor`, a gradient).
+fn css_color(value: &str) -> Option<CssColor> {
+    use crate::theme::value::Table;
     let value = value.trim();
-    if value.is_empty() || value.contains("var(") {
+    if value.is_empty() {
         return None;
     }
-    match Table::new().resolve(&parse(value)) {
+    if value.to_ascii_lowercase().contains("var(") {
+        return Some(CssColor::Var(intern(value)));
+    }
+    color_against(value, &Table::new()).map(CssColor::Rgba)
+}
+
+/// `value` as `0xRRGGBBAA`, its `var()`s read from `vars`.
+fn color_against(value: &str, vars: &crate::theme::value::Table) -> Option<u32> {
+    use crate::theme::value::{parse, Value};
+    match vars.resolve(&parse(value)) {
         Value::Color(c) => {
             let rgba = gpui::Rgba::from(c);
             let byte = |v: f32| ((v.clamp(0., 1.) * 255.).round() as u32) & 0xff;
@@ -2191,6 +2831,25 @@ fn css_color(value: &str) -> Option<u32> {
         }
         _ => None,
     }
+}
+
+/// One `&'static` copy of each distinct `var()` colour a note has written,
+/// for [`CssColor::Var`]. The set only grows, by the colours typed into
+/// `style` attributes over a session, which is a handful.
+fn intern(value: &str) -> &'static str {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+    static SEEN: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+    let mut seen = SEEN
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if let Some(v) = seen.get(value) {
+        return v;
+    }
+    let v: &'static str = Box::leak(value.to_string().into_boxed_str());
+    seen.insert(v);
+    v
 }
 
 /// One inline HTML token as the parser hands it over: a whole tag, or a
@@ -2214,11 +2873,12 @@ fn html_token(raw: &str) -> Option<HtmlToken<'_>> {
         Some(rest) => (true, rest),
         None => (false, inner),
     };
+    // CommonMark's tag name: a letter, then letters, digits and `-`.
     let name_len = rest
         .bytes()
-        .take_while(|b| b.is_ascii_alphanumeric())
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-')
         .count();
-    if name_len == 0 {
+    if name_len == 0 || !rest.as_bytes()[0].is_ascii_alphabetic() {
         return None;
     }
     let (name, attrs) = rest.split_at(name_len);
@@ -2252,7 +2912,7 @@ impl RichBuilder {
     }
 
     fn push(&mut self, s: &str) {
-        if s.is_empty() {
+        if s.is_empty() || self.dropping.is_some() {
             return;
         }
         let start = self.text.len();
@@ -2273,9 +2933,21 @@ impl RichBuilder {
 
     /// One inline HTML token. The tags the model understands become style,
     /// a break or a link; a comment vanishes; a closer with nothing open to
-    /// close is ignored; and a tag outside the subset keeps its source,
-    /// muted, which is what every raw tag was before.
+    /// close is ignored; and a tag outside the subset goes the way the
+    /// sanitizer sends it ([`Sanitized`]): a `<script>` or `<style>` taken
+    /// out with its content, an unknown element unwrapped, and a real
+    /// element the overlay cannot draw left as muted source.
     fn html(&mut self, raw: &str) {
+        if let Some(dropping) = self.dropping {
+            // Raw text: only the element's own closer ends it.
+            if let Some(HtmlToken::Close(name)) = html_token(raw) {
+                if name.eq_ignore_ascii_case(dropping) {
+                    self.dropping = None;
+                }
+            }
+            return;
+        }
+        let muted = |a: &mut RichBuilder| a.styled(|s| s.html = true, |a| a.push(raw));
         match html_token(raw) {
             Some(HtmlToken::Comment) => {}
             Some(HtmlToken::Open { name, .. }) if name.eq_ignore_ascii_case("br") => {
@@ -2283,13 +2955,31 @@ impl RichBuilder {
             }
             Some(HtmlToken::Open { name, attrs }) => match HtmlTag::from_name(name) {
                 Some(tag) => self.open_tag(tag, attrs, name.eq_ignore_ascii_case("font")),
-                None => self.styled(|s| s.html = true, |a| a.push(raw)),
+                None => match self.fate(name) {
+                    Sanitized::Drop(element) => self.dropping = Some(element),
+                    Sanitized::Unwrap => {}
+                    Sanitized::Source => muted(self),
+                },
             },
             Some(HtmlToken::Close(name)) => match HtmlTag::from_name(name) {
                 Some(tag) => self.close_tag(tag),
-                None => self.styled(|s| s.html = true, |a| a.push(raw)),
+                // A stray `</script>` or `</foo>` has nothing to end.
+                None => match self.fate(name) {
+                    Sanitized::Drop(_) | Sanitized::Unwrap => {}
+                    Sanitized::Source => muted(self),
+                },
             },
-            None => self.styled(|s| s.html = true, |a| a.push(raw)),
+            None => muted(self),
+        }
+    }
+
+    /// What becomes of a tag outside the subset: the sanitizer's verdict,
+    /// or muted source for Live Preview's widget.
+    fn fate(&self, name: &str) -> Sanitized {
+        if self.keep_unknown {
+            Sanitized::Source
+        } else {
+            Sanitized::of(name)
         }
     }
 
@@ -2334,6 +3024,7 @@ impl RichBuilder {
     /// The end of the text closes every tag still open, the way Obsidian
     /// closes `start <b>bold never closed` at the end of its paragraph.
     fn close_all(&mut self) {
+        self.dropping = None;
         let open: Vec<HtmlOpen> = std::mem::take(&mut self.html);
         for open in open {
             if let Some((start, target)) = open.link {
@@ -2359,6 +3050,9 @@ impl RichBuilder {
     /// An image flowing with the text: its placeholder, which takes the
     /// style and the link open around it like any text would.
     fn image(&mut self, embed: Embed) {
+        if self.dropping.is_some() {
+            return;
+        }
         let start = self.text.len();
         let mut buf = [0u8; 4];
         self.push(IMAGE_PLACEHOLDER.encode_utf8(&mut buf));
@@ -3206,6 +3900,48 @@ mod tests {
     use scoria_formats::properties::Value as PropertyValue;
     use std::collections::HashMap;
 
+    /// What Obsidian 1.15.1's card editor held for each card of the probe
+    /// (`canvas-card-edit.mjs`, `block-and-sections`).
+    #[test]
+    fn a_cards_subpath_names_the_part_its_editor_holds() {
+        use scoria_markdown::parse_linktext;
+        let plan = "# Plan\n\nA note for the file card.\n\n## Goals\n\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n";
+        let part = |text: &str, link: &str| {
+            let sub = parse_linktext(link).subpath.unwrap();
+            section_span(text, &sub).map(|(title, span)| (title, text[span].to_string()))
+        };
+        assert_eq!(
+            part(plan, "#Goals"),
+            Some(("Goals".into(), "\n- one\n- two\n\n".into()))
+        );
+        // The last section runs to the end of the note.
+        assert_eq!(
+            part(plan, "#Risks"),
+            Some((
+                "Risks".into(),
+                "\nA paragraph with a block id. ^risk1\n".into()
+            ))
+        );
+        // A block is the block alone, its id included, and has no title.
+        assert_eq!(
+            part(plan, "#^risk1"),
+            Some((String::new(), "A paragraph with a block id. ^risk1".into()))
+        );
+        // A deeper heading is part of its section; the next of the same
+        // level ends it.
+        let deep = "intro\n\n# Top\n\ntop body\n\n## Sub\n\nsub body\n\n# Next\n\nnext body\n";
+        assert_eq!(
+            part(deep, "#Top"),
+            Some(("Top".into(), "\ntop body\n\n## Sub\n\nsub body\n\n".into()))
+        );
+        assert_eq!(
+            part(deep, "#Top#Sub"),
+            Some(("Sub".into(), "\nsub body\n\n".into()))
+        );
+        assert_eq!(part(plan, "#Nowhere"), None);
+        assert_eq!(part(plan, "#^none"), None);
+    }
+
     struct Stub {
         files: HashMap<&'static str, &'static str>,
         /// How many times [`EmbedSource::base`] was asked, so a test can see
@@ -3411,6 +4147,37 @@ mod tests {
         assert_eq!(para_text(&segs[4].as_text()).text, " after");
     }
 
+    /// A note read from disk with a byte order mark draws its first line
+    /// like any other: in the reading view, embedded whole or by its
+    /// heading, and as the section a canvas file card or an export shows.
+    #[test]
+    fn a_bom_note_draws_its_first_heading() {
+        const BOM: &str = "\u{feff}# Heading\nbody\n# Next\nmore\n";
+        let mut s = stub();
+        s.files.insert("Bom.md", BOM);
+        let heading = |b: &RBlock| matches!(b, RBlock::Heading { plain, .. } if plain == "Heading");
+
+        let m = build("Bom.md", BOM, &s);
+        assert!(heading(&m.blocks[0]), "{:?}", m.blocks[0]);
+        assert_eq!(m.starts[0], 3);
+
+        let m = build("Self.md", "![[Bom]]\n\n![[Bom#Heading]]", &s);
+        for block in &m.blocks[..2] {
+            let EmbedKind::Note { blocks, .. } = &first_embed(block).kind else {
+                panic!("{block:?}")
+            };
+            assert!(heading(&blocks[0]), "{blocks:?}");
+        }
+        let EmbedKind::Note { blocks, .. } = &first_embed(&m.blocks[1]).kind else {
+            panic!()
+        };
+        assert_eq!(blocks.len(), 2, "the section stops before # Next");
+
+        let sub = Subpath::Headings(vec!["Heading"]);
+        let m = build_section("Bom.md", BOM, &sub, &s, BuildOptions::default()).unwrap();
+        assert!(heading(&m.blocks[0]), "{:?}", m.blocks);
+    }
+
     /// The text of a paragraph that is one run, and its pictures as
     /// `(placeholder offset, link)`.
     fn flowing(block: &RBlock) -> (&RichText, Vec<(usize, &str)>) {
@@ -3593,8 +4360,9 @@ mod tests {
             RBlock::Table { rows, .. } => {
                 assert_eq!(rows[0][0].text, "\u{fffc} x");
                 assert_eq!(rows[0][0].images[0].1.natural, Some((80., 40.)));
-                assert_eq!(rows[0][1].text, "Other");
-                assert!(rows[0][1].images.is_empty());
+                // A note in a cell is the note, at a placeholder as well.
+                assert_eq!(rows[0][1].text, "\u{fffc}");
+                assert!(!rows[0][1].images[0].1.is_inline_image());
             }
             other => panic!("{other:?}"),
         }
@@ -3622,6 +4390,123 @@ mod tests {
             }
         });
         assert_eq!(seen, 5);
+    }
+
+    /// The four spellings the 2026-12-24 probe wrote in each place
+    /// (`tools/obsidian-probe/embeds-headings-cells.mjs`), and what each
+    /// must come out as among the words: the picture, never its link.
+    fn assert_four_spellings(texts: [&RichText; 4], label: &str) {
+        let one = |t: &RichText| -> Embed {
+            let [(range, embed)] = t.images.as_slice() else {
+                panic!("{label}: one picture in {t:?}")
+            };
+            assert_eq!(&t.text[range.clone()], "\u{fffc}", "{label}");
+            assert!(t.links.is_empty(), "{label}: no link left: {t:?}");
+            embed.clone()
+        };
+        let own = one(texts[0]);
+        assert_eq!(own.kind, EmbedKind::Image(PathBuf::from("/vault/pic.png")));
+        assert_eq!(own.image_box(), Some((80., 40.)), "{label}: own size");
+        let sized = one(texts[1]);
+        assert_eq!(sized.image_box(), Some((100., 50.)), "{label}: `|100`");
+        let markdown = one(texts[2]);
+        assert_eq!(
+            markdown.kind,
+            EmbedKind::Image(PathBuf::from("/vault/pic.png"))
+        );
+        assert_eq!(markdown.alt, "alt", "{label}");
+        let remote = one(texts[3]);
+        assert_eq!(
+            remote.kind,
+            EmbedKind::Remote("https://e.com/r.png".into()),
+            "{label}"
+        );
+    }
+
+    /// Obsidian 1.15.1 draws every one of `![[pic.png]]`, `![[pic.png|100]]`,
+    /// `![alt](pic.png)` and `![](https://…)` as the picture inside a
+    /// heading, a table cell and a callout's title, among the words
+    /// ([[Specification#Image embeds in headings, table cells and callout
+    /// titles, Obsidian 1.15.1]]); a heading that is only the picture
+    /// too. In a cell `|100` has to be written `\|100`: an unescaped pipe
+    /// cuts the cell, the picture with it, as Obsidian cuts it.
+    #[test]
+    fn every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles() {
+        let r = "https://e.com/r.png";
+        let src = format!(
+            "# H1 ![[pic.png]] words\n\n## H2 ![[pic.png|100]] sized\n\n\
+             ### H3 ![alt](pic.png) markdown\n\n#### H4 ![]({r}) remote\n\n# ![[pic.png]]\n\n\
+             | Col A | Col B |\n| --- | --- |\n| cell ![[pic.png]] x | esc ![[pic.png\\|100]] y |\n\
+             | md ![alt](pic.png) z | rem ![]({r}) w |\n| raw ![[pic.png|100]] v | last |\n\n\
+             > [!note] T1 ![[pic.png]] words\n> body\n\n> [!tip] T2 ![[pic.png|100]] sized\n> body\n\n\
+             > [!info] T3 ![alt](pic.png) markdown\n> body\n\n> [!warning] T4 ![]({r}) remote\n> body\n"
+        );
+        let m = build("Self.md", &src, &stub());
+        let heading = |b: &RBlock| match b {
+            RBlock::Heading { text, .. } => text.clone(),
+            other => panic!("{other:?}"),
+        };
+        let h: Vec<RichText> = m.blocks[..5].iter().map(heading).collect();
+        assert_eq!(h[0].text, "H1 \u{fffc} words");
+        assert_eq!(h[3].text, "H4 \u{fffc} remote");
+        assert_four_spellings([&h[0], &h[1], &h[2], &h[3]], "heading");
+        // A heading that is only the picture is the picture, not a block.
+        assert_eq!(h[4].text, "\u{fffc}");
+        assert_eq!(h[4].images.len(), 1);
+
+        let RBlock::Table { rows, .. } = &m.blocks[5] else {
+            panic!("{:?}", m.blocks[5])
+        };
+        assert_eq!(rows[0][0].text, "cell \u{fffc} x");
+        assert_eq!(rows[0][1].text, "esc \u{fffc} y");
+        assert_four_spellings([&rows[0][0], &rows[0][1], &rows[1][0], &rows[1][1]], "cell");
+        // `![[pic.png|100]]` unescaped: the pipe ends the cell, so neither
+        // half is a picture, and the row's third cell is past the header's
+        // two and dropped -- `raw ![[pic.png` and `100]] v` (observed).
+        assert_eq!(rows[2].len(), 2);
+        assert_eq!(rows[2][0].text, "raw ![[pic.png");
+        assert_eq!(rows[2][1].text, "100]] v");
+        assert!(rows[2].iter().all(|c| c.images.is_empty()));
+
+        let titles: Vec<RichText> = m.blocks[6..10]
+            .iter()
+            .map(|b| match b {
+                RBlock::Callout { title, .. } => title.clone(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(titles[0].text, "T1 \u{fffc} words");
+        assert_four_spellings(
+            [&titles[0], &titles[1], &titles[2], &titles[3]],
+            "callout title",
+        );
+    }
+
+    /// Live Preview draws a table and a callout as widgets built by the
+    /// reading model, so the pictures in their cells and titles are the
+    /// same flowing pictures; a heading stays a line of the editor, whose
+    /// pictures come from [`line_pictures`] by their source.
+    #[test]
+    fn live_preview_pictures_in_headings_cells_and_callout_titles() {
+        let src = "## H ![[pic.png|100]] x\n\n| a | b |\n| --- | --- |\n| ![[pic.png\\|100]] | ![alt](pic.png) |\n\n\
+                   > [!tip] T ![](https://e.com/r.png) t\n> body\n";
+        let w = widgets(src, &stub());
+        assert_eq!(w.len(), 2, "the heading is a line, not a widget: {w:?}");
+        let RBlock::Table { rows, .. } = &w[0].block else {
+            panic!("{:?}", w[0].block)
+        };
+        assert_eq!(rows[0][0].images[0].1.image_box(), Some((100., 50.)));
+        assert_eq!(rows[0][1].images[0].1.alt, "alt");
+        let RBlock::Callout { title, .. } = &w[1].block else {
+            panic!("{:?}", w[1].block)
+        };
+        assert_eq!(title.text, "T \u{fffc} t");
+        assert_eq!(
+            title.images[0].1.kind,
+            EmbedKind::Remote("https://e.com/r.png".into())
+        );
+        let found = line_pictures("Self.md", &parse(src), &stub(), BuildOptions::default());
+        assert_eq!(found["![[pic.png|100]]"].image_box(), Some((100., 50.)));
     }
 
     impl Segment {
@@ -4030,6 +4915,120 @@ mod tests {
         build_widgets("Self.md", &doc, vault, BuildOptions::default())
     }
 
+    /// An embed of a note in a cell of a table Live Preview edits is the
+    /// note, drawn in the cell, and no link: nothing of the cell's text
+    /// follows anywhere, so a press on the embed opens the cell and a right
+    /// click has the table's rows alone, in a callout's table too
+    /// (Obsidian 1.15.1, `table-menu.mjs` `t05`, `t08`; the note's content
+    /// in the cell, `embeds-odd-places.mjs`). A link beside it stays one.
+    /// The reading view and a heading have the same embed.
+    #[test]
+    fn an_embed_in_a_live_preview_cell_is_no_link() {
+        let cells = |block: &RBlock| match block {
+            RBlock::Table { rows, .. } => rows[0].clone(),
+            RBlock::Callout { children, .. } => match &children[0] {
+                RBlock::Table { rows, .. } => rows[0].clone(),
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        };
+        let is_the_note = |text: &RichText| {
+            assert_eq!(text.text, "\u{fffc}");
+            assert!(text.links.is_empty(), "{text:?}");
+            let [(_, embed)] = text.images.as_slice() else {
+                panic!("one embed: {text:?}")
+            };
+            assert_eq!(embed.link, "Other");
+            assert!(matches!(embed.kind, EmbedKind::Note { .. }), "{embed:?}");
+        };
+        let src = "| a | b |\n| - | - |\n| ![[Other]] | [[Other]] |\n\n> [!note] T\n> | a | b |\n> | - | - |\n> | ![[Other]] | [[Other]] |\n\n# ![[Other]]\n";
+        let w = widgets(src, &stub());
+        for block in [&w[0].block, &w[1].block] {
+            let row = cells(block);
+            is_the_note(&row[0]);
+            assert_eq!(
+                row[1].links,
+                vec![(0..5, LinkTarget::Internal("Other".to_string()))]
+            );
+        }
+        let reading = build("Self.md", src, &stub());
+        is_the_note(&cells(&reading.blocks[0])[0]);
+        let RBlock::Heading { text, .. } = &reading.blocks[2] else {
+            panic!("{:?}", reading.blocks[2])
+        };
+        is_the_note(text);
+    }
+
+    /// Obsidian 1.15.1, `table-callout-leftovers.mjs` `l05`: a table
+    /// indented by one to three spaces stays lines of text in Live
+    /// Preview, and the reading view draws it as the table it is.
+    #[test]
+    fn live_preview_leaves_an_indented_table_as_lines() {
+        for pad in [" ", "  ", "   "] {
+            let src = format!("Start.\n\n{pad}| a | b |\n{pad}| - | - |\n{pad}| 1 | 2 |\n\nEnd.\n");
+            assert!(widgets(&src, &stub()).is_empty(), "{pad:?}");
+            let reading = build("Self.md", &src, &stub());
+            assert!(
+                reading
+                    .blocks
+                    .iter()
+                    .any(|b| matches!(b, RBlock::Table { .. })),
+                "{pad:?}"
+            );
+        }
+        assert_eq!(widgets("Start.\n\n| a |\n| - |\n", &stub()).len(), 1);
+    }
+
+    /// A note embed that shares its line with words is a Live Preview
+    /// widget over the embed alone, which says whether words stand before
+    /// it and after it: in a heading (always a row above, as Obsidian
+    /// keeps the heading's line), a paragraph, a list item's continuation,
+    /// a quote and a footnote's definition. A picture beside words is the
+    /// line's own and no widget, and a line has one widget at most.
+    #[test]
+    fn live_preview_draws_a_note_embed_that_shares_its_line() {
+        let src = "## H ![[Other]] tail\n\n\
+                   para ![[Other#B]] tail\n\n\
+                   - item\n  ![[Other]]\n- same ![[Nope]]\n\n\
+                   > quote ![[Other#B]] tail\n\n\
+                   Ref[^1]\n\n[^1]: fn ![[Other]] tail\n\n\
+                   # ![[Other]]\n\n\
+                   ## Closed ![[Other]] ##\n\n\
+                   words ![[pic.png]] words\n\n\
+                   two ![[Other]] and ![[Other#B]]\n";
+        let w = widgets(src, &stub());
+        let seen: Vec<(&str, bool, bool)> = w
+            .iter()
+            .map(|w| (&src[w.span.clone()], w.before, w.after))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("![[Other]]", true, true),
+                ("![[Other#B]]", true, true),
+                ("![[Other]]", false, false),
+                ("![[Nope]]", true, false),
+                ("![[Other#B]]", true, true),
+                ("![[Other]]", true, true),
+                // A heading that is only the embed keeps its row above.
+                ("![[Other]]", true, false),
+                // Closing hashes are not words after it.
+                ("![[Other]]", true, false),
+                ("![[Other]]", true, true),
+            ],
+            "{w:?}"
+        );
+        // Each is the embed the reading view draws.
+        let embed = |w: &Widget| first_embed(&w.block).clone();
+        assert_eq!(embedded_text(&embed(&w[0])), "first");
+        assert_eq!(embedded_text(&embed(&w[1])), "second");
+        assert_eq!(embed(&w[3]).kind, EmbedKind::Missing);
+        // A whole-line embed is the widget it always was.
+        let lone = widgets("![[Other]]\n", &stub());
+        assert_eq!(lone.len(), 1);
+        assert!(!lone[0].before && !lone[0].after, "{lone:?}");
+    }
+
     #[test]
     fn live_preview_makes_a_mermaid_fence_a_widget_and_no_other_code() {
         let src = "```mermaid\nflowchart LR\n  A --> B\n```\n\n```rust\nfn x() {}\n```\n";
@@ -4044,6 +5043,56 @@ mod tests {
             &src[w[0].span.clone()],
             "```mermaid\nflowchart LR\n  A --> B\n```"
         );
+    }
+
+    /// A fence a plugin claims is a Live Preview widget over the fence's
+    /// own lines, holding what the reading view draws for it; one that
+    /// fails is a widget too, and a fence nobody claims stays lines.
+    #[test]
+    fn live_preview_makes_a_claimed_fence_a_widget() {
+        let src =
+            "top\n\n```chart\r\nsales\r\n```\n\n```chart\nfail\n```\n\n```rust\nfn x() {}\n```\n";
+        let w = widgets(src, &stub());
+        assert_eq!(w.len(), 2, "{w:?}");
+        assert_eq!(&src[w[0].span.clone()], "```chart\r\nsales\r\n```");
+        let reading = build("Self.md", "```chart\nsales\n```\n", &stub());
+        assert!(matches!(w[0].block, RBlock::Processed(_)), "{w:?}");
+        assert_eq!(w[0].block, reading.blocks[0]);
+        assert_eq!(&src[w[1].span.clone()], "```chart\nfail\n```");
+        assert_eq!(
+            w[1].block,
+            RBlock::ProcessorError {
+                source: "fail".to_string(),
+                message: "bad chart".to_string(),
+            }
+        );
+    }
+
+    /// A claimed fence or a Mermaid diagram in a list item is a widget from
+    /// its backticks, the indent left on the line, as Obsidian draws it; one
+    /// under a quote stays lines, a list in a quote included, and a fence
+    /// nobody claims stays lines anywhere.
+    #[test]
+    fn live_preview_renders_a_fence_in_a_list_item_and_not_in_a_quote() {
+        let src = "- item\n\n  ```chart\n  sales\n  ```\n\n- two\n\n  ```mermaid\n  graph LR\n  A --> B\n  ```\n\n- three\n\n  ```rust\n  x\n  ```\n";
+        let w = widgets(src, &stub());
+        assert_eq!(w.len(), 2, "{w:?}");
+        assert_eq!(&src[w[0].span.clone()], "```chart\n  sales\n  ```");
+        assert!(matches!(w[0].block, RBlock::Processed(_)), "{w:?}");
+        assert!(src[w[1].span.clone()].starts_with("```mermaid\n"), "{w:?}");
+        assert!(is_mermaid_code(&w[1].block), "{w:?}");
+        for quoted in [
+            "> ```chart\n> sales\n> ```\n",
+            "> ```mermaid\n> graph LR\n> ```\n",
+            "> - item\n>\n>   ```chart\n>   sales\n>   ```\n",
+        ] {
+            let w = widgets(quoted, &stub());
+            assert!(w.is_empty(), "{quoted:?}: {w:?}");
+        }
+    }
+
+    fn is_mermaid_code(block: &RBlock) -> bool {
+        matches!(block, RBlock::Code { language: Some(l), .. } if l == "mermaid")
     }
 
     #[test]
@@ -4161,6 +5210,80 @@ mod tests {
         assert!(w
             .iter()
             .all(|w| matches!(&first_embed(&w.block).kind, EmbedKind::Remote(_))));
+    }
+
+    /// Every remote image of a note is in `Model::remote`, wherever it
+    /// stands, with the block it is in; a vault image, a wikilink embed of
+    /// a URL and a protocol-relative one are not (nothing is requested for
+    /// them).
+    #[test]
+    fn the_model_lists_its_remote_images() {
+        let src = "# Head ![h](https://e.com/h.png)\n\n\
+                   Text ![p](http://e.com/p.png) and ![p2](http://e.com/p.png)\n\n\
+                   | a | b |\n| - | - |\n| ![c](https://e.com/c.png) | x |\n\n\
+                   - item\n  - ![l](https://e.com/l.png)\n\n\
+                   > [!note] ![t](https://e.com/t.png)\n> ![q](https://e.com/q.png)\n\n\
+                   ![[https://e.com/w.png]] ![v](pic.png) ![s](//e.com/s.png)\n";
+        let m = build("Self.md", src, &stub());
+        let urls: Vec<&str> = m.remote.iter().map(|r| r.url.as_str()).collect();
+        assert_eq!(
+            urls,
+            [
+                "https://e.com/h.png",
+                "http://e.com/p.png",
+                "http://e.com/p.png",
+                "https://e.com/c.png",
+                "https://e.com/l.png",
+                "https://e.com/t.png",
+                "https://e.com/q.png",
+            ]
+        );
+        // The two in one paragraph share its block; the heading's is apart.
+        assert_eq!(m.remote[1].block, m.remote[2].block);
+        assert_ne!(m.remote[0].block, m.remote[1].block);
+        let mut from_blocks = Vec::new();
+        remote_urls(&m.blocks, &mut from_blocks);
+        assert_eq!(from_blocks, urls);
+    }
+
+    /// A rebuild draws afresh only the remote images of a block whose source
+    /// changed (or that is new): Obsidian's reading view asked again for a
+    /// failed image when its paragraph changed and not when another line of
+    /// the note did, nor when a block was added before it.
+    #[test]
+    fn a_rebuild_redraws_the_remote_images_of_changed_blocks() {
+        let before = "Intro.\n\n![a](http://h/a.png)\n\nText ![b](http://h/b.png)\n";
+        let old = build("Self.md", before, &stub());
+        let same = build("Self.md", before, &stub());
+        assert!(changed_remote_images(&old, &same).is_empty());
+        // Another paragraph changed, and a block added above.
+        let elsewhere = build(
+            "Self.md",
+            "# New\n\nIntro, changed.\n\n![a](http://h/a.png)\n\nText ![b](http://h/b.png)\n",
+            &stub(),
+        );
+        assert!(changed_remote_images(&old, &elsewhere).is_empty());
+        // The alt of one image changed: its block, and only its.
+        let alt = build(
+            "Self.md",
+            "Intro.\n\n![a2](http://h/a.png)\n\nText ![b](http://h/b.png)\n",
+            &stub(),
+        );
+        assert_eq!(changed_remote_images(&old, &alt), ["http://h/a.png"]);
+        // Text typed beside the other image changes its paragraph.
+        let beside = build(
+            "Self.md",
+            "Intro.\n\n![a](http://h/a.png)\n\nText, more ![b](http://h/b.png)\n",
+            &stub(),
+        );
+        assert_eq!(changed_remote_images(&old, &beside), ["http://h/b.png"]);
+        // A new image is drawn afresh too.
+        let added = build(
+            "Self.md",
+            "Intro.\n\n![a](http://h/a.png)\n\nText ![b](http://h/b.png)\n\n![c](http://h/c.png)\n",
+            &stub(),
+        );
+        assert_eq!(changed_remote_images(&old, &added), ["http://h/c.png"]);
     }
 
     /// An image alone in a list item or a quote is a widget of its own,
@@ -4471,40 +5594,172 @@ mod tests {
         assert_eq!(e(4), ("wide", Some(100.), None));
     }
 
+    /// The text of the first paragraph of an embedded note.
+    fn embedded_text(embed: &Embed) -> &str {
+        match &embed.kind {
+            EmbedKind::Note { blocks, .. } => blocks
+                .iter()
+                .find_map(|b| match b {
+                    RBlock::Paragraph(segs) => segs.iter().find_map(|s| match s {
+                        Segment::Text(t) => Some(t.text.as_str()),
+                        _ => None,
+                    }),
+                    _ => None,
+                })
+                .unwrap_or(""),
+            other => panic!("not a note: {other:?}"),
+        }
+    }
+
+    /// Obsidian 1.15.1 draws `![[Note]]`, `![[Note#Heading]]` and
+    /// `![[Note#^block]]` as the note wherever they are written, a block
+    /// between the words before and the words after: in a heading, a table
+    /// cell and a callout's title (where the model keeps it in the text, at
+    /// a placeholder), and in a list item's continuation, a quote and a
+    /// footnote's definition (where the paragraph is cut around it). A
+    /// note that is not there is an embed too, not a link.
     #[test]
-    fn an_embed_outside_a_paragraph_is_a_link_not_its_brackets() {
+    fn a_note_embed_is_the_note_wherever_it_is_written() {
         let m = build(
             "Self.md",
-            "# See ![[Other#B]]\n\n| a |\n| --- |\n| ![[Other]] |",
+            "## H ![[Other]] tail\n\n| a |\n| --- |\n| c ![[Other#B]] d |\n\n\
+             > [!note] T ![[Other#^blk]] tail\n> body\n\n\
+             - item\n  ![[Other]]\n- same ![[Nope]] tail\n\n\
+             > quote ![[Other#B]] tail\n\nRef[^1]\n\n[^1]: fn ![[Other]] tail\n\n\
+             ### ![[Nope]] and **![[Other#B]]**",
             &stub(),
         );
-        let link = InlineStyle {
-            link: true,
-            ..InlineStyle::default()
+        // In a text: one placeholder, the embed beside it, and no link.
+        let in_text = |text: &RichText, shown: &str| -> Embed {
+            assert_eq!(text.text, shown);
+            assert!(text.links.is_empty(), "{:?}", text.links);
+            let [(range, embed)] = text.images.as_slice() else {
+                panic!("one embed: {:?}", text.images)
+            };
+            assert_eq!(&text.text[range.clone()], "\u{fffc}");
+            assert!(!embed.is_inline_image());
+            embed.clone()
         };
         match &m.blocks[0] {
-            RBlock::Heading { text, .. } => {
-                assert_eq!(text.text, "See Other > B");
-                assert_eq!(text.runs, vec![(4..13, link)]);
-                assert_eq!(
-                    text.links,
-                    vec![(4..13, LinkTarget::Internal("Other#B".into()))]
-                );
+            RBlock::Heading { text, plain, .. } => {
+                let e = in_text(text, "H \u{fffc} tail");
+                assert_eq!(e.link, "Other");
+                assert_eq!(embedded_text(&e), "first");
+                // The outline's name for the heading is its words.
+                assert!(!plain.contains('\u{fffc}'), "{plain:?}");
             }
             other => panic!("{other:?}"),
         }
         match &m.blocks[1] {
             RBlock::Table { rows, .. } => {
-                let cell = &rows[0][0];
-                assert_eq!(cell.text, "Other");
-                assert_eq!(cell.runs, vec![(0..5, link)]);
-                assert_eq!(
-                    cell.links,
-                    vec![(0..5, LinkTarget::Internal("Other".into()))]
-                );
+                let e = in_text(&rows[0][0], "c \u{fffc} d");
+                assert_eq!(e.link, "Other#B");
+                assert_eq!(embedded_text(&e), "second");
             }
             other => panic!("{other:?}"),
         }
+        match &m.blocks[2] {
+            RBlock::Callout { title, .. } => {
+                let e = in_text(title, "T \u{fffc} tail");
+                assert_eq!(embedded_text(&e), "second");
+            }
+            other => panic!("{other:?}"),
+        }
+        // In a paragraph, wherever the paragraph is: text, embed, text.
+        let cut = |block: &RBlock| -> (String, Embed, String) {
+            let RBlock::Paragraph(segs) = block else {
+                panic!("{block:?}")
+            };
+            let text = |s: Option<&Segment>| match s {
+                Some(Segment::Text(t)) => t.text.trim().to_string(),
+                None => String::new(),
+                other => panic!("{other:?}"),
+            };
+            let Some(Segment::Embed(embed)) = segs.get(1) else {
+                panic!("{segs:?}")
+            };
+            assert!(segs.len() <= 3, "{segs:?}");
+            (text(segs.first()), embed.clone(), text(segs.get(2)))
+        };
+        match &m.blocks[3] {
+            RBlock::List { items, .. } => {
+                let (before, e, after) = cut(&items[0].children[0]);
+                assert_eq!((before.as_str(), after.as_str()), ("item", ""));
+                assert_eq!(embedded_text(&e), "first");
+                let (before, e, after) = cut(&items[1].children[0]);
+                assert_eq!((before.as_str(), after.as_str()), ("same", "tail"));
+                assert_eq!(e.kind, EmbedKind::Missing);
+                assert_eq!(e.link, "Nope");
+            }
+            other => panic!("{other:?}"),
+        }
+        match &m.blocks[4] {
+            RBlock::Quote(children) => {
+                let (before, e, after) = cut(&children[0]);
+                assert_eq!((before.as_str(), after.as_str()), ("quote", "tail"));
+                assert_eq!(embedded_text(&e), "second");
+            }
+            other => panic!("{other:?}"),
+        }
+        match m.blocks.last().unwrap() {
+            RBlock::Footnotes(notes) => {
+                let (before, e, after) = cut(&notes[0].1[0]);
+                assert_eq!((before.as_str(), after.as_str()), ("fn", "tail"));
+                assert_eq!(embedded_text(&e), "first");
+            }
+            other => panic!("{other:?}"),
+        }
+        // A missing note and one inside emphasis, both in one heading.
+        match &m.blocks[6] {
+            RBlock::Heading { text, .. } => {
+                assert_eq!(text.text, "\u{fffc} and \u{fffc}");
+                assert_eq!(text.images[0].1.kind, EmbedKind::Missing);
+                assert_eq!(embedded_text(&text.images[1].1), "second");
+            }
+            other => panic!("{other:?}"),
+        }
+        // Every one of them is in the walk the dumps and the canvas share.
+        let mut links = Vec::new();
+        each_embed(&m.blocks, &mut |e| links.push(e.link.clone()));
+        assert_eq!(
+            links,
+            [
+                "Other",
+                "Other#B",
+                "Other#^blk",
+                "Other",
+                "Nope",
+                "Other#B",
+                "Nope",
+                "Other#B",
+                "Other"
+            ]
+        );
+    }
+
+    /// A note that embeds itself in its own heading stops where one that
+    /// embeds itself in a paragraph stops.
+    #[test]
+    fn a_note_embedded_in_a_heading_nests_no_deeper_than_any_other() {
+        let mut stub = stub();
+        stub.files.insert("Head.md", "# top ![[Head]]");
+        let m = build("Head.md", "# top ![[Head]]", &stub);
+        let mut depth = 0;
+        let mut blocks = &m.blocks;
+        loop {
+            let RBlock::Heading { text, .. } = &blocks[0] else {
+                panic!("{:?}", blocks[0])
+            };
+            match &text.images[0].1.kind {
+                EmbedKind::Note { blocks: inner, .. } => {
+                    depth += 1;
+                    blocks = inner;
+                }
+                EmbedKind::TooDeep => break,
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(depth, MAX_EMBED_DEPTH - 1);
     }
 
     /// The style of the run holding `word`, or plain when no run does.
@@ -4552,8 +5807,159 @@ mod tests {
         assert!(t.runs.iter().all(|(_, s)| !s.html), "{:?}", t.runs);
         let m = build("Self.md", "a <code>c</code> <big>B</big>", &stub());
         let t = para_text(&m.blocks[0]);
-        assert_eq!(style_at(t, "c"), only(|s| s.code = true));
+        assert_eq!(
+            style_at(t, "c"),
+            only(|s| {
+                s.code = true;
+                s.html_code = true;
+            })
+        );
         assert_eq!(style_at(t, "B"), only(|s| s.big = true));
+    }
+
+    /// What Chromium's own sheet gives the three tags Obsidian's leaves
+    /// alone (computed styles of 2026-11-15, both views and both themes):
+    /// `<samp>` and `<tt>` are `monospace` at 16 px with no box, `<var>` is
+    /// italic; and a style on them still applies over that.
+    #[test]
+    fn samp_and_tt_are_monospace_and_var_is_italic() {
+        let m = build(
+            "Self.md",
+            "<samp>s</samp> <tt>t</tt> <var>v</var> <SAMP>S</SAMP> \
+             <var style=\"font-style: normal\">n</var> <samp><b>b</b></samp>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "s t v S n b");
+        assert_eq!(style_at(t, "s"), only(|s| s.mono = true));
+        assert_eq!(style_at(t, "t"), only(|s| s.mono = true));
+        assert_eq!(style_at(t, "S"), only(|s| s.mono = true));
+        assert_eq!(style_at(t, "v"), only(|s| s.italic = true));
+        assert_eq!(style_at(t, "n"), InlineStyle::default());
+        assert_eq!(
+            style_at(t, "b"),
+            only(|s| {
+                s.mono = true;
+                s.bold = true;
+            })
+        );
+        // At the text's own size: no placeholder, and the monospace face.
+        assert_eq!(style_at(t, "s").script(), None);
+        assert!(style_at(t, "s").monospace());
+        assert!(!style_at(t, "v").monospace());
+    }
+
+    /// `<kbd>` and an HTML `<code>` are 14 px over the 16 px body and
+    /// 13.125 px over 15 px (`--code-size`, probes of 2026-11-15 and
+    /// earlier), on the baseline; Markdown's backticks keep their size
+    /// here, and a `<kbd>` in a `<sup>` is seven eighths of the raised size.
+    #[test]
+    fn kbd_and_html_code_are_set_at_the_code_size() {
+        let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+        let m = build("Self.md", "<kbd>K</kbd> <code>c</code> `m`", &stub());
+        let t = para_text(&m.blocks[0]);
+        for word in ["K", "c"] {
+            let sc = style_at(t, word).script().unwrap();
+            let (size, rise) = sc.at(16.);
+            assert!(near(size, 14.) && rise == 0., "{word}: {size} {rise}");
+            let (size, _) = sc.at(15.);
+            assert!(near(size, 13.125), "{word}: {size}");
+        }
+        assert!(style_at(t, "m").code);
+        assert_eq!(style_at(t, "m").script(), None);
+        let raised = only(|s| {
+            s.sup = true;
+            s.kbd = true;
+        })
+        .script()
+        .unwrap();
+        let (size, rise) = raised.at(16.);
+        assert!(near(size, 16. * 5. / 6. * 7. / 8.), "{size}");
+        assert!(near(rise, 6.333), "{rise}");
+    }
+
+    /// Live Preview's widget sits outside `.markdown-rendered`: its
+    /// `<code>` is Chromium's 16 px `monospace` with no box, where `<kbd>`
+    /// keeps the theme's box and size (probe of 2026-11-15).
+    #[test]
+    fn live_previews_html_code_is_plain_monospace() {
+        let w = html_inline_widget("<code>c</code>").unwrap();
+        assert_eq!(w.runs, vec![(0..1, only(|s| s.mono = true))]);
+        assert_eq!(w.runs[0].1.script(), None);
+        let w = html_inline_widget("<kbd>K</kbd>").unwrap();
+        assert_eq!(w.runs, vec![(0..1, only(|s| s.kbd = true))]);
+        let w = html_inline_widget("<tt>t</tt>").unwrap();
+        assert_eq!(w.runs, vec![(0..1, only(|s| s.mono = true))]);
+    }
+
+    /// A `var(--…)` colour is read from the theme when it is drawn, as
+    /// Obsidian 1.15.1 computed it (probe of 2026-12-24): the light and the
+    /// dark theme answer differently, a snippet's own property is read
+    /// with its name's case (`--Mine` is not `--mine`), a fallback is taken
+    /// when the property is missing, a missing one with none leaves the
+    /// run's colour alone, and a `var()` inside `rgba()` resolves too.
+    #[test]
+    fn a_var_colour_follows_the_theme() {
+        use crate::theme::Theme;
+        let m = build(
+            "Self.md",
+            "<span style=\"color: var(--text-normal)\">a</span> \
+             <span style=\"color: var(--nope, #00ff00)\">b</span> \
+             <span style=\"color: var(--nope)\">c</span> \
+             <span style=\"background-color: var(--Mine)\">d</span> \
+             <font color=\"var(--nope, red)\">e</font> \
+             <span style=\"color: VAR(--text-normal)\">f</span> \
+             <span style=\"color: rgba(var(--my-rgb), 0.5)\">g</span> \
+             <span style=\"color: var(--mine)\">h</span>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        let color = |w: &str| style_at(t, w).color.unwrap();
+        assert_eq!(color("a"), CssColor::Var("var(--text-normal)"));
+        let (dark, light) = (Theme::dark(), Theme::light());
+        let hex = |c: gpui::Hsla| {
+            let r = gpui::Rgba::from(c);
+            let byte = |v: f32| ((v * 255.).round() as u32) & 0xff;
+            byte(r.r) << 24 | byte(r.g) << 16 | byte(r.b) << 8 | byte(r.a)
+        };
+        assert_eq!(
+            color("a").resolve(&dark.vars),
+            Some(hex(dark.tokens.text_normal))
+        );
+        assert_eq!(
+            color("a").resolve(&light.vars),
+            Some(hex(light.tokens.text_normal))
+        );
+        assert_ne!(
+            color("a").resolve(&dark.vars),
+            color("a").resolve(&light.vars)
+        );
+        assert_eq!(
+            color("f").resolve(&dark.vars),
+            color("a").resolve(&dark.vars)
+        );
+        assert_eq!(color("b").resolve(&dark.vars), Some(0x00ff00ff));
+        assert_eq!(color("c").resolve(&dark.vars), None);
+        // `<font color>` is HTML's legacy colour, which reads no `var()`.
+        assert_eq!(style_at(t, "e").color, None);
+        // A custom property's name keeps its case, as CSS reads it.
+        let config = scoria_formats::config::AppearanceConfig::default();
+        let themed = Theme::from_sources(
+            &config,
+            true,
+            &["body { --Mine: #123456; --text-normal: #abcdef; --my-rgb: 255, 255, 255 }".into()],
+        );
+        let bg = style_at(t, "d").background.unwrap();
+        assert_eq!(bg.resolve(&themed.vars), Some(0x123456ff));
+        assert_eq!(bg.resolve(&dark.vars), None);
+        assert_eq!(color("h").resolve(&themed.vars), None);
+        assert_eq!(color("g").resolve(&themed.vars), Some(0xffffff80));
+        assert_eq!(color("a").resolve(&themed.vars), Some(0xabcdefff));
+        // A literal needs no theme.
+        assert_eq!(
+            CssColor::Rgba(0xff0000ff).resolve(&Default::default()),
+            Some(0xff0000ff)
+        );
     }
 
     #[test]
@@ -4578,7 +5984,7 @@ mod tests {
                 ),
                 (1..2, only(|s| s.underline = true)),
                 // `<font color>` is the colour; `<small>` its size.
-                (5..6, only(|s| s.color = Some(0xff0000ff))),
+                (5..6, only(|s| s.color = Some(CssColor::Rgba(0xff0000ff)))),
                 (7..8, only(|s| s.small = true)),
             ]
         );
@@ -4587,7 +5993,8 @@ mod tests {
     /// The five properties of an inline `style` Scoria draws, as Obsidian
     /// 1.15.0 computed them (probe of 2026-11-15): named, hex, `rgb()` and
     /// `hsl()` colours, `background` as well as `background-color`, weight,
-    /// slant and line; a `var()` colour, a size and a `<span>`'s stray
+    /// slant and line; a `var()` colour is kept for the theme to answer
+    /// (`a_var_colour_follows_the_theme`); a size and a `<span>`'s stray
     /// `color` attribute are dropped.
     #[test]
     fn an_inline_style_attribute_colours_and_weights_its_text() {
@@ -4604,21 +6011,48 @@ mod tests {
             &stub(),
         );
         let t = para_text(&m.blocks[0]);
-        assert_eq!(style_at(t, "a"), only(|s| s.color = Some(0xff0000ff)));
-        assert_eq!(style_at(t, "b"), only(|s| s.color = Some(0x00ff00ff)));
-        assert_eq!(style_at(t, "c"), only(|s| s.background = Some(0xffff00ff)));
+        assert_eq!(
+            style_at(t, "a"),
+            only(|s| s.color = Some(CssColor::Rgba(0xff0000ff)))
+        );
+        assert_eq!(
+            style_at(t, "b"),
+            only(|s| s.color = Some(CssColor::Rgba(0x00ff00ff)))
+        );
+        assert_eq!(
+            style_at(t, "c"),
+            only(|s| s.background = Some(CssColor::Rgba(0xffff00ff)))
+        );
         assert_eq!(style_at(t, "d"), only(|s| s.bold = true));
         assert_eq!(style_at(t, "e"), only(|s| s.italic = true));
         assert_eq!(style_at(t, "f"), only(|s| s.underline = true));
         assert_eq!(style_at(t, "g"), only(|s| s.strike = true));
-        assert_eq!(style_at(t, "h"), only(|s| s.color = Some(0x0000ffff)));
-        assert_eq!(style_at(t, "i"), only(|s| s.color = Some(0x008000ff)));
-        assert_eq!(style_at(t, "j"), InlineStyle::default());
+        assert_eq!(
+            style_at(t, "h"),
+            only(|s| s.color = Some(CssColor::Rgba(0x0000ffff)))
+        );
+        assert_eq!(
+            style_at(t, "i"),
+            only(|s| s.color = Some(CssColor::Rgba(0x008000ff)))
+        );
+        assert_eq!(
+            style_at(t, "j"),
+            only(|s| s.color = Some(CssColor::Var("var(--text-accent)")))
+        );
         assert_eq!(style_at(t, "k"), InlineStyle::default());
         // The attribute wins over the tag's own weight.
-        assert_eq!(style_at(t, "l"), only(|s| s.color = Some(0xff0000ff)));
-        assert_eq!(style_at(t, "m"), only(|s| s.color = Some(0x663399ff)));
-        assert_eq!(style_at(t, "n"), only(|s| s.background = Some(0xffa500ff)));
+        assert_eq!(
+            style_at(t, "l"),
+            only(|s| s.color = Some(CssColor::Rgba(0xff0000ff)))
+        );
+        assert_eq!(
+            style_at(t, "m"),
+            only(|s| s.color = Some(CssColor::Rgba(0x663399ff)))
+        );
+        assert_eq!(
+            style_at(t, "n"),
+            only(|s| s.background = Some(CssColor::Rgba(0xffa500ff)))
+        );
         assert_eq!(style_at(t, "o"), InlineStyle::default());
         assert_eq!(style_at(t, "p"), InlineStyle::default());
     }
@@ -4770,6 +6204,22 @@ mod tests {
         );
     }
 
+    /// A picture nothing is drawn for is a link to its address, but inside
+    /// a link the click is that link's alone.
+    #[test]
+    fn a_missing_picture_in_a_link_opens_the_link_only() {
+        let links = |text: &str| {
+            para_text(&build("Self.md", text, &stub()).blocks[0])
+                .links
+                .clone()
+        };
+        let to = |url: &str| LinkTarget::External(url.into());
+        assert_eq!(
+            links("see [a ![pic](gone.x) b](mailto:a@e.com)"),
+            vec![(4..11, to("mailto:a@e.com"))]
+        );
+    }
+
     #[test]
     fn an_unclosed_tag_runs_to_the_end_of_its_paragraph() {
         // The spec's `start <b>bold never closed`: closed at the end of its
@@ -4790,19 +6240,233 @@ mod tests {
         assert!(para_text(&m.blocks[2]).runs.is_empty());
     }
 
-    #[test]
-    fn inline_html_outside_the_subset_stays_muted_source() {
-        let m = build("Self.md", "a <script>x</script> b <q>c</q> <b", &stub());
-        let t = para_text(&m.blocks[0]);
-        assert_eq!(t.text, "a <script>x</script> b <q>c</q> <b");
-        let source: Vec<&str> = t
-            .runs
+    /// The text of `t`'s muted-source runs, in order.
+    fn muted_source(t: &RichText) -> Vec<&str> {
+        t.runs
             .iter()
             .filter(|(_, s)| s.html)
             .map(|(r, _)| &t.text[r.clone()])
-            .collect();
-        assert_eq!(source, vec!["<script>", "</script>", "<q>", "</q>"]);
+            .collect()
+    }
+
+    /// The sanitizer drops a `<script>` with its content and keeps a real
+    /// element it does not unwrap (`<q>` is kept by the browser; the overlay
+    /// cannot draw it, so it stays muted source); `<b` with no `>` is text.
+    #[test]
+    fn inline_html_outside_the_subset_is_sanitized() {
+        let m = build("Self.md", "a <script>x</script> b <q>c</q> <b", &stub());
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a  b <q>c</q> <b");
+        assert_eq!(muted_source(t), vec!["<q>", "</q>"]);
         assert!(t.runs.iter().all(|(_, s)| *s == only(|s| s.html = true)));
+    }
+
+    /// The reading view of the 2026-11-04 probe, word for word: Obsidian
+    /// rendered `<p dir="auto">Unknown foo tag and  end,  after.</p>`.
+    #[test]
+    fn an_unknown_tag_unwraps_and_a_script_vanishes_as_observed() {
+        let m = build(
+            "Self.md",
+            "Unknown <foo>foo tag</foo> and <script>x</script> end, <!-- a comment --> after.",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "Unknown foo tag and  end,  after.");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+    }
+
+    /// `<script>window.__probeScript=1</script>after` renders `after`:
+    /// element and script text gone. Whatever Markdown is inside goes too --
+    /// no bold, no link, no code -- and so does a `<style>`'s rule.
+    #[test]
+    fn a_script_or_style_is_dropped_with_everything_inside_it() {
+        let m = build(
+            "Self.md",
+            "a <script>window.__probeScript=1</script>after",
+            &stub(),
+        );
+        assert_eq!(para_text(&m.blocks[0]).text, "a after");
+
+        let m = build(
+            "Self.md",
+            "a <SCRIPT type=\"x\">**b** [[Other]] [c](https://e.com) `d` <b>e</b></script >f",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a f");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+        assert!(t.links.is_empty(), "{:?}", t.links);
+
+        let m = build(
+            "Self.md",
+            "a <style>.scoria-probe { color: red }</style>b",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a b");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+    }
+
+    /// The unknown elements the captures record unwrapped: `<foo>` (the
+    /// 2026-11-04 reading view), `<not an autolink>` (the corpus's
+    /// `Probe Inlines`, where it vanished and the text after it stayed) and
+    /// `<object>` (2026-10-25: `object body` rendered, the element gone);
+    /// the void `<embed>`, `<link>` and `<meta>` leave nothing.
+    #[test]
+    fn unknown_elements_and_object_unwrap_keeping_their_content() {
+        let m = build("Self.md", "x <foo bar=\"1\">y</FOO> z", &stub());
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x y z");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+
+        // Never closed: only the tag goes, the paragraph's text stays.
+        let m = build("Self.md", "a <not an autolink> b", &stub());
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a  b");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+
+        let m = build(
+            "Self.md",
+            "x <object data=\"pic.png\">object body</object> <embed src=\"pic.png\"> \
+             <link rel=\"stylesheet\" href=\"x.css\"> <meta name=\"scoria\" content=\"probe\"> y",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x object body    y");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+    }
+
+    /// Drops and unwraps compose with the tags the overlay draws: an
+    /// unwrapped element's content keeps the bold around it and inside it,
+    /// a script inside a bold takes nothing of the bold's text, and a tag
+    /// inside a script is script text.
+    #[test]
+    fn sanitized_tags_nest_with_drawn_ones() {
+        let bold = only(|s| s.bold = true);
+
+        let m = build("Self.md", "x <b>a<script>s</script>b</b> y", &stub());
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x ab y");
+        assert_eq!(t.runs, vec![(2..4, bold)]);
+
+        let m = build(
+            "Self.md",
+            "x <foo><b>y</b></foo> <b><foo>z</foo></b>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x y z");
+        assert_eq!(style_at(t, "y"), bold);
+        assert_eq!(style_at(t, "z"), bold);
+
+        let m = build(
+            "Self.md",
+            "x <script><b>y</b><foo>q</foo></script> z",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x  z");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+
+        let m = build("Self.md", "x <foo>a<script>s</script>b</foo> c", &stub());
+        assert_eq!(para_text(&m.blocks[0]).text, "x ab c");
+    }
+
+    /// A script never closed takes the rest of its paragraph and no more,
+    /// the way an unclosed `<b>` is closed at the paragraph's end.
+    #[test]
+    fn an_unclosed_script_ends_with_its_paragraph() {
+        let m = build("Self.md", "x <script>never closed\n\nafter", &stub());
+        assert_eq!(para_text(&m.blocks[0]).text, "x ");
+        let t = para_text(&m.blocks[1]);
+        assert_eq!(t.text, "after");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+    }
+
+    /// Attributes: an `on*` handler is dropped and its element kept, so
+    /// `<span onclick>` is just its text and `<b onclick>` still bold;
+    /// `<span class id data-foo title>` keeps attributes that draw nothing;
+    /// a `javascript:` href leaves an anchor with nowhere to go, in any
+    /// case; an `https:` or `obsidian:` href is kept verbatim.
+    #[test]
+    fn handlers_and_javascript_urls_are_dropped_and_safe_hrefs_kept() {
+        let m = build(
+            "Self.md",
+            "x <span onclick=\"window.__probe=1\">y</span> \
+             <span class=\"c\" id=\"i\" data-foo=\"d\" title=\"t\">s</span> \
+             <b onmouseover=\"alert(1)\">z</b>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x y s z");
+        assert_eq!(t.runs, vec![(6..7, only(|s| s.bold = true))]);
+        assert!(t.links.is_empty());
+
+        let m = build(
+            "Self.md",
+            "<a href=\"javascript:window.__probe=1\">j</a> \
+             <a href=\" JavaScript:alert(1)\">k</a> \
+             <a href=\"https://example.invalid/page\">h</a> \
+             <a href=\"obsidian://open?vault=x&file=y\">o</a>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "j k h o");
+        assert_eq!(
+            t.links,
+            vec![
+                (
+                    4..5,
+                    LinkTarget::External("https://example.invalid/page".into())
+                ),
+                (
+                    6..7,
+                    LinkTarget::External("obsidian://open?vault=x&file=y".into())
+                ),
+            ]
+        );
+        assert_eq!(style_at(t, "j"), InlineStyle::default());
+        assert_eq!(style_at(t, "k"), InlineStyle::default());
+    }
+
+    /// A real HTML element the sanitizer keeps but the overlay cannot draw
+    /// stays muted source, and so does a custom element's hyphenated name,
+    /// which no probe has covered.
+    #[test]
+    fn kept_elements_the_overlay_cannot_draw_stay_muted_source() {
+        let m = build(
+            "Self.md",
+            "a <iframe src=\"x\"></iframe> <input type=\"checkbox\"> <my-el>m</my-el>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(
+            t.text,
+            "a <iframe src=\"x\"></iframe> <input type=\"checkbox\"> <my-el>m</my-el>"
+        );
+        assert_eq!(
+            muted_source(t),
+            vec![
+                "<iframe src=\"x\"></iframe>",
+                "<input type=\"checkbox\">",
+                "<my-el>",
+                "</my-el>"
+            ]
+        );
+    }
+
+    /// A raw container block takes the same sanitizer through the overlay,
+    /// a `<` inside its script included.
+    #[test]
+    fn a_container_block_is_sanitized_too() {
+        let m = build(
+            "Self.md",
+            "<div>a <script>if (a<b) x()</script>b <foo>c</foo></div>\n",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a b c");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
     }
 
     #[test]

@@ -1,0 +1,4547 @@
+{
+ "fixtures": [
+  ".obsidian",
+  "Alpha.md",
+  "Beta.md",
+  "Rocks"
+ ],
+ "s00-context": {
+  "title": "New tab - obs-vault - Obsidian 1.15.1",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+  "vault": "/tmp/obs-vault",
+  "viewport": {
+   "w": 1600,
+   "h": 1000
+  }
+ },
+ "s01-view-header": {
+  "editing": {
+   "mode": {
+    "mode": "source",
+    "source": false,
+    "file": "Alpha.md"
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate back"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-left",
+     "rect": {
+      "x": 356,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate forward"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-right",
+     "rect": {
+      "x": 384,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action mod-bookmark",
+      "aria-label": "Bookmark"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-bookmark",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "Current view: editing\nClick to read\nCtrl+Click to open to the right"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-book-open",
+     "rect": {
+      "x": 1532,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "More options"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-more-vertical",
+     "rect": {
+      "x": 1560,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "button",
+       "name": "Navigate back",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Navigate forward",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "value": "Alpha",
+         "focusable": true,
+         "editable": "richtext",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Alpha",
+           "nameFrom": [
+            "contents"
+           ],
+           "editable": "richtext"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Current view: editing Click to read Ctrl+Click to open to the right",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "More options",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "reading": {
+   "mode": {
+    "mode": "preview",
+    "source": false,
+    "file": "Alpha.md"
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate back"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-left",
+     "rect": {
+      "x": 356,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate forward"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-right",
+     "rect": {
+      "x": 384,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action mod-bookmark",
+      "aria-label": "Bookmark"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-bookmark",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-edit-3",
+     "rect": {
+      "x": 1532,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "More options"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-more-vertical",
+     "rect": {
+      "x": 1560,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "button",
+       "name": "Navigate back",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Navigate forward",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "value": "Alpha",
+         "focusable": true,
+         "editable": "richtext",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Alpha",
+           "nameFrom": [
+            "contents"
+           ],
+           "editable": "richtext"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Current view: reading Click to edit Ctrl+Click to open to the right",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "More options",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "sourceMode": {
+   "mode": {
+    "mode": "source",
+    "source": true,
+    "file": "Alpha.md"
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate back"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-left",
+     "rect": {
+      "x": 356,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate forward"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-right",
+     "rect": {
+      "x": 384,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action mod-bookmark",
+      "aria-label": "Bookmark"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-bookmark",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "Current view: editing\nClick to read\nCtrl+Click to open to the right"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-book-open",
+     "rect": {
+      "x": 1532,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "More options"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-more-vertical",
+     "rect": {
+      "x": 1560,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "button",
+       "name": "Navigate back",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Navigate forward",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "value": "Alpha",
+         "focusable": true,
+         "editable": "richtext",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Alpha",
+           "nameFrom": [
+            "contents"
+           ],
+           "editable": "richtext"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Current view: editing Click to read Ctrl+Click to open to the right",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "More options",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "afterNavigation": {
+   "mode": {
+    "mode": "source",
+    "source": false,
+    "file": "Rocks/Basalt.md"
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "false",
+      "aria-label": "Navigate back"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-left",
+     "rect": {
+      "x": 356,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate forward"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-right",
+     "rect": {
+      "x": 384,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action mod-bookmark",
+      "aria-label": "Bookmark"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-bookmark",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "Current view: editing\nClick to read\nCtrl+Click to open to the right"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-book-open",
+     "rect": {
+      "x": 1532,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "More options"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-more-vertical",
+     "rect": {
+      "x": 1560,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "button",
+       "name": "Navigate back",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Navigate forward",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "group",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Rocks",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "StaticText",
+         "name": "/",
+         "nameFrom": [
+          "contents"
+         ]
+        },
+        {
+         "role": "generic",
+         "value": "Basalt",
+         "focusable": true,
+         "editable": "richtext",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Basalt",
+           "nameFrom": [
+            "contents"
+           ],
+           "editable": "richtext"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Current view: editing Click to read Ctrl+Click to open to the right",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "More options",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "afterBack": {
+   "mode": {
+    "mode": "source",
+    "source": false,
+    "file": "Alpha.md"
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate back"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-left",
+     "rect": {
+      "x": 356,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "false",
+      "aria-label": "Navigate forward"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-right",
+     "rect": {
+      "x": 384,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action mod-bookmark",
+      "aria-label": "Bookmark"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-bookmark",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "Current view: editing\nClick to read\nCtrl+Click to open to the right"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-book-open",
+     "rect": {
+      "x": 1532,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "More options"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-more-vertical",
+     "rect": {
+      "x": 1560,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "button",
+       "name": "Navigate back",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Navigate forward",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "value": "Alpha",
+         "focusable": true,
+         "editable": "richtext",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Alpha",
+           "nameFrom": [
+            "contents"
+           ],
+           "editable": "richtext"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Current view: editing Click to read Ctrl+Click to open to the right",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "More options",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "bookmarked": {
+   "mode": {
+    "mode": "source",
+    "source": false,
+    "file": "Beta.md"
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "false",
+      "aria-label": "Navigate back"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-left",
+     "rect": {
+      "x": 356,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon",
+      "aria-disabled": "true",
+      "aria-label": "Navigate forward"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-arrow-right",
+     "rect": {
+      "x": 384,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action mod-bookmark mod-bookmarked mod-filled",
+      "aria-label": "Bookmarked"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-bookmark",
+     "rect": {
+      "x": 1504,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "Current view: editing\nClick to read\nCtrl+Click to open to the right"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-book-open",
+     "rect": {
+      "x": 1532,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "clickable-icon view-action",
+      "aria-label": "More options"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-more-vertical",
+     "rect": {
+      "x": 1560,
+      "y": 46.71875,
+      "w": 28,
+      "h": 24
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "button",
+       "name": "Navigate back",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Navigate forward",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "disabled": true,
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "value": "Beta",
+         "focusable": true,
+         "editable": "richtext",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Beta",
+           "nameFrom": [
+            "contents"
+           ],
+           "editable": "richtext"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Bookmarked",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "Current view: editing Click to read Ctrl+Click to open to the right",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      },
+      {
+       "role": "button",
+       "name": "More options",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "s02-sidebar-toggles": {
+  "open": {
+   "collapsed": {
+    "left": false,
+    "right": false
+   },
+   "dom": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "sidebar-toggle-button mod-primary mod-left",
+      "aria-label": ""
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon sidebar-toggle-button-icon",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 44,
+      "h": 39
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "sidebar-toggle-button mod-secondary mod-right",
+      "aria-label": ""
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon sidebar-toggle-button-icon",
+     "rect": {
+      "x": 1256,
+      "y": 0,
+      "w": 36,
+      "h": 39
+     }
+    }
+   ],
+   "ax": [
+    [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "image"
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "image"
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  "tooltips": [
+   {
+    "side": ".mod-left",
+    "at": {
+     "x": 0,
+     "y": 0,
+     "w": 44,
+     "h": 39,
+     "cx": 22,
+     "cy": 19.5
+    },
+    "tooltip": [
+     "Collapse"
+    ]
+   },
+   {
+    "side": ".mod-right",
+    "at": {
+     "x": 1256,
+     "y": 0,
+     "w": 36,
+     "h": 39,
+     "cx": 1274,
+     "cy": 19.5
+    },
+    "tooltip": [
+     "Collapse"
+    ]
+   }
+  ],
+  "leftCollapsed": {
+   "collapsed": {
+    "left": true,
+    "right": false
+   },
+   "dom": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "sidebar-toggle-button mod-primary mod-left",
+      "aria-label": ""
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon sidebar-toggle-button-icon",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 44,
+      "h": 39
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "sidebar-toggle-button mod-secondary mod-right",
+      "aria-label": ""
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon sidebar-toggle-button-icon",
+     "rect": {
+      "x": 1256,
+      "y": 0,
+      "w": 36,
+      "h": 39
+     }
+    }
+   ],
+   "ax": [
+    [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "image"
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "image"
+       }
+      ]
+     }
+    ]
+   ],
+   "tooltip": [
+    "Expand"
+   ]
+  },
+  "rightCollapsed": {
+   "collapsed": {
+    "left": false,
+    "right": true
+   },
+   "dom": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "sidebar-toggle-button mod-primary mod-left",
+      "aria-label": ""
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon sidebar-toggle-button-icon",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 44,
+      "h": 39
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "sidebar-toggle-button mod-secondary mod-right",
+      "aria-label": ""
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon sidebar-toggle-button-icon",
+     "rect": {
+      "x": 1430,
+      "y": 0,
+      "w": 36,
+      "h": 39
+     }
+    }
+   ],
+   "ax": [
+    [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "image"
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "image"
+       }
+      ]
+     }
+    ]
+   ],
+   "tooltip": [
+    "Expand"
+   ]
+  }
+ },
+ "s03-files-header": {
+  "asFound": {
+   "buttons": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "New note"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-edit",
+     "rect": {
+      "x": 120,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "New folder"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-folder-plus",
+     "rect": {
+      "x": 150,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Change sort order"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-sort-asc",
+     "rect": {
+      "x": 180,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Auto-reveal current file"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-gallery-vertical",
+     "rect": {
+      "x": 210,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Expand all"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-chevrons-up-down",
+     "rect": {
+      "x": 240,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Show search filter"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-search",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "name": "New note",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "New folder",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Change sort order",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Auto-reveal current file",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Expand all",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    }
+   ]
+  },
+  "expandAllClick": {
+   "x": 240,
+   "y": 48,
+   "w": 28,
+   "h": 24,
+   "cx": 254,
+   "cy": 60
+  },
+  "afterExpandAll": {
+   "buttons": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "New note"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-edit",
+     "rect": {
+      "x": 120,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "New folder"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-folder-plus",
+     "rect": {
+      "x": 150,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Change sort order"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-sort-asc",
+     "rect": {
+      "x": 180,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Auto-reveal current file"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-gallery-vertical",
+     "rect": {
+      "x": 210,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Collapse all"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-chevrons-down-up",
+     "rect": {
+      "x": 240,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Show search filter"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-search",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "name": "New note",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "New folder",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Change sort order",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Auto-reveal current file",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Collapse all",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    }
+   ]
+  },
+  "collapseAllClick": {
+   "x": 240,
+   "y": 48,
+   "w": 28,
+   "h": 24,
+   "cx": 254,
+   "cy": 60
+  },
+  "afterCollapseAll": [
+   "New note",
+   "New folder",
+   "Change sort order",
+   "Auto-reveal current file",
+   "Expand all",
+   "Show search filter"
+  ],
+  "autoRevealClick": {
+   "x": 210,
+   "y": 48,
+   "w": 28,
+   "h": 24,
+   "cx": 224,
+   "cy": 60
+  },
+  "afterAutoReveal": {
+   "buttons": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "New note"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-edit",
+     "rect": {
+      "x": 120,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "New folder"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-folder-plus",
+     "rect": {
+      "x": 150,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Change sort order"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-sort-asc",
+     "rect": {
+      "x": 180,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button is-active",
+      "aria-label": "Auto-reveal current file"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-gallery-vertical",
+     "rect": {
+      "x": 210,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Expand all"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-chevrons-up-down",
+     "rect": {
+      "x": 240,
+      "y": 48,
+      "w": 28,
+      "h": 24
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "clickable-icon nav-action-button",
+      "aria-label": "Show search filter"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon lucide-search",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "name": "New note",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "New folder",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Change sort order",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Auto-reveal current file",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    },
+    {
+     "role": "generic",
+     "name": "Expand all",
+     "nameFrom": [
+      "aria-label"
+     ],
+     "children": [
+      {
+       "role": "image"
+      }
+     ]
+    }
+   ]
+  },
+  "autoRevealClickAgain": {
+   "x": 210,
+   "y": 48,
+   "w": 28,
+   "h": 24,
+   "cx": 224,
+   "cy": 60
+  },
+  "sortClick": {
+   "x": 180,
+   "y": 48,
+   "w": 28,
+   "h": 24,
+   "cx": 194,
+   "cy": 60
+  },
+  "sortMenuAx": [
+   {
+    "role": "generic",
+    "children": [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "StaticText",
+          "name": "File name (A to Z)",
+          "nameFrom": [
+           "contents"
+          ]
+         }
+        ]
+       },
+       {
+        "role": "image"
+       }
+      ]
+     },
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "StaticText",
+          "name": "File name (Z to A)",
+          "nameFrom": [
+           "contents"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "StaticText",
+          "name": "Modified time (new to old)",
+          "nameFrom": [
+           "contents"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "StaticText",
+          "name": "Modified time (old to new)",
+          "nameFrom": [
+           "contents"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "StaticText",
+          "name": "Created time (new to old)",
+          "nameFrom": [
+           "contents"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "StaticText",
+          "name": "Created time (old to new)",
+          "nameFrom": [
+           "contents"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "sortButtonWhileOpen": {
+   "tag": "div",
+   "attrs": {
+    "class": "clickable-icon nav-action-button has-active-menu",
+    "aria-label": "Change sort order"
+   },
+   "tabIndex": -1,
+   "disabled": false,
+   "text": "",
+   "icon": "svg-icon lucide-sort-asc",
+   "rect": {
+    "x": 180,
+    "y": 48,
+    "w": 28,
+    "h": 24
+   }
+  }
+ },
+ "s04-clear-search": {
+  "empty": {
+   "dom": [
+    {
+     "tag": "input",
+     "attrs": {
+      "enterkeyhint": "search",
+      "type": "search",
+      "spellcheck": "false",
+      "placeholder": "Search..."
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 56,
+      "y": 52,
+      "w": 244,
+      "h": 30
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "search-input-clear-button",
+      "aria-label": "Clear search"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "input-right-decorator clickable-icon",
+      "aria-label": "Match case"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon uppercase-lowercase-a",
+     "rect": {
+      "x": 272,
+      "y": 57,
+      "w": 24,
+      "h": 20
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "searchbox",
+       "name": "Search...",
+       "nameFrom": [
+        "placeholder"
+       ],
+       "invalid": "false",
+       "focusable": true,
+       "editable": "plaintext",
+       "settable": true,
+       "children": [
+        {
+         "role": "generic",
+         "editable": "plaintext"
+        }
+       ]
+      },
+      {
+       "role": "generic",
+       "name": "Match case",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "withText": {
+   "dom": [
+    {
+     "tag": "input",
+     "attrs": {
+      "enterkeyhint": "search",
+      "type": "search",
+      "spellcheck": "false",
+      "placeholder": "Search..."
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 56,
+      "y": 52,
+      "w": 244,
+      "h": 30
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "search-input-clear-button",
+      "aria-label": "Clear search"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 270,
+      "y": 52,
+      "w": 28,
+      "h": 30
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "input-right-decorator clickable-icon",
+      "aria-label": "Match case"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": "svg-icon uppercase-lowercase-a",
+     "rect": {
+      "x": 244,
+      "y": 57,
+      "w": 24,
+      "h": 20
+     }
+    }
+   ],
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "searchbox",
+       "name": "Search...",
+       "nameFrom": [
+        "placeholder"
+       ],
+       "value": "basalt",
+       "invalid": "false",
+       "focusable": true,
+       "focused": true,
+       "editable": "plaintext",
+       "settable": true,
+       "children": [
+        {
+         "role": "generic",
+         "editable": "plaintext",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "basalt",
+           "nameFrom": [
+            "contents"
+           ],
+           "editable": "plaintext"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "role": "generic",
+       "name": "Clear search",
+       "nameFrom": [
+        "aria-label"
+       ]
+      },
+      {
+       "role": "generic",
+       "name": "Match case",
+       "nameFrom": [
+        "aria-label"
+       ],
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "clearClick": {
+   "x": 270,
+   "y": 52,
+   "w": 28,
+   "h": 30,
+   "cx": 284,
+   "cy": 67
+  },
+  "afterClear": {
+   "value": "",
+   "focused": true
+  }
+ },
+ "s05-modals": {
+  "enabled": {
+   "workspaces": true,
+   "file-recovery": true,
+   "note-composer": true
+  },
+  "app:show-debug-info": {
+   "known": true,
+   "ran": true,
+   "containers": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-container mod-confirmation mod-dim"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Debug infoCopy to clipboardSandbox vaultDone",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-bg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal mod-lg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Debug infoCopy to clipboardSandbox vaultDone",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 520,
+      "y": 189.125,
+      "w": 560,
+      "h": 621.75
+     }
+    }
+   ],
+   "title": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-header"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Debug info",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 206.125,
+      "w": 526,
+      "h": 19.5
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-title"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Debug info",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 206.125,
+      "w": 526,
+      "h": 19.5
+     }
+    }
+   ],
+   "close": [],
+   "buttons": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-secondary"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Copy to clipboard",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 763.875,
+      "w": 130.96875,
+      "h": 30
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {},
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Sandbox vault",
+     "icon": null,
+     "rect": {
+      "x": 887.96875,
+      "y": 763.875,
+      "w": 110.296875,
+      "h": 30
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-cancel"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Done",
+     "icon": null,
+     "rect": {
+      "x": 1006.265625,
+      "y": 763.875,
+      "w": 56.734375,
+      "h": 30
+     }
+    }
+   ],
+   "checkboxes": [],
+   "roles": {
+    "generic": 6,
+    "image": 1,
+    "StaticText": 4,
+    "textbox": 1,
+    "button": 3
+   },
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "generic"
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "image"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Debug info",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "textbox",
+           "value": "SYSTEM INFO:\n\tObsidian version: 1.15.1\n\tInstaller version: 1.13.7\n\tOperating sys",
+           "invalid": "false",
+           "focusable": true,
+           "focused": true,
+           "editable": "plaintext",
+           "multiline": true,
+           "readonly": true,
+           "required": false
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Copy to clipboard",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Copy to clipboard",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Sandbox vault",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Sandbox vault",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Done",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Done",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": {
+    "tag": "textarea",
+    "cls": "debug-textarea",
+    "text": ""
+   },
+   "goneAfterEscape": true
+  },
+  "workspaces:open-modal": {
+   "known": true,
+   "ran": true,
+   "containers": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-container mod-dim"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Manage workspace layoutsSave",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-bg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Manage workspace layoutsSave",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 520,
+      "y": 444.625,
+      "w": 560,
+      "h": 110.75
+     }
+    }
+   ],
+   "title": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-header"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Manage workspace layouts",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 461.625,
+      "w": 526,
+      "h": 19.5
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-title"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Manage workspace layouts",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 461.625,
+      "w": 526,
+      "h": 19.5
+     }
+    }
+   ],
+   "close": [],
+   "buttons": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "list-item-part"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Save",
+     "icon": null,
+     "rect": {
+      "x": 1010.625,
+      "y": 500.375,
+      "w": 52.375,
+      "h": 30
+     }
+    }
+   ],
+   "checkboxes": [],
+   "roles": {
+    "generic": 5,
+    "image": 1,
+    "StaticText": 2,
+    "textbox": 1,
+    "button": 1
+   },
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "generic"
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "image"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Manage workspace layouts",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "textbox",
+         "name": "Save current workspace layout as...",
+         "nameFrom": [
+          "placeholder"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "focused": true,
+         "editable": "plaintext",
+         "settable": true,
+         "multiline": false,
+         "readonly": false,
+         "required": false
+        },
+        {
+         "role": "button",
+         "name": "Save",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Save",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": {
+    "tag": "input",
+    "cls": "list-item-part mod-extended",
+    "text": ""
+   },
+   "goneAfterEscape": true
+  },
+  "file-recovery:open": {
+   "known": true,
+   "ran": true,
+   "containers": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-container mod-dim"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "AlphaFri, Dec 25, 2026 8:35 AM63 BPlease select a file on the left to view snapshots.AlphaShow changesCopyRestore",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-bg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal mod-sync-history mod-sidebar-layout"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "AlphaFri, Dec 25, 2026 8:35 AM63 BPlease select a file on the left to view snapshots.AlphaShow changesCopyRestore",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 250,
+      "y": 75,
+      "w": 1100,
+      "h": 850
+     }
+    }
+   ],
+   "title": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-header"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Alpha",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-title"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Alpha",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     }
+    }
+   ],
+   "close": [],
+   "buttons": [
+    {
+     "tag": "button",
+     "attrs": {},
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Copy",
+     "icon": null,
+     "rect": {
+      "x": 1179.890625,
+      "y": 84,
+      "w": 54.453125,
+      "h": 30
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {},
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Restore",
+     "icon": null,
+     "rect": {
+      "x": 1238.34375,
+      "y": 84,
+      "w": 70.65625,
+      "h": 30
+     }
+    }
+   ],
+   "checkboxes": [
+    {
+     "tag": "label",
+     "attrs": {
+      "class": "checkbox-container mod-small",
+      "tabindex": "0"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 1129.890625,
+      "y": 89.5,
+      "w": 34,
+      "h": 19
+     }
+    },
+    {
+     "tag": "input",
+     "attrs": {
+      "type": "checkbox",
+      "tabindex": "-1"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 1129.890625,
+      "y": 89.5,
+      "w": 15,
+      "h": 15
+     }
+    }
+   ],
+   "roles": {
+    "generic": 12,
+    "image": 1,
+    "searchbox": 1,
+    "StaticText": 7,
+    "LabelText": 1,
+    "checkbox": 1,
+    "button": 2,
+    "textbox": 1
+   },
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "generic"
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "image"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "searchbox",
+           "name": "Choose a file...",
+           "nameFrom": [
+            "placeholder"
+           ],
+           "value": "Alpha",
+           "invalid": "false",
+           "focusable": true,
+           "editable": "plaintext",
+           "settable": true,
+           "children": [
+            {
+             "role": "generic",
+             "editable": "plaintext",
+             "children": [
+              {
+               "role": "StaticText",
+               "name": "Alpha",
+               "nameFrom": [
+                "contents"
+               ],
+               "editable": "plaintext"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "role": "generic"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "focusable": true,
+         "children": [
+          {
+           "role": "generic",
+           "name": "Fri, Dec 25, 2026 8:35 AM 63 B",
+           "nameFrom": [
+            "contents"
+           ],
+           "focusable": true,
+           "focused": true,
+           "children": [
+            {
+             "role": "generic",
+             "children": [
+              {
+               "role": "StaticText",
+               "name": "Fri, Dec 25, 2026 8:35 AM",
+               "nameFrom": [
+                "contents"
+               ]
+              },
+              {
+               "role": "generic",
+               "children": [
+                {
+                 "role": "StaticText",
+                 "name": "63 B",
+                 "nameFrom": [
+                  "contents"
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Alpha",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "StaticText",
+         "name": "Show changes",
+         "nameFrom": [
+          "contents"
+         ]
+        },
+        {
+         "role": "LabelText",
+         "focusable": true,
+         "children": [
+          {
+           "role": "checkbox",
+           "invalid": "false",
+           "focusable": true,
+           "checked": "false"
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Copy",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Copy",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Restore",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Restore",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "textbox",
+         "value": "# Alpha\n\nSome text and a [[Beta]] link.\n\n## First\n\nbasalt here\n",
+         "invalid": "false",
+         "focusable": true,
+         "editable": "plaintext",
+         "settable": true,
+         "multiline": true,
+         "readonly": false,
+         "required": false
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": {
+    "tag": "div",
+    "cls": "modal-sidebar-list-item file-recovery-list-item-header tappable is-active",
+    "text": "Fri, Dec 25, 2026 8:35 AM63 B"
+   },
+   "goneAfterEscape": true
+  },
+  "workspace:export-pdf": {
+   "known": true,
+   "ran": true,
+   "containers": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-container mod-confirmation mod-dim"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Export to PDFExport \u201cAlpha\u201d to PDF with the settings below.Include file name as titlePage sizeA3A4A5LegalLetterTabloidLetterLandscapeMarginDefaultMinimalNoneDefaultDownscale percent100Export to PDFCan",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-bg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal mod-narrow"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Export to PDFExport \u201cAlpha\u201d to PDF with the settings below.Include file name as titlePage sizeA3A4A5LegalLetterTabloidLetterLandscapeMarginDefaultMinimalNoneDefaultDownscale percent100Export to PDFCan",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 520,
+      "y": 281.671875,
+      "w": 560,
+      "h": 436.640625
+     }
+    }
+   ],
+   "title": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-header"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Export to PDF",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 298.671875,
+      "w": 526,
+      "h": 19.5
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-title"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Export to PDF",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 298.671875,
+      "w": 526,
+      "h": 19.5
+     }
+    }
+   ],
+   "close": [],
+   "buttons": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-cta"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Export to PDF",
+     "icon": null,
+     "rect": {
+      "x": 883.0625,
+      "y": 671.3125,
+      "w": 107.453125,
+      "h": 30
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-cancel"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Cancel",
+     "icon": null,
+     "rect": {
+      "x": 998.515625,
+      "y": 671.3125,
+      "w": 64.484375,
+      "h": 30
+     }
+    }
+   ],
+   "checkboxes": [
+    {
+     "tag": "label",
+     "attrs": {
+      "class": "checkbox-container",
+      "tabindex": "0"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 1023,
+      "y": 395.921875,
+      "w": 40,
+      "h": 22
+     }
+    },
+    {
+     "tag": "input",
+     "attrs": {
+      "type": "checkbox",
+      "tabindex": "-1"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 1023,
+      "y": 395.921875,
+      "w": 15,
+      "h": 15
+     }
+    },
+    {
+     "tag": "label",
+     "attrs": {
+      "class": "checkbox-container",
+      "tabindex": "0"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 1023,
+      "y": 513.921875,
+      "w": 40,
+      "h": 22
+     }
+    },
+    {
+     "tag": "input",
+     "attrs": {
+      "type": "checkbox",
+      "tabindex": "-1"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 1023,
+      "y": 513.921875,
+      "w": 15,
+      "h": 15
+     }
+    }
+   ],
+   "roles": {
+    "generic": 15,
+    "image": 1,
+    "StaticText": 10,
+    "paragraph": 1,
+    "LabelText": 2,
+    "checkbox": 2,
+    "combobox": 2,
+    "MenuListPopup": 2,
+    "option": 9,
+    "slider": 1,
+    "button": 2
+   },
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "generic"
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "image"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Export to PDF",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "paragraph",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Export \u201cAlpha\u201d to PDF with the settings below.",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "focusable": true,
+         "children": [
+          {
+           "role": "generic",
+           "children": [
+            {
+             "role": "StaticText",
+             "name": "Include file name as title",
+             "nameFrom": [
+              "contents"
+             ]
+            }
+           ]
+          },
+          {
+           "role": "LabelText",
+           "focusable": true,
+           "children": [
+            {
+             "role": "checkbox",
+             "invalid": "false",
+             "focusable": true,
+             "checked": "false"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "focusable": true,
+         "children": [
+          {
+           "role": "generic",
+           "children": [
+            {
+             "role": "StaticText",
+             "name": "Page size",
+             "nameFrom": [
+              "contents"
+             ]
+            }
+           ]
+          },
+          {
+           "role": "combobox",
+           "value": "Letter",
+           "invalid": "false",
+           "focusable": true,
+           "hasPopup": "menu",
+           "expanded": false,
+           "children": [
+            {
+             "role": "MenuListPopup",
+             "children": [
+              {
+               "role": "option",
+               "name": "A3",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": false
+              },
+              {
+               "role": "option",
+               "name": "A4",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": false
+              },
+              {
+               "role": "option",
+               "name": "A5",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": false
+              },
+              {
+               "role": "option",
+               "name": "Legal",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": false
+              },
+              {
+               "role": "option",
+               "name": "Letter",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": true
+              },
+              {
+               "role": "option",
+               "name": "Tabloid",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": false
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "focusable": true,
+         "children": [
+          {
+           "role": "generic",
+           "children": [
+            {
+             "role": "StaticText",
+             "name": "Landscape",
+             "nameFrom": [
+              "contents"
+             ]
+            }
+           ]
+          },
+          {
+           "role": "LabelText",
+           "focusable": true,
+           "children": [
+            {
+             "role": "checkbox",
+             "invalid": "false",
+             "focusable": true,
+             "checked": "false"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "focusable": true,
+         "children": [
+          {
+           "role": "generic",
+           "children": [
+            {
+             "role": "StaticText",
+             "name": "Margin",
+             "nameFrom": [
+              "contents"
+             ]
+            }
+           ]
+          },
+          {
+           "role": "combobox",
+           "value": "Default",
+           "invalid": "false",
+           "focusable": true,
+           "hasPopup": "menu",
+           "expanded": false,
+           "children": [
+            {
+             "role": "MenuListPopup",
+             "children": [
+              {
+               "role": "option",
+               "name": "Default",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": true
+              },
+              {
+               "role": "option",
+               "name": "Minimal",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": false
+              },
+              {
+               "role": "option",
+               "name": "None",
+               "nameFrom": [
+                "contents"
+               ],
+               "focusable": true,
+               "selected": false
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "focusable": true,
+         "children": [
+          {
+           "role": "generic",
+           "children": [
+            {
+             "role": "StaticText",
+             "name": "Downscale percent",
+             "nameFrom": [
+              "contents"
+             ]
+            }
+           ]
+          },
+          {
+           "role": "StaticText",
+           "name": "100",
+           "nameFrom": [
+            "contents"
+           ]
+          },
+          {
+           "role": "slider",
+           "value": 100,
+           "invalid": "false",
+           "focusable": true,
+           "settable": true,
+           "orientation": "horizontal",
+           "valuemin": 10,
+           "valuemax": 100,
+           "valuetext": ""
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Export to PDF",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "focused": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Export to PDF",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Cancel",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Cancel",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": {
+    "tag": "button",
+    "cls": "mod-cta",
+    "text": "Export to PDF"
+   },
+   "goneAfterEscape": true
+  },
+  "note-composer:merge-file": {
+   "known": true,
+   "ran": true,
+   "containers": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-container mod-dim"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "BetaAlphaRocks/Basaltctrl \u21b5to create newshift \u21b5to merge at top",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-bg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "prompt"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "BetaAlphaRocks/Basaltctrl \u21b5to create newshift \u21b5to merge at top",
+     "icon": null,
+     "rect": {
+      "x": 450,
+      "y": 150,
+      "w": 700,
+      "h": 204.09375
+     }
+    }
+   ],
+   "title": [],
+   "close": [],
+   "buttons": [],
+   "checkboxes": [],
+   "roles": {
+    "generic": 11,
+    "textbox": 1,
+    "StaticText": 7
+   },
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "generic"
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "textbox",
+           "name": "Select file to merge into...",
+           "nameFrom": [
+            "placeholder"
+           ],
+           "invalid": "false",
+           "focusable": true,
+           "focused": true,
+           "editable": "plaintext",
+           "settable": true,
+           "multiline": false,
+           "readonly": false,
+           "required": false
+          },
+          {
+           "role": "generic"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "generic",
+           "children": [
+            {
+             "role": "StaticText",
+             "name": "Beta",
+             "nameFrom": [
+              "contents"
+             ]
+            }
+           ]
+          },
+          {
+           "role": "generic",
+           "children": [
+            {
+             "role": "StaticText",
+             "name": "Alpha",
+             "nameFrom": [
+              "contents"
+             ]
+            }
+           ]
+          },
+          {
+           "role": "generic",
+           "children": [
+            {
+             "role": "StaticText",
+             "name": "Rocks/Basalt",
+             "nameFrom": [
+              "contents"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "ctrl \u21b5",
+           "nameFrom": [
+            "contents"
+           ]
+          },
+          {
+           "role": "StaticText",
+           "name": "to create new",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "shift \u21b5",
+           "nameFrom": [
+            "contents"
+           ]
+          },
+          {
+           "role": "StaticText",
+           "name": "to merge at top",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": {
+    "tag": "input",
+    "cls": "prompt-input",
+    "text": ""
+   },
+   "goneAfterEscape": true
+  },
+  "note-composer:merge-file+Enter": {
+   "known": true,
+   "ran": true,
+   "containers": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-container mod-confirmation mod-dim"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Merge fileAre you sure you want to merge \u201cAlpha\u201d into \u201cBeta\u201d? \u201cAlpha\u201d will be deleted.Don't ask againMergeCancel",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-bg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Merge fileAre you sure you want to merge \u201cAlpha\u201d into \u201cBeta\u201d? \u201cAlpha\u201d will be deleted.Don't ask againMergeCancel",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 520,
+      "y": 406.875,
+      "w": 560,
+      "h": 186.25
+     }
+    }
+   ],
+   "title": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-header"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Merge file",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 423.875,
+      "w": 526,
+      "h": 19.5
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-title"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Merge file",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 423.875,
+      "w": 526,
+      "h": 19.5
+     }
+    }
+   ],
+   "close": [],
+   "buttons": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-destructive mod-cta"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Merge",
+     "icon": null,
+     "rect": {
+      "x": 926.8125,
+      "y": 546.125,
+      "w": 63.703125,
+      "h": 30
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-cancel"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Cancel",
+     "icon": null,
+     "rect": {
+      "x": 998.515625,
+      "y": 546.125,
+      "w": 64.484375,
+      "h": 30
+     }
+    }
+   ],
+   "checkboxes": [
+    {
+     "tag": "input",
+     "attrs": {
+      "tabindex": "-1",
+      "type": "checkbox"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 553.625,
+      "w": 15,
+      "h": 15
+     }
+    }
+   ],
+   "roles": {
+    "generic": 5,
+    "image": 1,
+    "StaticText": 4,
+    "paragraph": 1,
+    "checkbox": 1,
+    "button": 2
+   },
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "generic"
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "image"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Merge file",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "paragraph",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Are you sure you want to merge \u201cAlpha\u201d into \u201cBeta\u201d? \u201cAlpha\u201d will be deleted.",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "checkbox",
+         "name": "Don't ask again",
+         "nameFrom": [
+          "relatedElement"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "checked": "false"
+        },
+        {
+         "role": "button",
+         "name": "Merge",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "focused": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Merge",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Cancel",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Cancel",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": {
+    "tag": "button",
+    "cls": "mod-destructive mod-cta",
+    "text": "Merge"
+   },
+   "goneAfterEscape": true
+  },
+  "app:migrate-frontmatter": {
+   "known": true,
+   "ran": true,
+   "containers": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-container mod-dim"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Frontmatter migrationMigrate frontmatter tags, aliases, and cssclasses to the strict format required by Obsidian v1.9+Warning: the converter will convert all the files in your vault, not just the curr",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-bg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Frontmatter migrationMigrate frontmatter tags, aliases, and cssclasses to the strict format required by Obsidian v1.9+Warning: the converter will convert all the files in your vault, not just the curr",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 520,
+      "y": 394.59375,
+      "w": 560,
+      "h": 210.8125
+     }
+    }
+   ],
+   "title": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-header"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Frontmatter migration",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 411.59375,
+      "w": 526,
+      "h": 19.5
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-title"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Frontmatter migration",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 411.59375,
+      "w": 526,
+      "h": 19.5
+     }
+    }
+   ],
+   "close": [],
+   "buttons": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-cancel"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Cancel",
+     "icon": null,
+     "rect": {
+      "x": 867.015625,
+      "y": 558.40625,
+      "w": 64.484375,
+      "h": 30
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-cta"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Start conversion",
+     "icon": null,
+     "rect": {
+      "x": 939.5,
+      "y": 558.40625,
+      "w": 123.5,
+      "h": 30
+     }
+    }
+   ],
+   "checkboxes": [],
+   "roles": {
+    "generic": 5,
+    "image": 1,
+    "StaticText": 5,
+    "paragraph": 2,
+    "button": 2
+   },
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "generic"
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "image"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Frontmatter migration",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "paragraph",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Migrate frontmatter tags, aliases, and cssclasses to the strict format required by Obsidian v1.9+",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "paragraph",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Warning: the converter will convert all the files in your vault, not just the current file. Your files will be overwritten. Back up all your files before attempting conversion.",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Cancel",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "focused": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Cancel",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Start conversion",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Start conversion",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": {
+    "tag": "button",
+    "cls": "mod-cancel",
+    "text": "Cancel"
+   },
+   "goneAfterEscape": true
+  },
+  "app:delete-file": {
+   "known": true,
+   "ran": true,
+   "containers": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-container mod-confirmation mod-dim"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Delete fileAre you sure you want to delete \u201cAlpha.md\u201d?It will be moved to your system trash.Don't ask againCancelDelete",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-bg"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Delete fileAre you sure you want to delete \u201cAlpha.md\u201d?It will be moved to your system trash.Don't ask againCancelDelete",
+     "icon": "svg-icon lucide-x",
+     "rect": {
+      "x": 520,
+      "y": 399.375,
+      "w": 560,
+      "h": 201.25
+     }
+    }
+   ],
+   "title": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-header"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Delete file",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 416.375,
+      "w": 526,
+      "h": 19.5
+     }
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "modal-title"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "Delete file",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 416.375,
+      "w": 526,
+      "h": 19.5
+     }
+    }
+   ],
+   "close": [],
+   "buttons": [
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-cancel"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Cancel",
+     "icon": null,
+     "rect": {
+      "x": 926.96875,
+      "y": 553.625,
+      "w": 64.484375,
+      "h": 30
+     }
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "mod-cta mod-destructive"
+     },
+     "tabIndex": 0,
+     "disabled": false,
+     "text": "Delete",
+     "icon": null,
+     "rect": {
+      "x": 999.453125,
+      "y": 553.625,
+      "w": 63.546875,
+      "h": 30
+     }
+    }
+   ],
+   "checkboxes": [
+    {
+     "tag": "input",
+     "attrs": {
+      "tabindex": "-1",
+      "type": "checkbox"
+     },
+     "tabIndex": -1,
+     "disabled": false,
+     "text": "",
+     "icon": null,
+     "rect": {
+      "x": 537,
+      "y": 561.125,
+      "w": 15,
+      "h": 15
+     }
+    }
+   ],
+   "roles": {
+    "generic": 5,
+    "image": 1,
+    "StaticText": 5,
+    "paragraph": 2,
+    "checkbox": 1,
+    "button": 2
+   },
+   "ax": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "generic"
+      },
+      {
+       "role": "generic",
+       "children": [
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "image"
+          }
+         ]
+        },
+        {
+         "role": "generic",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Delete file",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "paragraph",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Are you sure you want to delete \u201cAlpha.md\u201d?",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "paragraph",
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "It will be moved to your system trash.",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "checkbox",
+         "name": "Don't ask again",
+         "nameFrom": [
+          "relatedElement"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "checked": "false"
+        },
+        {
+         "role": "button",
+         "name": "Cancel",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Cancel",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        },
+        {
+         "role": "button",
+         "name": "Delete",
+         "nameFrom": [
+          "contents"
+         ],
+         "invalid": "false",
+         "focusable": true,
+         "focused": true,
+         "children": [
+          {
+           "role": "StaticText",
+           "name": "Delete",
+           "nameFrom": [
+            "contents"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": {
+    "tag": "button",
+    "cls": "mod-cta mod-destructive",
+    "text": "Delete"
+   },
+   "goneAfterEscape": true
+  }
+ },
+ "end": {
+  "title": "Alpha - obs-vault - Obsidian 1.15.1"
+ }
+}

@@ -6,6 +6,7 @@
 //! listed them (slash-commands probe, 2026-11-11). The ordering is
 //! `scoria_suggest::rank_commands`, shared with the slash popup.
 
+use crate::a11y::{Accessible, ListFocus};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use gpui::{
@@ -62,6 +63,8 @@ pub struct CommandPalette {
     items: Vec<Item>,
     selected: usize,
     scroll: UniformListScrollHandle,
+    /// The highlighted row, as the field tells it to assistive technology.
+    a11y: ListFocus,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -75,7 +78,9 @@ impl Focusable for CommandPalette {
 
 impl CommandPalette {
     pub fn new(cx: &mut Context<Self>) -> CommandPalette {
+        let a11y = ListFocus::default();
         let input = cx.new(|cx| TextInput::new("Select a command...", cx));
+        input.update(cx, |input, _| input.set_a11y_list(a11y.clone()));
         let subscriptions =
             vec![
                 cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
@@ -94,6 +99,7 @@ impl CommandPalette {
             items: Vec::new(),
             selected: 0,
             scroll: UniformListScrollHandle::new(),
+            a11y,
             _subscriptions: subscriptions,
         }
     }
@@ -186,6 +192,7 @@ impl CommandPalette {
         cx: &mut Context<Self>,
     ) -> Vec<gpui::Stateful<gpui::Div>> {
         let theme = cx.global::<Theme>().clone();
+        let count = self.items.len();
         range
             .filter_map(|ix| {
                 let item = self.items.get(ix)?;
@@ -212,6 +219,12 @@ impl CommandPalette {
                 Some(
                     div()
                         .id(("palette-row", ix))
+                        // An option named by the command's name, its
+                        // hotkeys told as its keyboard shortcut.
+                        .a11y_option(c.name.clone(), (ix + 1, count), selected)
+                        .when(!hotkeys.is_empty(), |d| {
+                            d.aria_keyshortcuts(hotkeys.join(" "))
+                        })
                         .w_full()
                         .h(px(ROW_HEIGHT))
                         .px_3()
@@ -308,6 +321,8 @@ impl Render for CommandPalette {
         // background) inside a `--prompt-border-color` line.
         div()
             .id("command-palette")
+            // No title, so no name; the keyboard is in the field inside.
+            .a11y_dialog(None, None)
             .w(px(620.))
             .flex()
             .flex_col()
@@ -318,13 +333,28 @@ impl Render for CommandPalette {
             .shadow_lg()
             .p_2()
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(PaletteEvent::Close)))
+            // Before the field, which is told the list and its row by it.
+            .child(self.a11y.probe((count > 0).then(|| {
+                (
+                    vec!["palette-options".into()],
+                    Some(vec![
+                        "palette-list".into(),
+                        ("palette-row", self.selected).into(),
+                    ]),
+                )
+            })))
             .child(self.input.clone())
             .when(count > 0, |d| {
                 d.child(
-                    uniform_list("palette-list", count, cx.processor(Self::render_rows))
-                        .track_scroll(&self.scroll)
-                        .h(px(rows))
-                        .mt_2(),
+                    div()
+                        .id("palette-options")
+                        .a11y_list_box(count)
+                        .mt_2()
+                        .child(
+                            uniform_list("palette-list", count, cx.processor(Self::render_rows))
+                                .track_scroll(&self.scroll)
+                                .h(px(rows)),
+                        ),
                 )
             })
             .when(count == 0, |d| {

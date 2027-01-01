@@ -31,6 +31,8 @@ pub const MATH_SCALE: f32 = 1.1;
 /// How far a list's or a quote's content is indented.
 pub const LIST_INDENT: f32 = 28.0;
 pub const QUOTE_INDENT: f32 = 24.0;
+/// A callout's icon, square: the reading view's 16 px.
+pub const CALLOUT_ICON: f32 = 16.0;
 
 /// Obsidian's heading scale: size multiple, bold, line height.
 pub fn heading_style(level: u8) -> (f32, bool, f32) {
@@ -113,12 +115,15 @@ pub enum Item {
         width: f32,
         color: Color,
     },
-    /// A filled shape, or a stroked one `stroke` wide.
+    /// A filled shape, or a stroked one `stroke` wide: solid, or dashed
+    /// by `dash`'s dash and gap lengths in turn (an even count, none
+    /// negative, or empty).
     Path {
         ops: Vec<PathOp>,
         fill: bool,
         stroke: f32,
         color: Color,
+        dash: Vec<f32>,
     },
     Image {
         x: f32,
@@ -937,10 +942,83 @@ pub(crate) fn math_items(
                     fill: *fill,
                     stroke: scoria_math::STROKE_WIDTH as f32 * size,
                     color: colour(c),
+                    dash: Vec::new(),
                 });
             }
         }
     }
+}
+
+/// A stroke's dash array scaled by `k`, as SVG reads one: an odd count
+/// is repeated to make it even, and one with a negative length or none
+/// above zero is solid.
+pub(crate) fn dash_array(dash: &[f64], k: f32) -> Vec<f32> {
+    if dash.iter().any(|d| *d < 0.0 || !d.is_finite()) || !dash.iter().any(|d| *d > 0.0) {
+        return Vec::new();
+    }
+    let mut out: Vec<f32> = dash.iter().map(|d| *d as f32 * k).collect();
+    if out.len() % 2 == 1 {
+        out.extend_from_within(..);
+    }
+    out
+}
+
+/// An icon's drawing as filled outlines, `CALLOUT_ICON` square with its
+/// top left at the origin: each stroke of the SVG turned into the shape it
+/// paints (its own width, caps and joins), so a PDF and a PNG draw the
+/// same thing, and every path is filled in one colour, as an icon drawn in
+/// `currentColor` is. An SVG that does not parse draws nothing.
+pub(crate) fn icon_paths(svg: &str) -> Vec<Vec<PathOp>> {
+    use resvg::usvg;
+    use tiny_skia::{PathSegment, Transform};
+    let Ok(tree) = usvg::Tree::from_str(svg, &usvg::Options::default()) else {
+        return Vec::new();
+    };
+    let side = tree.size().width().max(tree.size().height());
+    let k = CALLOUT_ICON / side;
+    fn walk(group: &usvg::Group, k: f32, out: &mut Vec<Vec<PathOp>>) {
+        for node in group.children() {
+            match node {
+                usvg::Node::Group(g) => walk(g, k, out),
+                usvg::Node::Path(p) => {
+                    let place = p.abs_transform().post_concat(Transform::from_scale(k, k));
+                    let mut shapes = Vec::new();
+                    if p.fill().is_some() {
+                        shapes.push(p.data().clone());
+                    }
+                    if let Some(s) = p.stroke() {
+                        // Outlined at the size it prints, with room to
+                        // zoom into the PDF.
+                        if let Some(o) = p.data().stroke(&s.to_tiny_skia(), k * 8.0) {
+                            shapes.push(o);
+                        }
+                    }
+                    for shape in shapes {
+                        let Some(shape) = shape.transform(place) else {
+                            continue;
+                        };
+                        let ops = shape
+                            .segments()
+                            .map(|s| match s {
+                                PathSegment::MoveTo(a) => PathOp::Move(a.x, a.y),
+                                PathSegment::LineTo(a) => PathOp::Line(a.x, a.y),
+                                PathSegment::QuadTo(c, a) => PathOp::Quad(c.x, c.y, a.x, a.y),
+                                PathSegment::CubicTo(c, d, a) => {
+                                    PathOp::Cubic(c.x, c.y, d.x, d.y, a.x, a.y)
+                                }
+                                PathSegment::Close => PathOp::Close,
+                            })
+                            .collect();
+                        out.push(ops);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(tree.root(), k, &mut out);
+    out
 }
 
 // ---- the flow ------------------------------------------------------------------
@@ -1202,6 +1280,7 @@ impl<'a> Flow<'a> {
                         fill: false,
                         stroke: 1.8,
                         color: palette.background,
+                        dash: Vec::new(),
                     });
                 } else {
                     self.emit(Item::Frame {
@@ -1228,7 +1307,8 @@ impl<'a> Flow<'a> {
         }
     }
 
-    fn line(&mut self, line: Line, size: f32) {
+    /// Places a line; its top.
+    fn line(&mut self, line: Line, size: f32) -> f32 {
         let top = self.place(line.height());
         let baseline = top + line.ascent;
         let left = self.left();
@@ -1241,6 +1321,7 @@ impl<'a> Flow<'a> {
             item.translate(left, baseline);
             self.emit(item);
         }
+        top
     }
 
     /// Something that is not a line of text: the marker sits on its first
@@ -1337,6 +1418,7 @@ impl<'a> Flow<'a> {
             }
             Block::Callout {
                 color,
+                icon,
                 title,
                 children,
             } => {
@@ -1356,7 +1438,11 @@ impl<'a> Flow<'a> {
                     color: *color,
                     ..TextCtx::body(palette)
                 };
-                self.inlines(title, &ctx);
+                let icon = icon.as_deref().map(icon_paths).filter(|p| !p.is_empty());
+                match icon {
+                    Some(icon) => self.callout_title(&icon, title, &ctx),
+                    None => self.inlines(title, &ctx),
+                }
                 if !children.is_empty() {
                     self.pad(8.0);
                     self.blocks(children);
@@ -1388,6 +1474,45 @@ impl<'a> Flow<'a> {
         }
     }
 
+    /// A callout's title row as the reading view lays it out: the icon,
+    /// `CALLOUT_ICON` square, then an 8 px gap and the title wrapped in
+    /// what is left. The icon is centred on the title's first line, which
+    /// is where the row's centre is for the one-line titles callouts have.
+    fn callout_title(&mut self, icon: &[Vec<PathOp>], title: &[Inline], ctx: &TextCtx) {
+        let x = self.left();
+        self.push(CALLOUT_ICON + 8.0, 0.0, Deco::None);
+        let pieces = self.ts.pieces(title, ctx);
+        let lines = self.ts.break_lines(pieces, self.inner_width(), ctx);
+        let mut first = true;
+        let mut draw = |flow: &mut Flow<'_>, top: f32, h: f32| {
+            if std::mem::take(&mut first) {
+                let y = top + (h - CALLOUT_ICON) / 2.0;
+                for ops in icon {
+                    let mut item = Item::Path {
+                        ops: ops.clone(),
+                        fill: true,
+                        stroke: 0.0,
+                        color: ctx.color,
+                        dash: Vec::new(),
+                    };
+                    item.translate(x, y);
+                    flow.emit(item);
+                }
+            }
+        };
+        if lines.is_empty() {
+            let h = ctx.size * LINE_HEIGHT;
+            let top = self.place(h);
+            draw(self, top, h);
+        }
+        for line in lines {
+            let h = line.height();
+            let top = self.line(line, ctx.size);
+            draw(self, top, h);
+        }
+        self.pop();
+    }
+
     fn list(&mut self, items: &[ListItem], tight: bool) {
         for item in items {
             self.push(LIST_INDENT, 0.0, Deco::None);
@@ -1416,9 +1541,9 @@ impl<'a> Flow<'a> {
 
     /// A ```mermaid fence: the diagram `scoria-mermaid` lays out, left in
     /// the column at its own size or shrunk to the column's width, its
-    /// paths as paths and its text shaped in the export's faces from each
-    /// run's anchor. Dashes are drawn solid. A fence that does not lay out
-    /// prints Pele's message in the monospace face in the error colour.
+    /// paths as paths (dashed where the diagram dashes them) and its text
+    /// shaped in the export's faces from each run's anchor. A fence that
+    /// does not lay out prints Pele's message in the monospace face in the error colour.
     fn diagram(&mut self, source: &str) {
         let palette = self.ts.palette;
         let mut theme = scoria_mermaid::Theme::light();
@@ -1500,6 +1625,7 @@ impl<'a> Flow<'a> {
                             fill: true,
                             stroke: 0.0,
                             color: colour(*f),
+                            dash: Vec::new(),
                         });
                     }
                     if let Some(s) = stroke {
@@ -1508,6 +1634,7 @@ impl<'a> Flow<'a> {
                             fill: false,
                             stroke: s.width as f32 * k,
                             color: colour(s.color),
+                            dash: dash_array(&s.dash, k),
                         });
                     }
                 }

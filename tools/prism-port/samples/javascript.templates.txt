@@ -1,0 +1,32 @@
+// A tagged template's body is highlighted in the language its tag names.
+const button = css`
+  .btn { color: #25f; padding: ${size * 2}px; }
+  .btn:hover { color: ${theme.accent}; }
+`;
+const Title = styled.h1`font-size: 1.5em; text-align: ${(props) => props.align};`;
+const Box = styled(Base).attrs({ role: "region" })`margin: 0 auto;`;
+const Global = createGlobalStyle`body { margin: 0; }`;
+const spin = keyframes`from { transform: rotate(0deg); } to { transform: rotate(360deg); }`;
+const scoped = css.global`html { font-size: 62.5%; }`;
+const view = html`<ul class="list ${cls}">${items.map((i) => html`<li id="i-${i.id}">${i.name}</li>`)}</ul>`;
+el.innerHTML = `<p class="note">Hello, <b>${user}</b>!</p>`;
+el.outerHTML += `<hr>`;
+const icon = svg`<path fill="#fff" d="M0 0h${w}v${h}z"/>`;
+const doc = md`
+# Title
+
+Some *emphasis* and **strong** text for ${name}, and a [link](https://example.com).
+`;
+const notes = markdown`- one
+- two ${n}`;
+const query = gql`
+  query GetUser($id: ID!) {
+    user(id: $id) { name posts(first: ${count}) { title } }
+  }
+`;
+const fragment = graphql.experimental`fragment F on User { id }`;
+const rows = await sql`SELECT id, name FROM users WHERE id = ${id} AND name LIKE '%${q}%'`;
+const plain = `no tag, ${just} a string with ${css`a { b: c }`} inside`;
+const escaped = html`<p>\${not} an interpolation, but ${this} is</p>`;
+const nested = html`<div>${cond ? html`<b>${yes}</b>` : `plain ${no}`}</div>`;
+const call = html(`<p>not tagged</p>`);

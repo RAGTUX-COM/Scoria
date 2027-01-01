@@ -6,8 +6,8 @@
 //! its matches, each match wrapping with the matched text highlighted.
 //!
 //! Each change to the query runs the compiled search over every indexed
-//! note on the background executor; a generation counter drops results of
-//! superseded runs. Changing the sort order re-sorts the list it has, the
+//! note on the background executor. A newer run, or the pane closing, stops
+//! the one in flight between files and drops what it had (a [`Generation`]). Changing the sort order re-sorts the list it has, the
 //! way Obsidian's `setSortOrder` does, without running the query again.
 //!
 //! The six keys Obsidian serialises for the leaf (`query`, `matchingCase`,
@@ -15,9 +15,11 @@
 //! the workspace reads and writes them through [`SearchPane::restore`] and
 //! [`SearchPane::leaf_state`].
 
+use crate::a11y::{Accessible, ListFocus};
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
 use crate::explorer::SortOrder;
+use crate::superseded::{Generation, Ticket};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER, ICON_SIZE};
 use crate::workspace::VaultState;
@@ -31,7 +33,8 @@ use scoria_cache::{all_tags, CachedMetadata};
 use scoria_formats::canvas::{Canvas, NodeType};
 use scoria_formats::FileKind;
 use scoria_search::{
-    context_window, match_lines, natural_cmp, parse, MatchLine, Query, Search, SearchFile, TaskLine,
+    context_window, match_lines, natural_cmp, parse, MatchLine, Query, Reads, Search, SearchFile,
+    TaskLine,
 };
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -44,6 +47,9 @@ pub struct FileResult {
     pub name: String,
     /// Hit ranges inside `name`, when the query matched the file name.
     pub name_ranges: Vec<Range<usize>>,
+    /// A `path:` term's hit ranges inside `path`. With any, the row's title
+    /// is the whole path (see [`FileResult::title`]).
+    pub path_ranges: Vec<Range<usize>>,
     pub matches: Vec<MatchLine>,
     /// Every hit range in the note's text, for the context a row grows
     /// into when it is asked for more.
@@ -58,28 +64,70 @@ pub struct FileResult {
 }
 
 impl FileResult {
-    /// What this file contributes to the result count: one per match line,
-    /// plus one for a name hit, which Obsidian counts but leaves out of the
-    /// number beside the file name. A canvas's card matches count nothing,
+    /// What this file contributes to the result count: every highlighted
+    /// occurrence, in the text, the name and the path (Obsidian 1.15.1,
+    /// `search-counts.mjs`, [[Specification#Search result counts]]): a line
+    /// holding `needle` three times is three results, and `line:(react
+    /// next)` over a line with each word twice is four. A name hit counts
+    /// here but not beside the file. A canvas's card matches count nothing,
     /// and its row has no number (Obsidian 1.15, `canvas-search.mjs`:
     /// `needle` over a canvas of four matching lines and a note of one read
     /// "2 results", the second a canvas's name).
     fn results(&self) -> usize {
-        let lines = if self.text.is_some() {
-            0
-        } else {
-            self.matches.len()
-        };
-        lines + usize::from(!self.name_ranges.is_empty())
+        self.content_hits() + self.name_ranges.len() + self.path_hits()
     }
 
-    /// The number beside the file name: its match lines, none for a canvas.
-    fn flair(&self) -> SharedString {
+    /// Hits in the text: none for a canvas, whose cards add nothing.
+    fn content_hits(&self) -> usize {
         if self.text.is_some() {
-            SharedString::default()
+            0
         } else {
-            self.matches.len().to_string().into()
+            self.hits.len()
         }
+    }
+
+    /// What a `path:` match adds: its own hits and, once the title is the
+    /// path, every name hit a second time. Obsidian copies the name's
+    /// ranges into the path's without merging them (`path:echo echo` over
+    /// `Echo/Echo echo.md` held five path ranges, two name ranges and one in
+    /// the text, and read "8 results" with 6 beside the file).
+    fn path_hits(&self) -> usize {
+        if self.path_ranges.is_empty() {
+            0
+        } else {
+            self.path_ranges.len() + self.name_ranges.len()
+        }
+    }
+
+    /// The number beside the file name: its hits in the text and in the
+    /// path, never a name hit's; none at all when that is zero (a `file:`
+    /// match alone, a canvas, a negation).
+    fn flair(&self) -> SharedString {
+        match self.content_hits() + self.path_hits() {
+            0 => SharedString::default(),
+            n => n.to_string().into(),
+        }
+    }
+
+    /// The row's title and the ranges it highlights: the name, or once a
+    /// `path:` term matched the whole path with its extension
+    /// (`Folder/Path only.md`), marking the path's hits and the name's.
+    fn title(&self) -> (String, Vec<Range<usize>>) {
+        if self.path_ranges.is_empty() {
+            return (self.name.clone(), self.name_ranges.clone());
+        }
+        let dir = self.path.rfind('/').map_or(0, |i| i + 1);
+        let mut ranges: Vec<Range<usize>> = self.path_ranges.clone();
+        ranges.extend(self.name_ranges.iter().map(|r| r.start + dir..r.end + dir));
+        ranges.sort_by_key(|r| (r.start, r.end));
+        let mut merged: Vec<Range<usize>> = Vec::new();
+        for r in ranges {
+            match merged.last_mut() {
+                Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
+                _ => merged.push(r),
+            }
+        }
+        (self.path.clone(), merged)
     }
 
     /// The text the match rows are lines of: the canvas's cards, or the
@@ -185,10 +233,12 @@ pub struct SearchPane {
     focused: Option<usize>,
     list: ListState,
     error: Option<SharedString>,
-    generation: u64,
+    generation: Generation,
     count_menu_open: bool,
     sort_menu_open: bool,
     menu_at: Point<Pixels>,
+    /// The keyboard's row, as the field tells it to assistive technology.
+    a11y: ListFocus,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -207,8 +257,11 @@ impl SearchPane {
             // Obsidian's `search-input-container`: the text starts 30 px
             // in, behind the magnifier.
             input.set_pad_left(px(30.));
+            input.set_search();
             input
         });
+        let a11y = ListFocus::default();
+        input.update(cx, |input, _| input.set_a11y_list(a11y.clone()));
         let subscriptions = vec![cx.subscribe(&input, |this, _, event: &InputEvent, cx| {
             match event {
                 InputEvent::Changed => {
@@ -236,6 +289,7 @@ impl SearchPane {
         })];
         SearchPane {
             input,
+            a11y,
             state: None,
             results: Vec::new(),
             matching_case: false,
@@ -251,7 +305,7 @@ impl SearchPane {
             focused: None,
             list: ListState::new(0, ListAlignment::Top, px(400.)),
             error: None,
-            generation: 0,
+            generation: Generation::default(),
             count_menu_open: false,
             sort_menu_open: false,
             menu_at: Point::default(),
@@ -355,6 +409,8 @@ impl SearchPane {
                 json!({
                     "path": file.path,
                     "name": file.name,
+                    "title": file.title().0,
+                    "flair": file.flair(),
                     "name_match": !file.name_ranges.is_empty(),
                     "collapsed": self.is_collapsed(&file.path),
                     "matches": matches,
@@ -391,8 +447,7 @@ impl SearchPane {
 
     fn run(&mut self, cx: &mut Context<Self>) {
         let query = self.input.read(cx).text().trim().to_string();
-        self.generation += 1;
-        let generation = self.generation;
+        let ticket = self.generation.next();
         let Some(state) = self.state.clone() else {
             return;
         };
@@ -432,19 +487,20 @@ impl SearchPane {
         }
         self.error = None;
         let order = self.sort;
+        let on_arrival = ticket.clone();
         cx.spawn(async move |this, cx| {
             let results = cx
                 .background_executor()
                 .spawn(async move {
-                    let mut results = run_search(&search, &state);
+                    let mut results = run_search(&search, &state, &ticket)?;
                     sort_results(&mut results, order);
-                    results
+                    Some(results)
                 })
                 .await;
             this.update(cx, |pane, cx| {
-                if pane.generation != generation {
+                let Some(results) = results.filter(|_| !on_arrival.superseded()) else {
                     return;
-                }
+                };
                 pane.results = results;
                 pane.replace_rows();
                 cx.notify();
@@ -662,8 +718,8 @@ impl SearchPane {
         if self.input.read(cx).text().trim().is_empty() && !self.has_run {
             return SharedString::default();
         }
-        // The count names no file count; a file name hit counts as one.
-        format!("{total} results").into()
+        // The count names no file count; every occurrence counts.
+        count_label(total).into()
     }
 
     /// The files in list order, for "Copy search results".
@@ -732,11 +788,23 @@ impl SearchPane {
         let file = &self.results[ix];
         let collapsed = self.is_collapsed(&file.path);
         let path = file.path.clone();
-        let name = StyledText::new(SharedString::from(file.name.clone()))
-            .with_highlights(highlights(&file.name_ranges, Highlight::Name, theme));
+        let (title, title_ranges) = file.title();
+        let name = StyledText::new(SharedString::from(title)).with_highlights(highlights(
+            &title_ranges,
+            Highlight::Name,
+            theme,
+        ));
         let count = file.flair();
         div()
             .id(("search-file", row_ix))
+            // A file's row: a tree item one level up from its matches,
+            // open or folded, the match count its description. The
+            // keyboard's row is not claimed here: the keyboard stays in
+            // the field, which is not above the rows, and the field names
+            // the row instead (`ListFocus`, in `render`).
+            .a11y_tree_item(1, Some(!collapsed), false)
+            .a11y_tree_row(file.name.clone(), (ix + 1, self.results.len()), false)
+            .when(!count.is_empty(), |d| d.aria_description(count.clone()))
             .relative()
             .w_full()
             .h(px(FILE_ROW_HEIGHT))
@@ -892,6 +960,8 @@ impl SearchPane {
         let light = !theme.dark;
         div()
             .id(("search-match", row_ix))
+            .a11y_tree_item(2, None, false)
+            .a11y_tree_row(shown.snippet.clone(), (m + 1, file.matches.len()), false)
             .group("search-match")
             .relative()
             .w_full()
@@ -1372,6 +1442,18 @@ impl Render for SearchPane {
             .size_full()
             .capture_action(cx.listener(Self::capture_left))
             .capture_action(cx.listener(Self::capture_right))
+            // Before the field, which is told the tree and the keyboard's
+            // row by it.
+            .child(self.a11y.probe(Some((
+                vec!["search-results".into()],
+                self.focused.and_then(|ix| {
+                    let id = match self.rows.get(ix)? {
+                        Row::File { .. } => ("search-file", ix),
+                        Row::Match { .. } => ("search-match", ix),
+                    };
+                    Some(vec![id.into()])
+                }),
+            ))))
             .child(search_row)
             .children(explain)
             .children(settings)
@@ -1380,6 +1462,8 @@ impl Render for SearchPane {
                 // `.search-result-container`: 12 px of padding; the list
                 // is virtualised since a match wraps to its own height.
                 div()
+                    .id("search-results")
+                    .a11y_tree()
                     .flex_1()
                     .min_h(px(0.))
                     .w_full()
@@ -1504,42 +1588,84 @@ pub type Inputs = (
 /// Per-file search inputs derived from the cache record: tags, block
 /// ranges, section ranges and task lines.
 pub fn inputs(meta: &CachedMetadata, text: &str) -> Inputs {
-    let tags: Vec<String> = all_tags(meta)
-        .into_iter()
-        .map(|t| t.to_lowercase())
-        .collect();
-    let blocks: Vec<Range<usize>> = meta
-        .sections
-        .iter()
-        .map(|s| s.position.start.offset..s.position.end.offset)
-        .collect();
+    let all = Reads {
+        tags: true,
+        blocks: true,
+        sections: true,
+        tasks: true,
+        properties: true,
+    };
+    inputs_for(meta, text, all)
+}
+
+/// [`inputs`], with what the query does not read left empty.
+fn inputs_for(meta: &CachedMetadata, text: &str, reads: Reads) -> Inputs {
+    let tags: Vec<String> = if reads.tags {
+        all_tags(meta)
+            .into_iter()
+            .map(|t| t.to_lowercase())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let blocks: Vec<Range<usize>> = if reads.blocks {
+        meta.sections
+            .iter()
+            .map(|s| s.position.start.offset..s.position.end.offset)
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut sections = Vec::new();
-    let mut at = 0;
-    for h in &meta.headings {
-        let start = h.position.start.offset;
-        if start > at {
-            sections.push(at..start);
+    if reads.sections {
+        let mut at = 0;
+        for h in &meta.headings {
+            let start = h.position.start.offset;
+            if start > at {
+                sections.push(at..start);
+            }
+            at = start;
         }
-        at = start;
+        sections.push(at..text.len());
     }
-    sections.push(at..text.len());
-    let tasks: Vec<TaskLine> = meta
-        .list_items
-        .iter()
-        .filter_map(|item| {
-            item.task.map(|c| TaskLine {
-                range: item.position.start.offset..item.position.end.offset,
-                done: c != ' ',
+    let tasks: Vec<TaskLine> = if reads.tasks {
+        meta.list_items
+            .iter()
+            .filter_map(|item| {
+                item.task.map(|c| TaskLine {
+                    range: item.position.start.offset..item.position.end.offset,
+                    done: c != ' ',
+                })
             })
-        })
-        .collect();
+            .collect()
+    } else {
+        Vec::new()
+    };
     (tags, blocks, sections, tasks)
 }
 
-/// Runs `search` over every note; results in file name order.
-pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
-    let cache = state.cache();
-    let texts = state.texts();
+/// The count's words: "1 result", and "N results" for any other N, "0
+/// results" included (Obsidian 1.15.1, `search-counts.mjs`).
+pub fn count_label(total: usize) -> String {
+    if total == 1 {
+        "1 result".into()
+    } else {
+        format!("{total} results")
+    }
+}
+
+/// One note as the matcher sees it, taken out of the cache.
+/// Its path and text are the snapshot's.
+struct Prepared<'a> {
+    path: &'a str,
+    text: &'a str,
+    inputs: Inputs,
+    frontmatter: Option<serde_yaml::Value>,
+}
+
+/// Runs `search` over every note; results in file name order. `None` when
+/// `ticket` was superseded before it was done: each file looks at it first.
+pub fn run_search(search: &Search, state: &VaultState, ticket: &Ticket) -> Option<Vec<FileResult>> {
     let times: HashMap<String, (u64, u64)> = state
         .vault()
         .files()
@@ -1548,44 +1674,92 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
         .collect();
     // Excluded files are not searched at all, an explicit `path:` included
     // (Obsidian 1.15.1, observed 2026-11-16, `excluded-files.mjs` step s02).
-    let excluded = state.excluded();
-    let files: Vec<(&str, &CachedMetadata)> = cache
-        .files()
-        .filter(|(path, _)| !excluded.is_excluded(path))
-        .collect();
-    let mut results: Vec<FileResult> = files
-        .par_iter()
-        .filter_map(|(path, meta)| {
-            let text = texts.get(*path)?;
-            let (tags, blocks, sections, tasks) = inputs(meta, text);
-            let file = SearchFile {
-                path,
-                content: text,
-                tags: &tags,
-                frontmatter: meta.frontmatter.as_ref(),
-                blocks: &blocks,
-                sections: &sections,
-                tasks: &tasks,
-            };
-            let hits = search.matches(&file)?;
-            let name = path
-                .rsplit('/')
-                .next()
-                .unwrap_or(path)
-                .trim_end_matches(".md");
-            let (mtime, ctime) = times.get(*path).copied().unwrap_or((0, 0));
-            Some(FileResult {
-                path: path.to_string(),
-                name: name.to_string(),
-                name_ranges: clamp(&hits.name, name.len()),
-                matches: match_lines(text, &hits.content),
-                hits: hits.content.clone(),
-                mtime,
-                ctime,
-                text: None,
-            })
+    let excluded = state.excluded().clone();
+    // What the matcher needs of each note is taken out of the cache while it
+    // is read, and the matching runs on that with no lock held, so a change
+    // to the index waits for the first part only.
+    let texts = state.texts_snapshot();
+    let reads = search.reads();
+    let match_one = |file: Prepared<'_>| {
+        if ticket.superseded() {
+            return None;
+        }
+        let (path, text) = (file.path, file.text);
+        let (tags, blocks, sections, tasks) = &file.inputs;
+        let searched = SearchFile {
+            path,
+            content: text,
+            tags,
+            frontmatter: file.frontmatter.as_ref(),
+            blocks,
+            sections,
+            tasks,
+        };
+        let hits = search.matches(&searched)?;
+        let name = path
+            .rsplit('/')
+            .next()
+            .unwrap_or(path)
+            .trim_end_matches(".md");
+        let (mtime, ctime) = times.get(path).copied().unwrap_or((0, 0));
+        Some(FileResult {
+            path: path.to_string(),
+            name: name.to_string(),
+            name_ranges: clamp(&hits.name, name.len()),
+            path_ranges: hits.path,
+            matches: match_lines(text, &hits.content),
+            hits: hits.content,
+            mtime,
+            ctime,
+            text: None,
         })
-        .collect();
+    };
+    let mut results: Vec<FileResult> = if reads == Reads::default() {
+        // A query of the text alone needs nothing of the cache. The texts
+        // are the notes the cache holds: the two change together, in
+        // `VaultState::index_mut`.
+        texts
+            .par_iter()
+            .filter(|(path, _)| !excluded.is_excluded(path))
+            .filter_map(|(path, text)| {
+                match_one(Prepared {
+                    path,
+                    text,
+                    inputs: Inputs::default(),
+                    frontmatter: None,
+                })
+            })
+            .collect()
+    } else {
+        let files: Vec<Prepared<'_>> = {
+            let cache = state.cache();
+            let metas: Vec<(&str, &CachedMetadata)> = cache
+                .files()
+                .filter(|(path, _)| !excluded.is_excluded(path))
+                .collect();
+            metas
+                .par_iter()
+                .filter_map(|&(path, meta)| {
+                    if ticket.superseded() {
+                        return None;
+                    }
+                    let (path, text) = texts.get_key_value(path)?;
+                    Some(Prepared {
+                        path,
+                        text,
+                        // Each part only for a query that looks at it.
+                        inputs: inputs_for(meta, text, reads),
+                        frontmatter: meta
+                            .frontmatter
+                            .as_ref()
+                            .filter(|_| reads.properties)
+                            .cloned(),
+                    })
+                })
+                .collect()
+        };
+        files.into_par_iter().filter_map(match_one).collect()
+    };
     // Canvases are searched too, card by card (Search's own job, Parity gate
     // day 1, D14). Their text is read from disk: the cache holds notes only.
     let (root, canvases): (std::path::PathBuf, Vec<(String, u64, u64)>) = {
@@ -1599,11 +1773,58 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
         (vault.root().to_path_buf(), canvases)
     };
     results.par_extend(canvases.par_iter().filter_map(|(path, mtime, ctime)| {
+        if ticket.superseded() {
+            return None;
+        }
         let json = std::fs::read_to_string(root.join(path)).ok()?;
         canvas_result(search, path, &json, *mtime, *ctime)
     }));
+    if ticket.superseded() {
+        return None;
+    }
     sort_results(&mut results, SortOrder::Alphabetical);
-    results
+    Some(results)
+}
+
+/// Searches one note: its text, tags, frontmatter, blocks, sections and
+/// tasks, its name and its path. [`run_search`] prepares its notes in one
+/// pass and matches them in another, so only the tests go through this.
+#[cfg(test)]
+pub fn note_result(
+    search: &Search,
+    path: &str,
+    text: &str,
+    meta: &CachedMetadata,
+    mtime: u64,
+    ctime: u64,
+) -> Option<FileResult> {
+    let (tags, blocks, sections, tasks) = inputs(meta, text);
+    let file = SearchFile {
+        path,
+        content: text,
+        tags: &tags,
+        frontmatter: meta.frontmatter.as_ref(),
+        blocks: &blocks,
+        sections: &sections,
+        tasks: &tasks,
+    };
+    let hits = search.matches(&file)?;
+    let name = path
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .trim_end_matches(".md");
+    Some(FileResult {
+        path: path.to_string(),
+        name: name.to_string(),
+        name_ranges: clamp(&hits.name, name.len()),
+        path_ranges: hits.path,
+        matches: match_lines(text, &hits.content),
+        hits: hits.content,
+        mtime,
+        ctime,
+        text: None,
+    })
 }
 
 /// Searches a canvas the way Obsidian 1.15 does (`canvas-search.mjs`, see
@@ -1668,11 +1889,21 @@ pub fn canvas_result(
         return None;
     }
     let name = path.rsplit('/').next().unwrap_or(path);
-    let name_ranges = named.map_or_else(Vec::new, |n| clamp(&n.name, name.len()));
+    // The path's hits stand only while no card has a hit to show:
+    // `path:canvas` over `Canvas/Needle board.canvas` read 2 with the path
+    // for title, `path:canvas needle` 1 (the name) with the name for title.
+    let (name_ranges, path_ranges) = match named {
+        Some(n) => (
+            clamp(&n.name, name.len()),
+            if hits.is_empty() { n.path } else { Vec::new() },
+        ),
+        None => (Vec::new(), Vec::new()),
+    };
     Some(FileResult {
         path: path.to_string(),
         name: name.to_string(),
         name_ranges,
+        path_ranges,
         matches: match_lines(&text, &hits),
         hits,
         mtime,
@@ -1865,13 +2096,30 @@ mod tests {
     fn excluded_files_are_not_searched_even_by_path() {
         let (_dir, state) = excluding_vault();
         let paths = |q: &str| -> Vec<String> {
-            run_search(&Search::new(q).unwrap(), &state)
+            run_search(&Search::new(q).unwrap(), &state, &Ticket::never())
+                .unwrap()
                 .into_iter()
                 .map(|r| r.path)
                 .collect()
         };
         assert_eq!(paths("zebra"), ["Archived note.md", "Keep.md"]);
         assert_eq!(paths("path:Archive zebra"), ["Archived note.md"]);
+    }
+
+    #[test]
+    fn a_superseded_search_or_one_whose_pane_closed_gives_nothing() {
+        let (_dir, state) = excluding_vault();
+        let search = Search::new("zebra").unwrap();
+        let pane = Generation::default();
+        let ticket = pane.next();
+        assert_eq!(
+            run_search(&search, &state, &ticket).map(|r| r.len()),
+            Some(2)
+        );
+        let newer = pane.next();
+        assert!(run_search(&search, &state, &ticket).is_none());
+        drop(pane);
+        assert!(run_search(&search, &state, &newer).is_none());
     }
 
     fn result(path: &str) -> FileResult {
@@ -1884,6 +2132,7 @@ mod tests {
             path: path.to_string(),
             name: name.to_string(),
             name_ranges: Vec::new(),
+            path_ranges: Vec::new(),
             matches: Vec::new(),
             hits: Vec::new(),
             mtime: 0,
@@ -1967,12 +2216,10 @@ mod tests {
         assert_eq!(file.results(), 0);
         file.name_ranges = vec![0..6];
         assert_eq!(file.results(), 1, "a name hit counts as one result");
-        file.matches = vec![MatchLine {
-            offset: 0,
-            snippet: "needle".into(),
-            ranges: vec![0..6],
-        }];
+        assert_eq!(file.flair(), "", "but not beside the file");
+        file.hits = vec![0..6];
         assert_eq!(file.results(), 2);
+        assert_eq!(file.flair(), "1");
     }
 
     /// `Board.canvas` of `tools/obsidian-probe/canvas-search.mjs`: three text
@@ -2094,6 +2341,173 @@ mod tests {
         assert!(canvas("anything", false, "Broken.canvas", "not json").is_none());
     }
 
+    /// The vault of `tools/obsidian-probe/search-counts.mjs`.
+    const COUNT_NOTES: &[(&str, &str)] = &[
+        (
+            "Alpha.md",
+            "One needle here.\nTwo needle and needle.\nThree needle needle needle.\nreact with next, then react and next again.\nCodes PZ12 and PZ34 and PZ56.\nTagged #probe and again #probe.\n\n## Section needle\n\nUnder the section, needle once more.\n",
+        ),
+        ("Needle name.md", "A needle inside the named note.\n"),
+        ("Folder/Path only.md", "Nothing to find here.\nSecond line.\n"),
+        ("Empty.md", ""),
+        ("Echo/Echo echo.md", "One echo in the text.\n"),
+        ("Overlap.md", "Codes PZ12PZ34 touch.\nwordword here.\n"),
+    ];
+    const COUNT_CANVAS: &str = r#"{"nodes":[{"id":"c1","type":"text","text":"needle and needle","x":0,"y":0,"width":250,"height":60}],"edges":[]}"#;
+
+    /// The count text and each row's title and number, as the pane draws
+    /// them, for `query` over that vault.
+    fn counts(query: &str, case: bool) -> (String, Vec<(String, String)>) {
+        let mut q = parse(query);
+        if case {
+            q = Query::CaseSensitive(Box::new(q));
+        }
+        let search = Search::from_query(q).unwrap();
+        let mut results: Vec<FileResult> = COUNT_NOTES
+            .iter()
+            .filter_map(|(path, text)| {
+                let meta = scoria_cache::index_markdown(text);
+                note_result(&search, path, text, &meta, 0, 0)
+            })
+            .collect();
+        results.extend(canvas_result(
+            &search,
+            "Canvas/Needle board.canvas",
+            COUNT_CANVAS,
+            0,
+            0,
+        ));
+        sort_results(&mut results, SortOrder::Alphabetical);
+        let total: usize = results.iter().map(FileResult::results).sum();
+        let rows = results
+            .iter()
+            .map(|r| (r.title().0, r.flair().to_string()))
+            .collect();
+        (count_label(total), rows)
+    }
+
+    fn rows(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter()
+            .map(|(t, f)| (t.to_string(), f.to_string()))
+            .collect()
+    }
+
+    /// Every count, title and number below is what Obsidian 1.15.1 showed
+    /// for the same vault (`search-counts.mjs`, D9 of the Parity gate's day
+    /// 1): every occurrence counts, a name hit in the total only, a `path:`
+    /// hit beside the file too, with the whole path for title.
+    #[test]
+    fn search_counts_every_occurrence_as_obsidian_does() {
+        let check = |q: &str, case: bool, total: usize, want: &[(&str, &str)]| {
+            let (count, got) = counts(q, case);
+            assert_eq!(count, count_label(total), "{q}");
+            let mut got = got;
+            let mut want = rows(want);
+            got.sort();
+            want.sort();
+            assert_eq!(got, want, "{q}");
+        };
+        check(
+            "needle",
+            false,
+            11,
+            &[
+                ("Alpha", "8"),
+                ("Needle board.canvas", ""),
+                ("Needle name", "1"),
+            ],
+        );
+        check(
+            "Needle",
+            true,
+            2,
+            &[("Needle board.canvas", ""), ("Needle name", "")],
+        );
+        check("\"needle needle\"", false, 1, &[("Alpha", "1")]);
+        check("line:(react next)", false, 4, &[("Alpha", "4")]);
+        check("react OR next", false, 4, &[("Alpha", "4")]);
+        check("section:(section needle)", false, 4, &[("Alpha", "4")]);
+        check(
+            "content:needle",
+            false,
+            9,
+            &[
+                ("Alpha", "8"),
+                ("Needle board.canvas", ""),
+                ("Needle name", "1"),
+            ],
+        );
+        check("/PZ\\d\\d/", false, 4, &[("Alpha", "3"), ("Overlap", "1")]);
+        check("tag:#probe", false, 2, &[("Alpha", "2")]);
+        check("#probe", false, 2, &[("Alpha", "2")]);
+        check("path:folder", false, 1, &[("Folder/Path only.md", "1")]);
+        check("path:alpha", false, 1, &[("Alpha.md", "1")]);
+        check("file:path", false, 1, &[("Path only", "")]);
+        check(
+            "file:needle needle",
+            false,
+            3,
+            &[("Needle board.canvas", ""), ("Needle name", "1")],
+        );
+        check(
+            "path:folder nothing",
+            false,
+            2,
+            &[("Folder/Path only.md", "2")],
+        );
+        check(
+            "-needle",
+            false,
+            0,
+            &[
+                ("Echo echo", ""),
+                ("Empty", ""),
+                ("Overlap", ""),
+                ("Path only", ""),
+            ],
+        );
+        check("nothing -needle", false, 1, &[("Path only", "1")]);
+        check("name", false, 2, &[("Needle name", "1")]);
+        check("echo", false, 3, &[("Echo echo", "1")]);
+        check("file:echo", false, 2, &[("Echo echo", "")]);
+        check("path:echo", false, 3, &[("Echo/Echo echo.md", "3")]);
+        check("path:echo echo", false, 8, &[("Echo/Echo echo.md", "6")]);
+        check("needle \"needle needle\"", false, 7, &[("Alpha", "7")]);
+        check("/PZ\\d\\d/ touch", false, 2, &[("Overlap", "2")]);
+        check("wordword word", false, 1, &[("Overlap", "1")]);
+        check(
+            "path:canvas",
+            false,
+            2,
+            &[("Canvas/Needle board.canvas", "2")],
+        );
+        check(
+            "path:canvas needle",
+            false,
+            1,
+            &[("Needle board.canvas", "")],
+        );
+    }
+
+    #[test]
+    fn the_count_says_result_for_one() {
+        assert_eq!(count_label(0), "0 results");
+        assert_eq!(count_label(1), "1 result");
+        assert_eq!(count_label(11), "11 results");
+    }
+
+    /// A `path:` title marks the path's hits and the name's in one, merged.
+    #[test]
+    fn a_path_title_marks_the_path_and_the_name() {
+        let search = Search::new("path:echo echo").unwrap();
+        let text = "One echo in the text.\n";
+        let meta = scoria_cache::index_markdown(text);
+        let r = note_result(&search, "Echo/Echo echo.md", text, &meta, 0, 0).unwrap();
+        let (title, ranges) = r.title();
+        assert_eq!(title, "Echo/Echo echo.md");
+        assert_eq!(ranges, vec![0..4, 5..9, 10..14]);
+    }
+
     #[test]
     fn copy_text_matches_the_24_observed_forms() {
         let entries = vec![
@@ -2152,5 +2566,135 @@ mod tests {
             "1. [apple](apple.md)\n2. [Apple Pie](Apple Pie.md)\n3. [banana](notes/banana.md)\n4. [mango](mango.md)",
             "the bytes the probe read off the clipboard"
         );
+    }
+
+    /// `run_search` as it was before it let go of the index: one pass over
+    /// the cache, holding it and the texts, every input computed. Kept to
+    /// check the new one against.
+    fn reference_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
+        let cache = state.cache();
+        let texts = state.texts();
+        let times: HashMap<String, (u64, u64)> = state
+            .vault()
+            .files()
+            .iter()
+            .map(|f| (f.path.clone(), (f.mtime, f.ctime)))
+            .collect();
+        let excluded = state.excluded();
+        let mut results: Vec<FileResult> = cache
+            .files()
+            .filter(|(path, _)| !excluded.is_excluded(path))
+            .filter_map(|(path, meta)| {
+                let text = texts.get(path)?;
+                let (tags, blocks, sections, tasks) = inputs(meta, text);
+                let file = SearchFile {
+                    path,
+                    content: text,
+                    tags: &tags,
+                    frontmatter: meta.frontmatter.as_ref(),
+                    blocks: &blocks,
+                    sections: &sections,
+                    tasks: &tasks,
+                };
+                let hits = search.matches(&file)?;
+                let name = path
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(path)
+                    .trim_end_matches(".md");
+                let (mtime, ctime) = times.get(path).copied().unwrap_or((0, 0));
+                Some(FileResult {
+                    path: path.to_string(),
+                    name: name.to_string(),
+                    name_ranges: clamp(&hits.name, name.len()),
+                    path_ranges: hits.path.clone(),
+                    matches: match_lines(text, &hits.content),
+                    hits: hits.content.clone(),
+                    mtime,
+                    ctime,
+                    text: None,
+                })
+            })
+            .collect();
+        let root = state.vault().root().to_path_buf();
+        let canvases: Vec<(String, u64, u64)> = state
+            .vault()
+            .files()
+            .iter()
+            .filter(|f| f.kind == FileKind::Canvas && !excluded.is_excluded(&f.path))
+            .map(|f| (f.path.clone(), f.mtime, f.ctime))
+            .collect();
+        results.extend(canvases.iter().filter_map(|(path, mtime, ctime)| {
+            let json = std::fs::read_to_string(root.join(path)).ok()?;
+            canvas_result(search, path, &json, *mtime, *ctime)
+        }));
+        sort_results(&mut results, SortOrder::Alphabetical);
+        results
+    }
+
+    fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let target = to.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_tree(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), target).unwrap();
+            }
+        }
+    }
+
+    /// The search that takes its inputs out of the cache and lets go, or
+    /// reads the texts alone, finds what the one pass under the locks
+    /// found, on the corpus and demo vaults, for every kind of term.
+    #[test]
+    fn a_search_off_the_snapshot_finds_what_the_locked_one_found() {
+        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let queries = [
+            "the",
+            "basalt",
+            "-the",
+            "\"cinder cone\"",
+            "/sc.ria/",
+            "match-case:Basalt",
+            "file:Basalt",
+            "path:Rocks lava",
+            "tag:#rock",
+            "tag:/^ro/",
+            "line:(lava basalt)",
+            "block:(lava flow)",
+            "section:(basalt)",
+            "task:x",
+            "task-todo:the",
+            "task-done:the",
+            "[aliases]",
+            "[tags:rock]",
+            "[status:done] OR tag:#meeting",
+            "[aliases:null]",
+            "the -[aliases]",
+        ];
+        for vault in [
+            here.join("../scoria-markdown/tests/corpus/vault"),
+            here.join("../../docs/scoria-demo"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            copy_tree(&vault, dir.path());
+            let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+            let mut found = 0;
+            for q in queries {
+                let search = Search::new(q).unwrap();
+                let new = run_search(&search, &state, &Ticket::never()).unwrap();
+                let old = reference_search(&search, &state);
+                assert_eq!(
+                    format!("{new:?}"),
+                    format!("{old:?}"),
+                    "{q} in {}",
+                    vault.display()
+                );
+                found += new.len();
+            }
+            assert!(found > 100, "{}: {found} results", vault.display());
+        }
     }
 }

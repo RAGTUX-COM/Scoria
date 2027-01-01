@@ -1,0 +1,2547 @@
+{
+ "probe": "bases-suggestion-types",
+ "startedAt": "2026-12-25T15:02:48.702Z",
+ "steps": {
+  "t00": {
+   "ok": true,
+   "typesJson": null,
+   "taken": {
+    "num": {
+     "info": {
+      "name": "num",
+      "type": "number"
+     },
+     "assigned": null,
+     "typeInfo": {
+      "expected": "number",
+      "inferred": "number"
+     }
+    },
+    "mix": {
+     "info": {
+      "name": "mix",
+      "type": "checkbox"
+     },
+     "assigned": null,
+     "typeInfo": {
+      "expected": "checkbox",
+      "inferred": "checkbox"
+     }
+    },
+    "day": {
+     "info": {
+      "name": "day",
+      "type": "date"
+     },
+     "assigned": null,
+     "typeInfo": {
+      "expected": "date",
+      "inferred": "date"
+     }
+    },
+    "flag": {
+     "info": {
+      "name": "flag",
+      "type": "checkbox"
+     },
+     "assigned": null,
+     "typeInfo": {
+      "expected": "checkbox",
+      "inferred": "checkbox"
+     }
+    },
+    "quoted": {
+     "info": {
+      "name": "quoted",
+      "type": "text"
+     },
+     "assigned": null,
+     "typeInfo": {
+      "expected": "text",
+      "inferred": "text"
+     }
+    },
+    "when": {
+     "info": {
+      "name": "when",
+      "type": "text"
+     },
+     "assigned": null,
+     "typeInfo": {
+      "expected": "text",
+      "inferred": "text"
+     }
+    }
+   },
+   "cells": {
+    "cells/Alpha.md num": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-number:number"
+     ]
+    },
+    "cells/Alpha.md mix": {
+     "text": "abc",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Alpha.md day": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-text mod-date:date"
+     ]
+    },
+    "cells/Alpha.md flag": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "cells/Alpha.md quoted": {
+     "text": "3",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Alpha.md when": {
+     "text": "2026-12-25T10:30:00",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Bravo.md num": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-number:number"
+     ]
+    },
+    "cells/Bravo.md mix": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-number:number"
+     ]
+    },
+    "cells/Bravo.md day": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-text mod-date:date"
+     ]
+    },
+    "cells/Bravo.md flag": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "cells/Bravo.md quoted": {
+     "text": "7",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Bravo.md when": {
+     "text": "2026-01-02T08:00:00",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Charlie.md num": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-number:number"
+     ]
+    },
+    "cells/Charlie.md mix": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "cells/Charlie.md day": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+     ]
+    },
+    "cells/Charlie.md flag": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "cells/Charlie.md quoted": {
+     "text": "",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Charlie.md when": {
+     "text": "",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Delta.md num": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-number:number"
+     ]
+    },
+    "cells/Delta.md mix": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "cells/Delta.md day": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+     ]
+    },
+    "cells/Delta.md flag": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "cells/Delta.md quoted": {
+     "text": "",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Delta.md when": {
+     "text": "",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Echo.md num": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-number:number"
+     ]
+    },
+    "cells/Echo.md mix": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "cells/Echo.md day": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-text mod-date:date"
+     ]
+    },
+    "cells/Echo.md flag": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "cells/Echo.md quoted": {
+     "text": "plain",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "cells/Echo.md when": {
+     "text": "2026-03-04T12:00:00",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    }
+   },
+   "ms": 4587
+  },
+  "t01-numEmpty-downEnter": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nnum: -1\n---\nCharlie body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8088
+  },
+  "t01-numEmpty-click": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "clicked": null,
+   "after": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 7800
+  },
+  "t01-numEmpty-typed": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nnum: 3\n---\nCharlie body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8389
+  },
+  "t01-numEmpty-typedPart": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nnum: 3\n---\nCharlie body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8413
+  },
+  "t01-numNoFrontmatter-downEnter": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Delta.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: -1\n---\nDelta has no frontmatter.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8092
+  },
+  "t01-numNoFrontmatter-click": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Delta.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "clicked": null,
+   "after": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 7982
+  },
+  "t01-numNoFrontmatter-typed": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Delta.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 3\n---\nDelta has no frontmatter.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8416
+  },
+  "t01-numNoFrontmatter-typedPart": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Delta.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 3\n---\nDelta has no frontmatter.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8397
+  },
+  "t01-numOverNumber-downEnter": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Bravo.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "7",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 6\nmix: 3\nday: 2026-01-02\nflag: false\nquoted: \"7\"\nwhen: 2026-01-02T08:00:00\n---\nBravo body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8053
+  },
+  "t01-numOverNumber-click": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Bravo.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "7",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "clicked": null,
+   "after": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "7",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 7790
+  },
+  "t01-numOverNumber-typed": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Bravo.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "7",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 3\nmix: 3\nday: 2026-01-02\nflag: false\nquoted: \"7\"\nwhen: 2026-01-02T08:00:00\n---\nBravo body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8384
+  },
+  "t01-numOverNumber-typedPart": {
+   "ok": true,
+   "property": "num",
+   "file": "cells/Bravo.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "7",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 3\nmix: 3\nday: 2026-01-02\nflag: false\nquoted: \"7\"\nwhen: 2026-01-02T08:00:00\n---\nBravo body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8399
+  },
+  "t01-mixEmpty-downEnter": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8048
+  },
+  "t01-mixEmpty-click": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "clicked": null,
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 7790
+  },
+  "t01-mixEmpty-typed": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8385
+  },
+  "t01-mixEmpty-typedPart": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8392
+  },
+  "t01-mixOverText-downEnter": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Alpha.md",
+   "value": "3",
+   "opened": {
+    "text": "abc",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "abc",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> abc"
+    ]
+   },
+   "after": {
+    "text": "abc",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "abc",
+   "typesJson": "unchanged",
+   "ms": 8065
+  },
+  "t01-mixOverText-click": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Alpha.md",
+   "value": "3",
+   "opened": {
+    "text": "abc",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "abc",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> abc"
+    ]
+   },
+   "clicked": "abc",
+   "after": {
+    "text": "abc",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "abc",
+   "typesJson": "unchanged",
+   "ms": 7795
+  },
+  "t01-mixOverText-typed": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Alpha.md",
+   "value": "3",
+   "opened": {
+    "text": "abc",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "abc",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> abc"
+    ]
+   },
+   "typedState": {
+    "text": "3",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "3",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "3",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alpha332026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 3\nmix: \"3\"\nday: 2026-12-25\nflag: true\nquoted: \"3\"\nwhen: 2026-12-25T10:30:00\n---\nAlpha body.\n",
+   "shown": "3",
+   "typesJson": "unchanged",
+   "ms": 8386
+  },
+  "t01-mixOverText-typedPart": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Alpha.md",
+   "value": "3",
+   "opened": {
+    "text": "abc",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "abc",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> abc"
+    ]
+   },
+   "typedState": {
+    "text": "3",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "3",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "3",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alpha332026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 3\nmix: \"3\"\nday: 2026-12-25\nflag: true\nquoted: \"3\"\nwhen: 2026-12-25T10:30:00\n---\nAlpha body.\n",
+   "shown": "3",
+   "typesJson": "unchanged",
+   "ms": 8385
+  },
+  "t01-mixOverNumber-downEnter": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Bravo.md",
+   "value": "abc",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 7\nmix: 2\nday: 2026-01-02\nflag: false\nquoted: \"7\"\nwhen: 2026-01-02T08:00:00\n---\nBravo body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8065
+  },
+  "t01-mixOverNumber-click": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Bravo.md",
+   "value": "abc",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "clicked": null,
+   "after": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 7791
+  },
+  "t01-mixOverNumber-typed": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Bravo.md",
+   "value": "abc",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 7\nmix:\nday: 2026-01-02\nflag: false\nquoted: \"7\"\nwhen: 2026-01-02T08:00:00\n---\nBravo body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8447
+  },
+  "t01-mixOverNumber-typedPart": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Bravo.md",
+   "value": "abc",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 7\nmix:\nday: 2026-01-02\nflag: false\nquoted: \"7\"\nwhen: 2026-01-02T08:00:00\n---\nBravo body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8393
+  },
+  "t01-mixTrue-downEnter": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Charlie.md",
+   "value": "true",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8057
+  },
+  "t01-mixTrue-click": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Charlie.md",
+   "value": "true",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "clicked": null,
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 7793
+  },
+  "t01-mixTrue-typed": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Charlie.md",
+   "value": "true",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8477
+  },
+  "t01-mixTrue-typedPart": {
+   "ok": true,
+   "property": "mix",
+   "file": "cells/Charlie.md",
+   "value": "true",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8410
+  },
+  "t01-dayEmpty-downEnter": {
+   "ok": true,
+   "property": "day",
+   "file": "cells/Charlie.md",
+   "value": "2026-12-25",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-text mod-date is-empty",
+    "inputType": "date",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8180
+  },
+  "t01-dayEmpty-click": {
+   "ok": true,
+   "property": "day",
+   "file": "cells/Charlie.md",
+   "value": "2026-12-25",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-text mod-date is-empty",
+    "inputType": "date",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+    ],
+    "suggestions": []
+   },
+   "clicked": null,
+   "after": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-text mod-date is-empty",
+    "inputType": "date",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 7859
+  },
+  "t01-dayEmpty-typed": {
+   "ok": true,
+   "property": "day",
+   "file": "cells/Charlie.md",
+   "value": "2026-12-25",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-text mod-date is-empty",
+    "inputType": "date",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-text mod-date",
+    "inputType": "date",
+    "value": "1225-02-02",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date:date"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date:date"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nday: 1225-02-02\n---\nCharlie body.\n",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8707
+  },
+  "t01-dayEmpty-typedPart": {
+   "ok": true,
+   "property": "day",
+   "file": "cells/Charlie.md",
+   "value": "2026-12-25",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-text mod-date is-empty",
+    "inputType": "date",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-text mod-date is-empty",
+    "inputType": "date",
+    "value": "",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input metadata-input-text mod-date is-empty:date"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8390
+  },
+  "t01-whenEmpty-downEnter": {
+   "ok": true,
+   "property": "when",
+   "file": "cells/Charlie.md",
+   "value": "2026-12-25T10:30:00",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "2026-01-02T08:00:00",
+     "2026-03-04T12:00:00",
+     "2026-12-25T10:30:00"
+    ]
+   },
+   "after": {
+    "text": "2026-01-02T08:00:00",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00Charlie2026-01-02T08:00:00DeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nwhen: 2026-01-02T08:00:00\n---\nCharlie body.\n",
+   "shown": "2026-01-02T08:00:00",
+   "typesJson": "unchanged",
+   "ms": 8054
+  },
+  "t01-whenEmpty-click": {
+   "ok": true,
+   "property": "when",
+   "file": "cells/Charlie.md",
+   "value": "2026-12-25T10:30:00",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "2026-01-02T08:00:00",
+     "2026-03-04T12:00:00",
+     "2026-12-25T10:30:00"
+    ]
+   },
+   "clicked": "2026-01-02T08:00:00",
+   "after": {
+    "text": "2026-01-02T08:00:00",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00Charlie2026-01-02T08:00:00DeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nwhen: 2026-01-02T08:00:00\n---\nCharlie body.\n",
+   "shown": "2026-01-02T08:00:00",
+   "typesJson": "unchanged",
+   "ms": 7795
+  },
+  "t01-whenEmpty-typed": {
+   "ok": true,
+   "property": "when",
+   "file": "cells/Charlie.md",
+   "value": "2026-12-25T10:30:00",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "2026-01-02T08:00:00",
+     "2026-03-04T12:00:00",
+     "2026-12-25T10:30:00"
+    ]
+   },
+   "typedState": {
+    "text": "2026-12-25T10:30:00",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "2026-12-25T10:30:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> 2026-12-25T10:30:00"
+    ]
+   },
+   "after": {
+    "text": "2026-12-25T10:30:00",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00Charlie2026-12-25T10:30:00DeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nwhen: 2026-12-25T10:30:00\n---\nCharlie body.\n",
+   "shown": "2026-12-25T10:30:00",
+   "typesJson": "unchanged",
+   "ms": 9009
+  },
+  "t01-whenEmpty-typedPart": {
+   "ok": true,
+   "property": "when",
+   "file": "cells/Charlie.md",
+   "value": "2026-12-25T10:30:00",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "2026-01-02T08:00:00",
+     "2026-03-04T12:00:00",
+     "2026-12-25T10:30:00"
+    ]
+   },
+   "typedState": {
+    "text": "2",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "2",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> 2026-01-02T08:00:00",
+     "2026-03-04T12:00:00",
+     "2026-12-25T10:30:00"
+    ]
+   },
+   "after": {
+    "text": "2026-01-02T08:00:00",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00Charlie2026-01-02T08:00:00DeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nwhen: 2026-01-02T08:00:00\n---\nCharlie body.\n",
+   "shown": "2026-01-02T08:00:00",
+   "typesJson": "unchanged",
+   "ms": 8385
+  },
+  "t01-flagEmpty-downEnter": {
+   "ok": true,
+   "property": "flag",
+   "file": "cells/Charlie.md",
+   "value": "true",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8049
+  },
+  "t01-flagEmpty-click": {
+   "ok": true,
+   "property": "flag",
+   "file": "cells/Charlie.md",
+   "value": "true",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "clicked": null,
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 7789
+  },
+  "t01-flagEmpty-typed": {
+   "ok": true,
+   "property": "flag",
+   "file": "cells/Charlie.md",
+   "value": "true",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8474
+  },
+  "t01-flagEmpty-typedPart": {
+   "ok": true,
+   "property": "flag",
+   "file": "cells/Charlie.md",
+   "value": "true",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "typedState": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "after": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "unchanged",
+   "ms": 8389
+  },
+  "t01-quotedEmpty-downEnter": {
+   "ok": true,
+   "property": "quoted",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "3",
+     "7",
+     "plain"
+    ]
+   },
+   "after": {
+    "text": "3",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00Charlie3DeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nquoted: \"3\"\n---\nCharlie body.\n",
+   "shown": "3",
+   "typesJson": "unchanged",
+   "ms": 8058
+  },
+  "t01-quotedEmpty-click": {
+   "ok": true,
+   "property": "quoted",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "3",
+     "7",
+     "plain"
+    ]
+   },
+   "clicked": "3",
+   "after": {
+    "text": "3",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00Charlie3DeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nquoted: \"3\"\n---\nCharlie body.\n",
+   "shown": "3",
+   "typesJson": "unchanged",
+   "ms": 7801
+  },
+  "t01-quotedEmpty-typed": {
+   "ok": true,
+   "property": "quoted",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "3",
+     "7",
+     "plain"
+    ]
+   },
+   "typedState": {
+    "text": "3",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "3",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> 3"
+    ]
+   },
+   "after": {
+    "text": "3",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00Charlie3DeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nquoted: \"3\"\n---\nCharlie body.\n",
+   "shown": "3",
+   "typesJson": "unchanged",
+   "ms": 8379
+  },
+  "t01-quotedEmpty-typedPart": {
+   "ok": true,
+   "property": "quoted",
+   "file": "cells/Charlie.md",
+   "value": "3",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "3",
+     "7",
+     "plain"
+    ]
+   },
+   "typedState": {
+    "text": "3",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "3",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> 3"
+    ]
+   },
+   "after": {
+    "text": "3",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00Charlie3DeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nother: x\nquoted: \"3\"\n---\nCharlie body.\n",
+   "shown": "3",
+   "typesJson": "unchanged",
+   "ms": 8378
+  },
+  "t01-quotedOverText-downEnter": {
+   "ok": true,
+   "property": "quoted",
+   "file": "cells/Echo.md",
+   "value": "3",
+   "opened": {
+    "text": "plain",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "plain",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> plain"
+    ]
+   },
+   "after": {
+    "text": "plain",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "plain",
+   "typesJson": "unchanged",
+   "ms": 8060
+  },
+  "t01-quotedOverText-click": {
+   "ok": true,
+   "property": "quoted",
+   "file": "cells/Echo.md",
+   "value": "3",
+   "opened": {
+    "text": "plain",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "plain",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> plain"
+    ]
+   },
+   "clicked": "plain",
+   "after": {
+    "text": "plain",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEchoplain2026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "unchanged",
+   "shown": "plain",
+   "typesJson": "unchanged",
+   "ms": 7832
+  },
+  "t01-quotedOverText-typed": {
+   "ok": true,
+   "property": "quoted",
+   "file": "cells/Echo.md",
+   "value": "3",
+   "opened": {
+    "text": "plain",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "plain",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> plain"
+    ]
+   },
+   "typedState": {
+    "text": "3",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "3",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> 3"
+    ]
+   },
+   "after": {
+    "text": "3",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEcho32026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 30\nmix: true\nday: 2026-03-04\nflag: true\nquoted: \"3\"\nwhen: 2026-03-04T12:00:00\n---\nEcho body.\n",
+   "shown": "3",
+   "typesJson": "unchanged",
+   "ms": 8512
+  },
+  "t01-quotedOverText-typedPart": {
+   "ok": true,
+   "property": "quoted",
+   "file": "cells/Echo.md",
+   "value": "3",
+   "opened": {
+    "text": "plain",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "plain",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> plain"
+    ]
+   },
+   "typedState": {
+    "text": "3",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "3",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> 3"
+    ]
+   },
+   "after": {
+    "text": "3",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "Alphaabc32026-12-25T10:30:00Bravo72026-01-02T08:00:00CharlieDeltaEcho32026-03-04T12:00:00",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": []
+   },
+   "note": "---\nnum: 30\nmix: true\nday: 2026-03-04\nflag: true\nquoted: \"3\"\nwhen: 2026-03-04T12:00:00\n---\nEcho body.\n",
+   "shown": "3",
+   "typesJson": "unchanged",
+   "ms": 8406
+  },
+  "t02-cells": {
+   "ok": true,
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "cells": {
+    "typed/Alpha.md": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input metadata-input-number:number"
+     ]
+    },
+    "typed/Bravo.md": {
+     "text": "abc",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "typed/Charlie.md": {
+     "text": "",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "typed/Echo.md": {
+     "text": "2026-12-25",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    },
+    "typed/Foxtrot.md": {
+     "text": "",
+     "widget": [
+      "INPUT.metadata-input-checkbox:checkbox"
+     ]
+    },
+    "typed/Golf.md": {
+     "text": "5",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ]
+    }
+   },
+   "ms": 4856
+  },
+  "t02-emptyOpen": {
+   "ok": true,
+   "file": "typed/Charlie.md",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "5",
+     "2026-12-25",
+     "abc"
+    ]
+   },
+   "keys": [],
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 7608
+  },
+  "t02-emptyDownEnter": {
+   "ok": true,
+   "file": "typed/Charlie.md",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "5",
+     "2026-12-25",
+     "abc"
+    ]
+   },
+   "keys": [
+    {
+     "key": "ArrowDown",
+     "text": "",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "inputType": null,
+     "value": "",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": [
+      "> 5",
+      "2026-12-25",
+      "abc"
+     ]
+    },
+    {
+     "key": "Enter",
+     "text": "5",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "inputType": null,
+     "value": "AlphaBravoabcCharlie5Echo2026-12-25FoxtrotGolf5",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    }
+   ],
+   "note": "---\nother: x\nkind: \"5\"\n---\nCharlie body.\n",
+   "shown": "5",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 8404
+  },
+  "t02-emptyType3": {
+   "ok": true,
+   "file": "typed/Charlie.md",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "5",
+     "2026-12-25",
+     "abc"
+    ]
+   },
+   "keys": [
+    {
+     "key": "3",
+     "text": "3",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "inputType": null,
+     "value": "3",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    },
+    {
+     "key": "Enter",
+     "text": "3",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "inputType": null,
+     "value": "AlphaBravoabcCharlie3Echo2026-12-25FoxtrotGolf5",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    }
+   ],
+   "note": "---\nother: x\nkind: \"3\"\n---\nCharlie body.\n",
+   "shown": "3",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 8406
+  },
+  "t02-emptyTypeTrue": {
+   "ok": true,
+   "file": "typed/Charlie.md",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "5",
+     "2026-12-25",
+     "abc"
+    ]
+   },
+   "keys": [
+    {
+     "key": "t",
+     "text": "t",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "inputType": null,
+     "value": "t",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    },
+    {
+     "key": "r",
+     "text": "tr",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "inputType": null,
+     "value": "tr",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    },
+    {
+     "key": "u",
+     "text": "tru",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "inputType": null,
+     "value": "tru",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    },
+    {
+     "key": "e",
+     "text": "true",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "inputType": null,
+     "value": "true",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    },
+    {
+     "key": "Enter",
+     "text": "true",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "inputType": null,
+     "value": "AlphaBravoabcCharlietrueEcho2026-12-25FoxtrotGolf5",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    }
+   ],
+   "note": "---\nother: x\nkind: \"true\"\n---\nCharlie body.\n",
+   "shown": "true",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 9616
+  },
+  "t02-emptyType2": {
+   "ok": true,
+   "file": "typed/Charlie.md",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "5",
+     "2026-12-25",
+     "abc"
+    ]
+   },
+   "keys": [
+    {
+     "key": "2",
+     "text": "2",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "inputType": null,
+     "value": "2",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": [
+      "> 2026-12-25"
+     ]
+    },
+    {
+     "key": "Enter",
+     "text": "2026-12-25",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "inputType": null,
+     "value": "AlphaBravoabcCharlie2026-12-25Echo2026-12-25FoxtrotGolf5",
+     "widget": [
+      "DIV.metadata-input-longtext"
+     ],
+     "suggestions": []
+    }
+   ],
+   "note": "---\nother: x\nkind: 2026-12-25\n---\nCharlie body.\n",
+   "shown": "2026-12-25",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 8424
+  },
+  "t02-overNumberOpen": {
+   "ok": true,
+   "file": "typed/Alpha.md",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "keys": [],
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 7596
+  },
+  "t02-overNumberEnter": {
+   "ok": true,
+   "file": "typed/Alpha.md",
+   "opened": {
+    "text": "",
+    "focusInCell": true,
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "inputType": "number",
+    "value": "3",
+    "widget": [
+     "INPUT.metadata-input metadata-input-number:number"
+    ],
+    "suggestions": []
+   },
+   "keys": [
+    {
+     "key": "Enter",
+     "text": "",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "inputType": null,
+     "value": "AlphaBravoabcCharlieEcho2026-12-25FoxtrotGolf5",
+     "widget": [
+      "INPUT.metadata-input metadata-input-number:number"
+     ],
+     "suggestions": []
+    }
+   ],
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 8006
+  },
+  "t02-overDateOpen": {
+   "ok": true,
+   "file": "typed/Echo.md",
+   "opened": {
+    "text": "2026-12-25",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "inputType": null,
+    "value": "2026-12-25",
+    "widget": [
+     "DIV.metadata-input-longtext"
+    ],
+    "suggestions": [
+     "> 2026-12-25"
+    ]
+   },
+   "keys": [],
+   "note": "unchanged",
+   "shown": "2026-12-25",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 7614
+  },
+  "t02-overCheckboxOpen": {
+   "ok": true,
+   "file": "typed/Foxtrot.md",
+   "opened": {
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "inputType": null,
+    "value": "AlphaBravoabcCharlieEcho2026-12-25FoxtrotGolf5",
+    "widget": [
+     "INPUT.metadata-input-checkbox:checkbox"
+    ],
+    "suggestions": []
+   },
+   "keys": [],
+   "note": "unchanged",
+   "shown": "",
+   "typesJson": "{\n  \"types\": {\n    \"kind\": \"text\"\n  }\n}",
+   "ms": 7597
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - cs-vault.2bL7YR - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Typed - cs-vault.2bL7YR - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T15:04:08.093Z"
+}

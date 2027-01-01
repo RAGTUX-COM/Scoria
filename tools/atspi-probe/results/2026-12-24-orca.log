@@ -1,0 +1,26 @@
+03:50:44.999284 - SPEECH OUTPUT: 'Screen reader on.'
+03:50:45.026476 - BRAILLE LINE:  'Screen reader on.'
+03:50:45.365385 - FOCUS MANAGER: Changing locus of focus from None to [frame: 'Alpha - v - Scoria'] . Notify: True
+03:50:45.846760 - SPEECH OUTPUT: 'Alpha - v - Scoria'
+03:50:46.180339 - BRAILLE LINE:  'scoria application Alpha - v - Scoria frame'
+03:51:03.258129 - FOCUS MANAGER: Changing locus of focus from [frame: 'Alpha - v - Scoria']  to [tree item: 'Beta'] . Notify: True
+03:51:03.797527 - SPEECH OUTPUT: 'Beta.'
+03:51:03.828680 - BRAILLE LINE:  'Beta'
+03:51:04.067462 - FOCUS MANAGER: Changing locus of focus from [tree item: 'Beta']  to [tree item: 'Alpha'] . Notify: True
+03:51:04.214443 - SPEECH OUTPUT: 'Alpha.'
+03:51:04.224539 - BRAILLE LINE:  'Alpha'
+03:51:04.462017 - FOCUS MANAGER: Changing locus of focus from [tree item: 'Alpha']  to [tree item: 'Basalt'] . Notify: True
+03:51:04.541437 - SPEECH OUTPUT: 'Basalt.'
+03:51:04.554232 - BRAILLE LINE:  'Basalt'
+03:51:06.061868 - FOCUS MANAGER: Changing locus of focus from [tree item: 'Basalt']  to [entry: 'Select a command...'] . Notify: True
+03:51:06.120834 - SPEECH OUTPUT: 'Select a command...'
+03:51:06.120925 - SPEECH OUTPUT: 'entry.'
+03:51:06.126193 - BRAILLE LINE:  'Select a command...  $l'
+03:51:07.128197 - BRAILLE LINE:  'scoria application Alpha - v - Scoria frame Select a command... bo $l'
+03:51:07.256161 - BRAILLE LINE:  'scoria application Alpha - v - Scoria frame Select a command... bo $l'
+03:51:09.396638 - FOCUS MANAGER: Changing locus of focus from [entry: 'Select a command...']  to [frame: 'Alpha - v - Scoria'] . Notify: True
+03:51:09.464336 - SPEECH OUTPUT: 'Alpha - v - Scoria'
+03:51:09.464441 - SPEECH OUTPUT: 'frame'
+03:51:09.477438 - BRAILLE LINE:  'scoria application Alpha - v - Scoria frame'
+03:51:32.912379 - SPEECH OUTPUT: 'Screen reader off.'
+03:51:33.050146 - BRAILLE LINE:  'Screen reader off.'

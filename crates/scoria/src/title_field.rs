@@ -42,6 +42,90 @@ pub fn byte_to_utf16(text: &str, byte: usize) -> usize {
         .sum()
 }
 
+/// A name typed into a note's inline title, on its way to the workspace,
+/// which owns renames: the same one for the editing modes and the reading
+/// view, since Obsidian's title does the same thing in both
+/// ([[Specification#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TitleRename {
+    /// The note the title was opened over. A blur can be the opening of
+    /// another note, so by the time this is heard the current file may no
+    /// longer be the one to rename.
+    pub from: String,
+    /// The typed name, trimmed; it can be empty.
+    pub name: String,
+    /// Enter, rather than the title losing the keyboard. A name that cannot
+    /// be taken keeps the field open with the reason after Enter, and is
+    /// dropped without a word after a blur.
+    pub entered: bool,
+}
+
+impl TitleRename {
+    /// What leaving the title of `from`, which read `was`, with `typed` in
+    /// it asks for: nothing when the name is the one the file has.
+    pub fn new(from: &str, was: &str, typed: &str, entered: bool) -> Option<TitleRename> {
+        let name = typed.trim();
+        (name != was).then(|| TitleRename {
+            from: from.to_string(),
+            name: name.to_string(),
+            entered,
+        })
+    }
+}
+
+/// What the vault says of a name typed into an inline title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NameCheck {
+    /// The file can take it.
+    Free,
+    /// Another file has it.
+    Taken,
+    /// It cannot be a file's name, for this reason.
+    Refused(String),
+}
+
+/// Obsidian's words for a name another file has.
+pub const NAME_TAKEN: &str = "There's already a file with the same name";
+
+/// Obsidian's words for a name links cannot be written to. The file still
+/// takes it.
+pub const NAME_BREAKS_LINKS: &str =
+    "Links will not work with file names containing any of these characters: # ^ [ ] |";
+
+/// The tooltip under an inline title that reads `typed` over a file named
+/// `was`, `None` when there is nothing to say. `check` asks the vault about
+/// a changed name that is not empty.
+///
+/// Observed on 1.15.1 (`2026-12-24-reading-selection-and-title.json`, `s31`,
+/// the same in reading view and Live Preview): the tooltip (`.tooltip.mod-error`)
+/// is up **while the name is typed**, before any Enter, for a name another
+/// file has, one with a character a name cannot hold and one starting with a
+/// dot, and also for a name with `#`, which Enter then takes. An empty name
+/// says nothing until Enter refuses it, which is `refused`: the reason Enter
+/// was given for this very text, shown for as long as the text stays.
+pub fn title_tooltip(
+    was: &str,
+    typed: &str,
+    refused: Option<&str>,
+    check: impl FnOnce(&str) -> NameCheck,
+) -> Option<String> {
+    let name = typed.trim();
+    if name == was {
+        return None;
+    }
+    if name.is_empty() {
+        return refused.map(str::to_string);
+    }
+    match check(name) {
+        NameCheck::Refused(reason) => Some(reason),
+        NameCheck::Taken => Some(NAME_TAKEN.to_string()),
+        NameCheck::Free if name.contains(['#', '^', '[', ']', '|']) => {
+            Some(NAME_BREAKS_LINKS.to_string())
+        }
+        NameCheck::Free => refused.map(str::to_string),
+    }
+}
+
 /// The title being typed into: the text on screen and the selection in it.
 /// The caret is the selection's head, so a field with nothing selected has
 /// `cursor == anchor`.
@@ -108,11 +192,10 @@ impl TitleField {
         self.cursor = self.text.len();
     }
 
+    /// Every caret placement ends here, so the caret never splits a
+    /// grapheme cluster (an accent from its letter, a flag in half).
     pub fn move_to(&mut self, to: usize, extend: bool) {
-        self.cursor = to.min(self.text.len());
-        while !self.text.is_char_boundary(self.cursor) {
-            self.cursor -= 1;
-        }
+        self.cursor = scoria_text::floor_grapheme_boundary(&self.text, to);
         if !extend {
             self.anchor = self.cursor;
         }
@@ -179,9 +262,11 @@ impl TitleField {
                 sel.start
             }
         } else if forward {
-            self.next_boundary(self.cursor)
+            // The arrows step by grapheme cluster; Backspace and Delete
+            // keep stepping by character.
+            scoria_text::next_grapheme_boundary(&self.text, self.cursor)
         } else {
-            self.prev_boundary(self.cursor)
+            scoria_text::prev_grapheme_boundary(&self.text, self.cursor)
         };
         self.move_to(to, extend);
     }
@@ -264,6 +349,71 @@ impl TitleField {
 mod tests {
     use super::*;
 
+    /// Obsidian 1.15.1: a title left as it was renames nothing whether Enter
+    /// or a blur ends it, spaces around the name do not count, and an empty
+    /// one is a name to refuse rather than an unchanged one (Enter keeps the
+    /// field open over it, a blur puts the old name back).
+    #[test]
+    fn leaving_a_title_asks_for_a_rename_only_when_the_name_changed() {
+        for entered in [true, false] {
+            assert_eq!(TitleRename::new("a/Old.md", "Old", "Old", entered), None);
+            assert_eq!(TitleRename::new("a/Old.md", "Old", " Old ", entered), None);
+            let asked = TitleRename::new("a/Old.md", "Old", "  Padded name ", entered)
+                .expect("a changed name");
+            assert_eq!(asked.from, "a/Old.md");
+            assert_eq!(asked.name, "Padded name");
+            assert_eq!(asked.entered, entered);
+            let empty = TitleRename::new("Old.md", "Old", "   ", entered).expect("an empty name");
+            assert_eq!(empty.name, "");
+            // A change of case alone is a change.
+            assert!(TitleRename::new("Old.md", "Old", "OLD", entered).is_some());
+        }
+    }
+
+    /// The probe's `s31` cases, as typed and after Enter: a taken, an invalid
+    /// and a dotted name say why while they are typed, `a#b` warns and is
+    /// still a name, an empty one waits for Enter, and an unchanged or a
+    /// good name says nothing.
+    #[test]
+    fn the_tooltip_says_why_a_name_is_refused_while_it_is_typed() {
+        let vault = |name: &str| match name {
+            "Taken" => NameCheck::Taken,
+            n if n.starts_with('.') => {
+                NameCheck::Refused("File name must not start with a dot.".into())
+            }
+            n if n.contains(['/', ':']) => NameCheck::Refused("no such characters".into()),
+            _ => NameCheck::Free,
+        };
+        let tip = |typed: &str, refused: Option<&str>| title_tooltip("Case", typed, refused, vault);
+        assert_eq!(tip("Case", None), None);
+        assert_eq!(tip(" Case ", None), None);
+        assert_eq!(tip("Case 2", None), None);
+        assert_eq!(tip("Taken", None).as_deref(), Some(NAME_TAKEN));
+        assert_eq!(tip(" Taken ", None).as_deref(), Some(NAME_TAKEN));
+        assert_eq!(tip("a/b", None).as_deref(), Some("no such characters"));
+        assert_eq!(tip("a:b", None).as_deref(), Some("no such characters"));
+        assert_eq!(
+            tip(".hidden", None).as_deref(),
+            Some("File name must not start with a dot.")
+        );
+        assert_eq!(tip("a#b", None).as_deref(), Some(NAME_BREAKS_LINKS));
+        assert_eq!(tip("a^b", None).as_deref(), Some(NAME_BREAKS_LINKS));
+        // Empty: nothing while typed, the reason once Enter has refused it.
+        assert_eq!(tip("", None), None);
+        assert_eq!(tip("   ", None), None);
+        assert_eq!(
+            tip("", Some("File name cannot be empty.")).as_deref(),
+            Some("File name cannot be empty.")
+        );
+        // What Enter was told wins nothing over what the vault says now.
+        assert_eq!(tip("Taken", Some("stale")).as_deref(), Some(NAME_TAKEN));
+        // A refusal only the rename itself found is kept for that text.
+        assert_eq!(
+            tip("Case 2", Some("disk full")).as_deref(),
+            Some("disk full")
+        );
+    }
+
     /// The gesture the probe recorded: `Props` clicked at offset 3 and
     /// typed `X` reads `ProXps`, and nothing but the field has changed --
     /// the file is still `Props.md` until Enter.
@@ -276,6 +426,22 @@ mod tests {
         field.insert("X");
         assert_eq!(field.text(), "ProXps");
         assert_eq!(field.cursor(), 4);
+    }
+
+    /// A click or an arrow never leaves the caret inside a flag, a family
+    /// emoji or an accented letter.
+    #[test]
+    fn the_caret_never_lands_inside_a_grapheme_cluster() {
+        let family = "\u{1f468}\u{200d}\u{1f469}";
+        let mut field = TitleField::new(format!("a{family}e\u{301}"));
+        field.click(5, 1, false);
+        assert_eq!(field.cursor(), 1);
+        field.step(true, false);
+        assert_eq!(field.cursor(), 1 + family.len());
+        field.step(true, false);
+        assert_eq!(field.cursor(), field.text().len());
+        field.step(false, false);
+        assert_eq!(field.cursor(), 1 + family.len());
     }
 
     /// A double click stays in the word it landed in: no modal, no menu,

@@ -26,6 +26,5 @@ Untitled [0-9]*.base
 # The Bases UI probe's screenshots (30 MB); the JSON beside them is the record.
 /tools/obsidian-probe/results/2026-11-01-bases-ui-shots/
 
-# Working images kept beside the drawings they were studies for.
-/docs/anya_scoria_gen/Gemini_Generated_Image_*
+# A working image kept beside the drawing it was a study for.
 /docs/img/anya_v0_baseH2.svg

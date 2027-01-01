@@ -13,8 +13,10 @@
 
 use scoria_formats::canvas::{BackgroundStyle, Canvas, Edge, EndStyle, Node, NodeType, Side};
 
+pub mod card_session;
 pub mod menus;
 pub mod minimap;
+pub mod note_edit;
 pub mod options;
 
 // ---- constants ---------------------------------------------------------------
@@ -382,7 +384,7 @@ pub enum Color {
     Default,
     /// `"1"` to `"6"`: red, orange, yellow, green, cyan, purple.
     Preset(u8),
-    /// `"#rrggbb"` as `0xrrggbb`.
+    /// `"#rrggbb"`, or the short `"#rgb"`, as `0xrrggbb`.
     Hex(u32),
 }
 
@@ -392,12 +394,19 @@ impl Color {
             None | Some("") => Color::Default,
             Some(s) => {
                 if let Some(hex) = s.strip_prefix('#') {
-                    if hex.len() == 6 {
-                        if let Ok(v) = u32::from_str_radix(hex, 16) {
-                            return Color::Hex(v);
-                        }
+                    // Digits only: `from_str_radix` would take a sign.
+                    if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        return Color::Default;
                     }
-                    Color::Default
+                    match (hex.len(), u32::from_str_radix(hex, 16)) {
+                        (6, Ok(v)) => Color::Hex(v),
+                        // `#0f0` is `#00ff00` (1.15.1 draws the card green).
+                        (3, Ok(v)) => {
+                            let (r, g, b) = (v >> 8, v >> 4 & 0xf, v & 0xf);
+                            Color::Hex(0x11 * (r << 16 | g << 8 | b))
+                        }
+                        _ => Color::Default,
+                    }
                 } else {
                     match s.parse::<u8>() {
                         Ok(n @ 1..=6) => Color::Preset(n),
@@ -984,6 +993,9 @@ pub struct Scene {
     pending: Option<Canvas>,
     /// True when the canvas differs from what was last saved.
     dirty: bool,
+    /// A save landed between `begin` and `commit`: the file holds a state in
+    /// the middle of the operation, which may not be the one it ends in.
+    saved_midway: bool,
 }
 
 impl Scene {
@@ -995,6 +1007,7 @@ impl Scene {
             redo: Vec::new(),
             pending: None,
             dirty: false,
+            saved_midway: false,
         }
     }
 
@@ -1014,6 +1027,7 @@ impl Scene {
 
     pub fn mark_saved(&mut self) {
         self.dirty = false;
+        self.saved_midway = self.pending.as_ref().is_some_and(|b| *b != self.canvas);
     }
 
     /// Marks the canvas as needing a save without closing an undo step:
@@ -1032,9 +1046,12 @@ impl Scene {
     }
 
     /// Records the operation since `begin` as one undo step, if it changed
-    /// anything.
+    /// anything. One that came back to where it began has no step, and still
+    /// has to be saved when a save caught it on the way.
     pub fn commit(&mut self) {
+        let saved_midway = std::mem::take(&mut self.saved_midway);
         if let Some(before) = self.pending.take() {
+            self.dirty |= saved_midway;
             if before != self.canvas {
                 self.undo.push(before);
                 self.redo.clear();
@@ -1298,6 +1315,28 @@ impl Scene {
         for id in self.selection.edges.clone() {
             if let Some(e) = self.edge_mut(&id) {
                 e.color = value.clone();
+            }
+        }
+    }
+
+    /// Each selected object's id and the colour its file line holds, as it
+    /// is written there: what [`Self::set_colors`] puts back.
+    pub fn selection_colors(&self) -> Vec<(String, Option<String>)> {
+        let nodes = self.selection.nodes.iter();
+        let edges = self.selection.edges.iter();
+        nodes
+            .filter_map(|id| Some((id.clone(), self.node(id)?.color.clone())))
+            .chain(edges.filter_map(|id| Some((id.clone(), self.edge(id)?.color.clone()))))
+            .collect()
+    }
+
+    /// Gives each object named the colour beside it, byte for byte.
+    pub fn set_colors(&mut self, colors: &[(String, Option<String>)]) {
+        for (id, color) in colors {
+            if let Some(n) = self.node_mut(id) {
+                n.color = color.clone();
+            } else if let Some(e) = self.edge_mut(id) {
+                e.color = color.clone();
             }
         }
     }
@@ -1595,6 +1634,23 @@ impl Scene {
         if let Some(n) = self.node_mut(id).filter(|n| n.kind == NodeType::File) {
             n.file = Some(file.to_string());
             n.subpath = None;
+        }
+    }
+
+    /// The second half of *Swap file...* on an image card: the card shrinks
+    /// to the proportions of its new image, `image` in pixels, inside the box
+    /// it had (1.15.1, 2026-12-24: 260 by 195 became 260 by 65 for a 400 by
+    /// 100 image, 49 by 195 for a 100 by 400 one, 195 by 195 for a square).
+    /// The top left corner stays and the sides are whole units.
+    pub fn fit_to_image(&mut self, id: &str, image: (u32, u32)) {
+        let (w, h) = (f64::from(image.0), f64::from(image.1));
+        if w == 0.0 || h == 0.0 {
+            return;
+        }
+        if let Some(n) = self.node_mut(id).filter(|n| n.kind == NodeType::File) {
+            let scale = (n.width / w).min(n.height / h);
+            n.width = (w * scale).round().max(1.0);
+            n.height = (h * scale).round().max(1.0);
         }
     }
 

@@ -32,7 +32,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.8.1"
+version = "0.9.0"
 edition = "2021"
 rust-version = "1.95"
 repository = "https://github.com/ragtux/scoria"
@@ -82,15 +82,19 @@ uds_windows = "1.2"
 # Order-preserving map: Obsidian writes types.json in insertion order, so a
 # sorted map would rewrite the file on every save.
 indexmap = { version = "2", features = ["serde"] }
-walkdir = "2"
+walkdir = "3"
 tempfile = "3"
 rayon = "1"
 regex = "1"
+# The parser under `regex`, already in the tree through it: unlinked mentions
+# take its case folding and its word class so they match what the regex did.
+regex-syntax = "0.8"
 # Prism's patterns use lookahead and lookbehind, which `regex` has not got.
 # `fancy-regex` is pure Rust: it hands what it can to `regex` and backtracks
 # for the rest. Only `scoria-highlight` needs it.
 fancy-regex = "0.16"
-notify = "8"
+notify = "9"
+parking_lot = "0.12"
 # Pure Rust PDF rasterizer for the PDF view and `![[x.pdf]]` embeds. The default
 # features embed the 14 standard fonts and the CMaps, so a PDF without its own
 # fonts renders the same on every machine without touching system fonts.
@@ -109,7 +113,7 @@ ratex-katex-fonts = "0.1.15"
 # It stops at a scene (shapes, paths and text runs) that scoria-mermaid turns
 # into a drawing list the app paints with gpui. MIT, standard library only.
 # Pinned exactly: it is 0.x and its API moves between releases.
-limu = "=0.2.1"
+limu = "=0.2.2"
 # Already in the tree through krilla; scoria-mermaid shapes diagram text with
 # it to measure it as the browser's canvas does (HarfBuzz's own port).
 rustybuzz = "0.20"
@@ -117,6 +121,9 @@ rustybuzz = "0.20"
 # database prunes a face with no `m` glyph (every KaTeX size face) and cannot
 # tell the KaTeX italics from the uprights (no italic flag in the files).
 ab_glyph = "0.2"
+# Already in the tree through gpui's Linux renderer: shapes the graph
+# screenshot's labels with the system's fonts as fallback (scoria-export).
+cosmic-text = "0.19"
 # Already in the tree through gpui; crates/scoria/build.rs compiles the icon
 # and VERSIONINFO into scoria.exe with it, and does nothing off Windows.
 embed-resource = "3"
@@ -141,6 +148,11 @@ gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] 
 # whatever client the app sets, and the default one refuses every request. Scoria's client is
 # `crates/scoria/src/remote.rs`, over ureq.
 http_client = { package = "gpui_http_client", version = "=0.3.0" }
+# The accessibility tree's node type. Already in the tree through gpui, which re-exports the
+# role and the toggle but not `Node`: a text field's text run, its selection and a list's active
+# descendant are set on the raw node (`crates/scoria/src/a11y.rs`). Pinned to the version gpui
+# 0.3.0 resolves, since the two must be the same crate; move it with the gpui pin.
+accesskit = "=0.24.1"
 # Fetches remote images (`![alt](https://...)`) for gpui's `img()`: blocking, one thread per
 # request, rustls on ring with the webpki roots, so no system TLS library and no cmake.
 ureq = "3"
@@ -155,6 +167,11 @@ raw-window-handle = "0.6"
 smallvec = "1"
 x11rb = { version = "0.13", default-features = false }
 objc2 = "0.6"
+# The system trash on macOS and Windows (`crates/scoria-vault/src/system_trash.rs`):
+# NSFileManager's trashItemAtURL, and the `implement` macro for the sink that
+# watches the shell's delete. Both are the versions gpui's tree already has.
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
+windows-core = "0.62"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
 # Export to PDF writes its pages with krilla (MIT OR Apache-2.0): a pure Rust
 # PDF writer that embeds and subsets the fonts it is handed. `simple-text` is
@@ -192,7 +209,7 @@ cpal = "0.18"
 # file Chromium, and so Obsidian, keeps the added words in.
 spellbook = "0.4"
 md-5 = "0.11"
-oxideav-aac = "=0.1.7"
+oxideav-aac = "=0.2.0"
 symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4", "mp3", "pcm", "wav", "adpcm", "flac", "ogg", "vorbis", "mkv", "id3v2"] }
 opus-decoder = "0.1.1"
 

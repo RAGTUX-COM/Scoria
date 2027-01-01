@@ -1,0 +1,8 @@
+/ a comment
+t:([] sym:`AAPL`MSFT`GOOG; price:101.5 202.25 303.0; size:100 200 300)
+select avg price by sym from t where size > 150
+f:{[x;y] x + y * 2}
+f[3;4]
+til 10
+"a string"
+2024.01.15D10:00:00.000

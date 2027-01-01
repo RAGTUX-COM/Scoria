@@ -1,0 +1,17 @@
+/* a comment */
+* another comment;
+data work.class;
+  set sashelp.class;
+  where age > 12 and sex = 'F';
+  bmi = (weight / (height ** 2)) * 703;
+  format bmi 8.2;
+run;
+proc means data=work.class mean std;
+  var height weight;
+  class sex;
+run;
+%let name = World;
+%put Hello &name;
+proc sql;
+  select name, age from work.class order by age desc;
+quit;

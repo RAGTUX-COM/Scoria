@@ -1,0 +1,14 @@
+// a comment
+' another comment
+Rem and another
+Dim count As Integer = &hFF
+Var name As String = "World"
+#If DebugBuild Then
+  System.DebugLog("debug")
+#EndIf
+For i As Integer = 1 To 10
+  If i Mod 2 = 0 And i <> 4 Then
+    count = count + i
+  End If
+Next
+MessageBox("Hello " + name + ": " + Str(count))

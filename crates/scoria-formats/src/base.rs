@@ -190,8 +190,12 @@ pub struct View {
     pub filters: Option<Filter>,
     pub group_by: Option<GroupBy>,
     /// Values rather than strings: `groupOrder` may carry a `null`, which means
-    /// the files with no value for the grouped property.
-    pub group_order: Vec<Value>,
+    /// the files with no value for the grouped property. `None` is an absent
+    /// key, every group in the direction's order; `Some(vec![])` is
+    /// `groupOrder: []`, which shows **no group and no row** -- picking
+    /// *Manual* and *Hide all* both write exactly that (observed on 1.15.1,
+    /// `2026-12-24-bases-cell-escape.json`, s05).
+    pub group_order: Option<Vec<Value>>,
     /// The columns the view shows, in order. `None` is an absent key, which
     /// means the columns the rows imply; `Some(vec![])` is `order: []`, which
     /// means **no columns** — the properties panel's *Hide all* writes exactly
@@ -200,8 +204,10 @@ pub struct View {
     pub order: Option<Vec<String>>,
     pub sort: Vec<Sort>,
     pub limit: Option<u64>,
-    /// Property id to summary name, in file order.
-    pub summaries: IndexMap<String, String>,
+    /// Property id to summary name, in file order. `Some` of an empty map is
+    /// `summaries: {}`, which *Delete summary* leaves where the last entry was
+    /// (observed on 1.15.1, `2026-12-24-bases-cell-escape.json`, s06).
+    pub summaries: Option<IndexMap<String, String>>,
     /// Every key of the view that is not one of [`VIEW_FIELDS`], in file order.
     ///
     /// Unlike the top level, these are appended **last**, which is where every
@@ -341,14 +347,13 @@ impl View {
             name,
             filters: get("filters").map(Filter::parse).transpose()?,
             group_by,
-            group_order: get("groupOrder")
-                .and_then(|v| v.as_sequence())
-                .cloned()
-                .unwrap_or_default(),
+            group_order: get("groupOrder").and_then(|v| v.as_sequence()).cloned(),
             order: string_list(get("order")),
             sort,
             limit: get("limit").and_then(|v| v.as_u64()),
-            summaries: string_map(get("summaries")),
+            summaries: get("summaries")
+                .filter(|v| v.is_mapping())
+                .map(|v| string_map(Some(v))),
             preserved,
         })
     }
@@ -447,14 +452,29 @@ impl View {
         };
         push("filters", self.filters.is_some());
         push("groupBy", self.group_by.is_some());
-        push("groupOrder", !self.group_order.is_empty());
-        // Present when the key is, empty or not: `order: []` is a state.
+        // Present when the key is, empty or not: `groupOrder: []` and
+        // `order: []` are states.
+        push("groupOrder", self.group_order.is_some());
         push("order", self.order.is_some());
         push("sort", !self.sort.is_empty());
         push("limit", self.limit.is_some());
-        push("summaries", !self.summaries.is_empty());
+        push("summaries", self.summaries.is_some());
         keys.extend(self.preserved.keys().cloned());
         keys
+    }
+
+    /// Drops the `summaries` entries `gone` answers true for, and the key
+    /// with them when that empties it. A `summaries: {}` the file already
+    /// had, with nothing to drop, stays.
+    pub fn remove_summaries(&mut self, gone: impl Fn(&str) -> bool) {
+        let Some(map) = self.summaries.as_mut() else {
+            return;
+        };
+        let before = map.len();
+        map.retain(|k, _| !gone(k));
+        if map.is_empty() && before > 0 {
+            self.summaries = None;
+        }
     }
 }
 
@@ -571,7 +591,7 @@ impl View {
                     .as_ref()
                     .map(|g| pair_value(&g.property, g.direction.as_deref()))
                     .unwrap_or(Value::Null),
-                "groupOrder" => Value::Sequence(self.group_order.clone()),
+                "groupOrder" => Value::Sequence(self.group_order.clone().unwrap_or_default()),
                 // An empty one is emitted as the flow `[]`, which is what
                 // Obsidian wrote for *Hide all*.
                 "order" => Value::Sequence(
@@ -593,7 +613,7 @@ impl View {
                 // which is keyed by summary name and written as it is.
                 "summaries" => {
                     let mut m = serde_yaml::Mapping::new();
-                    for (k, v) in &self.summaries {
+                    for (k, v) in self.summaries.iter().flatten() {
                         m.insert(key(written_id(k)), Value::String(v.clone()));
                     }
                     Value::Mapping(m)
@@ -821,6 +841,11 @@ fn emit_sequence(items: &[Value], indent: usize, out: &mut String) {
                 out.push('\n');
                 emit_sequence(inner, indent + 2, out);
             }
+            // A null item is nothing after the dash and its space: the
+            // no-value group of a `groupOrder` was written `      - ` on
+            // 1.15.1. No run has shown a null under a key, which keeps the
+            // word.
+            Value::Null => out.push('\n'),
             scalar_value => {
                 out.push_str(&scalar(scalar_value));
                 out.push('\n');
@@ -1039,7 +1064,58 @@ newItemFolder: Notes
         let b =
             Base::from_yaml("views:\n  - type: table\n    name: V\n    groupOrder: [todo, null]\n")
                 .unwrap();
-        assert_eq!(b.views[0].group_order.len(), 2);
-        assert!(b.views[0].group_order[1].is_null());
+        let order = b.views[0].group_order.as_ref().unwrap();
+        assert_eq!(order.len(), 2);
+        assert!(order[1].is_null());
+    }
+
+    /// The bytes 1.15.1 wrote for *Show all* and for *Hide all*
+    /// (`2026-12-24-bases-cell-escape.json`, s05 `actions`), read and written
+    /// back unchanged.
+    #[test]
+    fn the_observed_group_orders_round_trip() {
+        let base = |order: &str| {
+            format!(
+                "filters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder:{order}\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n"
+            )
+        };
+        let all = base("\n      - doing\n      - done\n      - \n      - todo");
+        let read = Base::from_yaml(&all).unwrap();
+        assert!(read.views[0].group_order.as_ref().unwrap()[2].is_null());
+        assert_eq!(read.to_yaml(), all);
+
+        let none = base(" []");
+        let read = Base::from_yaml(&none).unwrap();
+        assert_eq!(read.views[0].group_order, Some(Vec::new()));
+        assert_eq!(read.to_yaml(), none);
+        // An absent key is the other state and stays absent.
+        let absent = none.replace("    groupOrder: []\n", "");
+        let read = Base::from_yaml(&absent).unwrap();
+        assert_eq!(read.views[0].group_order, None);
+        assert_eq!(read.to_yaml(), absent);
+    }
+
+    /// The empty maps *Delete summary* leaves (s06 `rows`), read and written
+    /// back; a base-level one a file carries is written first, see [`CONSUMED`].
+    #[test]
+    fn empty_summaries_round_trip_at_both_levels() {
+        let text = "summaries: {}\nfilters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n    summaries: {}\n    pluginKey: kept\n";
+        let b = Base::from_yaml(text).unwrap();
+        assert_eq!(b.to_yaml(), text);
+    }
+
+    #[test]
+    fn removing_a_views_summary_drops_the_key_it_empties_and_no_other() {
+        let mut b = Base::from_yaml(
+            "views:\n  - type: table\n    name: A\n    summaries:\n      price: Sum\n  - type: table\n    name: B\n    summaries: {}\n",
+        )
+        .unwrap();
+        for view in &mut b.views {
+            view.remove_summaries(|id| id == "price");
+        }
+        assert_eq!(
+            b.to_yaml(),
+            "views:\n  - type: table\n    name: A\n  - type: table\n    name: B\n    summaries: {}\n"
+        );
     }
 }

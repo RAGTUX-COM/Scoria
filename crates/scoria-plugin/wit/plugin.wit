@@ -63,6 +63,73 @@ interface data {
 interface workspace {
   notice: func(message: string);
 }
+/// A plugin's settings tab, as data the host draws with its own Settings
+/// controls: Obsidian's `PluginSettingTab` and `Setting`, where a plugin
+/// builds the tab's elements itself. The names are Obsidian's where the
+/// idea is the same (`display`, `setName`, `setDesc`, `setHeading`,
+/// `setDisabled`, `addToggle`, `addText`, `addTextArea`, `addDropdown`,
+/// `addSlider`, `addButton`). A plugin has a tab if its component exports
+/// this interface, and none if it does not.
+interface settings {
+  /// `addOption(value, display)`.
+  record dropdown-option { value: string, display: string }
+  /// `setValue` and `setPlaceholder` of a text field or a text area.
+  record text-component { value: string, placeholder: string }
+  record dropdown-component { options: list<dropdown-option>, value: string }
+  /// `setLimits(min, max, step)` and `setValue`.
+  record slider-component { min: f64, max: f64, step: f64, value: f64 }
+  /// `setButtonText`, `setCta` and `setWarning`.
+  record button-component { text: string, cta: bool, warning: bool }
+  variant control {
+    /// A row of text alone.
+    none,
+    toggle(bool),
+    text(text-component),
+    text-area(text-component),
+    dropdown(dropdown-component),
+    slider(slider-component),
+    button(button-component),
+  }
+  /// One row. `id` names the row's control to `change`: ASCII letters,
+  /// digits, `-` and `_`, unique in the tab; a row without a control needs
+  /// none. A heading is its name alone.
+  record setting {
+    id: string,
+    name: string,
+    desc: string,
+    heading: bool,
+    disabled: bool,
+    control: control,
+  }
+  /// What a control was set to: `onChange(value)`, or `onClick()`.
+  variant value {
+    toggle(bool),
+    /// Of a text field or a text area.
+    text(string),
+    /// The `value` of the option picked.
+    dropdown(string),
+    slider(f64),
+    click,
+  }
+  /// The tab's rows as they stand, top to bottom. Asked when Settings
+  /// opens and again after every `change`, so a row can depend on
+  /// another's value. `data.load` and the vault's reads
+  /// answer as the manifest grants; `data.save` and `vault.modify` do not.
+  display: func() -> list<setting>;
+  /// A control of the tab last displayed was used. The host has checked
+  /// that the row exists, is not disabled and can hold the value. Runs
+  /// under a command's time limit: what it saves with `data.save` is
+  /// written when it returns `ok`. The vault is read as the manifest
+  /// grants; `vault.modify` is a command's and is not answered.
+  change: func(id: string, value: value) -> result<_, string>;
+}
+/// The world of a plugin with a settings tab: everything `plugin` has, and
+/// the tab. The host looks the export up in the component, so one built for
+/// `plugin` alone still loads and has no tab.
+world plugin-settings {
+  include plugin;
+  export settings;
+}
 world plugin {
   use types.{command};
   import vault;
@@ -78,4 +145,223 @@ world plugin {
   /// place, or an error to show with the block's source. The source has `\n`
   /// endings and no final newline; no vault call is answered while it runs.
   export process: func(language: string, source: string, source-path: string) -> result<string, string>;
+}
+/// Vault and metadata events, under Obsidian's names: `vault.on('create' |
+/// 'modify' | 'delete' | 'rename')` and `metadataCache.on('changed' |
+/// 'deleted' | 'resolve' | 'resolved')`. A plugin hears the events its
+/// manifest lists under `scoria.events`, and only if it exports this
+/// interface; a plugin that lists none is never called.
+interface events {
+  /// A file that moved: where it is now, and where it was.
+  record renamed { path: string, old-path: string }
+  variant event {
+    /// A file came into the vault.
+    create(string),
+    /// A file's bytes changed.
+    modify(string),
+    /// A file left the vault.
+    delete(string),
+    /// A file was renamed or moved by Scoria.
+    rename(renamed),
+    /// A note was indexed again: `metadata.file` answers with the new record.
+    changed(string),
+    /// A note left the metadata cache.
+    deleted(string),
+    /// A note's links were resolved again.
+    resolve(string),
+    /// Every pending link has been resolved: the cache is whole.
+    resolved,
+    /// Events were lost: more waited than the host keeps, or the handler's
+    /// last call trapped or ran out of time with its batch. Whatever the
+    /// plugin keeps from events is to be made again from `vault` and
+    /// `metadata`. First in its batch; not one a manifest lists, every
+    /// handler is given it.
+    rescan,
+  }
+  /// What happened since the last call, oldest first. An event that only
+  /// repeats the one waiting before it about the same file is left out, so
+  /// the last one about a file is what last happened to it. The metadata
+  /// cache already holds every change named.
+  /// The host calls as a command's `run` does: `vault`, `metadata`, `data`
+  /// and `workspace` answer by the manifest's grants, changes are made when
+  /// the handler returns, and an error or a trap changes nothing.
+  handle: func(batch: list<event>) -> result<_, string>;
+}
+/// The world of a plugin that handles events: everything `plugin` has, and
+/// the handler. The host asks for the export only of a plugin whose manifest
+/// lists events, so a component built for `plugin` alone still loads.
+world plugin-events {
+  include plugin;
+  export events;
+}
+/// The world of a plugin with both: everything `plugin` has, the handler and
+/// the tab. A guest's bindings are made for one world, so a plugin that wants
+/// the two optional exports names this one; to the host it is a component
+/// with each of them, looked up as in the two worlds above.
+world plugin-events-settings {
+  include plugin;
+  export events;
+  export settings;
+}
+/// Rows a plugin adds to Scoria's context menus, as data the host draws in
+/// its own menu: Obsidian's `workspace.on('file-menu')` and
+/// `workspace.on('editor-menu')`, where a plugin is handed the `Menu` and
+/// calls `addItem`. The names are Obsidian's `MenuItem` where the idea is
+/// the same (`setTitle`, `setIcon`, `setSection`, `setDisabled`,
+/// `setChecked`, `onClick`). A plugin is asked if its component exports
+/// this interface, and only about a menu opened on something its manifest
+/// lets it read.
+interface menus {
+  /// A file or a folder of the vault, by its vault path.
+  record file-target { path: string, folder: bool }
+  /// The note an editor holds and its selection as it was before the right
+  /// click, which may since have moved the caret: the selected text, and
+  /// where it is as byte offsets into the note's text as `vault.read` gives
+  /// it (`from` equals `to` with nothing selected, at the caret). `click` is
+  /// told the same.
+  record editor-target { path: string, selection: string, %from: u64, to: u64 }
+  /// What a menu was opened on.
+  variant target {
+    /// `file-menu`: a right click on a file or folder of the Files view,
+    /// on a link to a file, or the view header's and a tab's menu.
+    file(file-target),
+    /// `editor-menu`: a right click in a note's text, or the caret's menu.
+    editor(editor-target),
+  }
+  /// One row. `id` names it to `click`: ASCII letters, digits, `-` and
+  /// `_`, unique among the plugin's rows of the menu. `icon` is a Lucide
+  /// icon's name, drawn when Scoria bundles that icon; `section` is
+  /// `MenuItem.setSection`'s name, empty for none, and says where in the
+  /// menu the row goes, as it does in Obsidian.
+  record menu-item {
+    id: string,
+    title: string,
+    icon: string,
+    section: string,
+    disabled: bool,
+    checked: bool,
+  }
+  /// The rows to add to a menu as it opens, asked under a check's short
+  /// time limit; empty to add none. `vault`, `metadata` and `data.load`
+  /// answer as the manifest grants; nothing may be changed.
+  items: func(target: target) -> list<menu-item>;
+  /// A row this plugin added was clicked: `onClick`. The host has checked
+  /// that the row was in the plugin's answer for this menu and is not
+  /// disabled. Runs as a command's `run` does.
+  click: func(target: target, id: string) -> result<_, string>;
+}
+/// The world of a plugin that adds rows to menus: everything `plugin` has,
+/// and the rows. The host looks the export up in the component, so one
+/// built for `plugin` alone still loads and adds none. A plugin that also
+/// wants events, a tab or a suggest modal writes a world of its own that
+/// includes this package's `plugin` and exports each interface it has; the
+/// host cannot tell it from a world written here.
+world plugin-menus {
+  include plugin;
+  export menus;
+}
+/// A list to choose one item from, which a command or a menu row opens and
+/// Scoria draws in its own chooser: Obsidian's `FuzzySuggestModal`, whose
+/// `getItems` is the list given whole and whose `getItemText` is each
+/// item's `text`, matched as the user types the way Scoria's other
+/// choosers match. The choice comes back to `suggest-handler.choose`.
+interface suggest {
+  /// One item: `id` names it to `choose`, `text` is what the row reads.
+  record suggestion { id: string, text: string }
+  record suggest-modal {
+    /// The plugin's name for the modal, told back with the choice: ASCII
+    /// letters, digits, `-` and `_`.
+    id: string,
+    /// `setPlaceholder`.
+    placeholder: string,
+    /// `emptyStateText`: what the list says when nothing matches.
+    empty-state-text: string,
+    items: list<suggestion>,
+  }
+  /// Opens `modal` when the call returns `ok`, one per call. Answered in a
+  /// command's `run`, a menu row's `click` and a choice's `choose`, and
+  /// only by a component that exports `suggest-handler`.
+  open: func(modal: suggest-modal) -> result<_, string>;
+}
+/// Told what was chosen in a suggest modal the plugin opened.
+interface suggest-handler {
+  /// `onChooseItem`: the modal's `id` and the chosen item's. The host has
+  /// checked that the modal is the one open and that it listed the item.
+  /// Runs as a command's `run` does, and may open another modal.
+  choose: func(modal: string, item: string) -> result<_, string>;
+}
+/// The world of a plugin that opens suggest modals: everything `plugin`
+/// has, the import that opens one and the export told the choice.
+world plugin-suggest {
+  include plugin;
+  import suggest;
+  export suggest-handler;
+}
+/// Workspace events, under Obsidian's names: `workspace.on('file-open')` and
+/// `workspace.on('active-leaf-change')`. An interface of their own beside
+/// `events`, whose variant a component built against it has by heart: a case
+/// more there would stop every such component loading. A plugin hears the
+/// ones its manifest lists under `scoria.events` beside the vault's, and
+/// only if it exports this interface.
+interface workspace-events {
+  /// What Obsidian's `WorkspaceLeaf` tells: `view.getViewType()` (`markdown`,
+  /// `canvas`, `bases`, `pdf`, `image`, `audio`, `video`, `graph`,
+  /// `localgraph`, `release-notes`, `empty`, and `backlink`,
+  /// `outgoing-link`, `outline` or `file-properties` for such a pane opened
+  /// as a tab) and `view.file`'s path, none for a view without a file.
+  record leaf { view-type: string, file: option<string> }
+  variant workspace-event {
+    /// The active tab shows another file, or none: `file-open(file | null)`.
+    file-open(option<string>),
+    /// Another tab is the active one, or the active tab has another view:
+    /// `active-leaf-change(leaf | null)`.
+    active-leaf-change(option<leaf>),
+    /// Events were lost, as `events`' `rescan` says of the vault's: what the
+    /// plugin last heard of the active leaf may no longer be so, until the
+    /// next event says what is. First in its batch, and nothing from before
+    /// the loss comes after it; not one a manifest lists.
+    rescan,
+  }
+  /// What happened since the last call, oldest first and none left out.
+  /// Called as `events.handle` is, under the same time limit and the same
+  /// three strikes; a batch is of one of the two interfaces, and the calls
+  /// come in the order things happened across both. Under `readActiveNote`
+  /// alone only the events naming the note that is active as the call is
+  /// made, and those naming no file, are handed over.
+  handle: func(batch: list<workspace-event>) -> result<_, string>;
+}
+/// The world of a plugin that handles workspace events: everything `plugin`
+/// has, and the handler. The host asks for the export only of a plugin whose
+/// manifest lists `file-open` or `active-leaf-change`.
+world plugin-workspace-events {
+  include plugin;
+  export workspace-events;
+}
+/// Links a plugin answers: Obsidian's `registerObsidianProtocolHandler`,
+/// which gives a plugin `obsidian://<action>?key=value`. The actions are the
+/// ones the manifest lists under `scoria.protocolHandlers`, and a plugin
+/// that lists any exports this interface. A link comes from outside Scoria,
+/// from a web page or another program, so nothing in it is to be trusted:
+/// the person is asked before the plugin is called.
+interface protocol-handler {
+  /// A link `obsidian://<action>?<params>` or `scoria://<action>?<params>`
+  /// was opened, `action` in lower case and one the manifest lists. `params`
+  /// are the link's parameters in the order written, each key and value
+  /// percent-decoded, a key without `=` with an empty value, and a key
+  /// written twice listed twice; `action` is not among them, where
+  /// Obsidian's `ObsidianProtocolData` has it as one more key. At most 64
+  /// of them, a key within 256 bytes, all within 64 KiB together, and no
+  /// NUL: a link past that is refused and the plugin not called.
+  /// Runs as a command's `run` does, under its time limit: `vault`,
+  /// `metadata`, `data` and `workspace` answer by the manifest's grants,
+  /// changes are made when the handler returns `ok`, and an error or a trap
+  /// changes nothing. No suggest modal is opened from here.
+  handle: func(action: string, params: list<tuple<string, string>>) -> result<_, string>;
+}
+/// The world of a plugin that answers links: everything `plugin` has, and
+/// the handler. The host asks for the export only of a plugin whose manifest
+/// lists an action under `protocolHandlers`.
+world plugin-protocol-handler {
+  include plugin;
+  export protocol-handler;
 }

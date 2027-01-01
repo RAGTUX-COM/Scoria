@@ -1,0 +1,10 @@
+// a comment
+import { Logger } from "logging";
+export public class Greeter<T> implements Named {
+    @Final private name: string = 'world';
+    public constructor(name: string) { this.name = name; }
+    public greet(): string {
+        return `Hello ${this.name}`;
+    }
+}
+let count: int = 0x1F;

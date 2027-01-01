@@ -23,6 +23,17 @@
 // `regex` after `javascript` without the loader's re-load gives. With that
 // order Prism reproduces every Obsidian sample byte for byte.
 //
+// Within that, two components sit elsewhere in Obsidian 1.15.1's copy, as
+// `tools/obsidian-probe/results/2026-12-24-js-templates.json` shows:
+// `typescript` loads before `js-templates`, so TypeScript (and TSX, which
+// takes TypeScript's template string) keeps the plain template string and
+// highlights no tagged template; and `markdown` loads after it, so
+// JavaScript has no `md`/`markdown` template and GraphQL, which has to load
+// before `js-templates` for `gql` to have one, has no Markdown in its
+// descriptions. Prism's own loader orders them the other way and would
+// re-load what depends on them, so the loader's order is taken, those two
+// are moved, and the components are required one by one in that order.
+//
 // Prism is MIT-licensed (https://github.com/PrismJS/prism); each generated
 // file names the components it was ported from.
 
@@ -39,12 +50,21 @@ const PRISM_VERSION = require(path.join(pkg, 'package.json')).version;
 // ---- load Prism as Obsidian does ------------------------------------------
 
 const Prism = require(path.join(pkg, 'prism.js'));
-const loadLanguages = require(path.join(pkg, 'components', 'index.js'));
+const getLoader = require(path.join(pkg, 'dependencies.js'));
 const components = require(path.join(pkg, 'components.json')).languages;
 const CORE = ['markup', 'css', 'clike', 'javascript'];
-loadLanguages(
-	Object.keys(components).filter((k) => k !== 'meta' && !CORE.includes(k) && k !== 'regex')
-);
+const loadOrder = [];
+getLoader(
+	require(path.join(pkg, 'components.js')),
+	Object.keys(components).filter((k) => k !== 'meta' && !CORE.includes(k) && k !== 'regex'),
+	Object.keys(Prism.languages)
+).load((id) => loadOrder.push(id));
+// `typescript` just before `js-templates`, `markdown` just after it.
+for (const [id, offset] of [['typescript', 0], ['markdown', 1]]) {
+	loadOrder.splice(loadOrder.indexOf(id), 1);
+	loadOrder.splice(loadOrder.indexOf('js-templates') + offset, 0, id);
+}
+for (const id of loadOrder) require(path.join(pkg, 'components', 'prism-' + id + '.js'));
 require(path.join(pkg, 'components', 'prism-regex.js'));
 
 // ---- what to port ---------------------------------------------------------
@@ -145,6 +165,113 @@ const PORT = [
 	'wasm',
 	'apacheconf',
 	'systemd',
+	// The long tail: the rest of the names the Obsidian probe saw
+	// highlighted.
+	'abap',
+	'actionscript',
+	'ada',
+	'apl',
+	'applescript',
+	'asm6502',
+	'autohotkey',
+	'autoit',
+	'basic',
+	'bison',
+	'brainfuck',
+	'bro',
+	'csp',
+	'dns-zone-file',
+	'ebnf',
+	'eiffel',
+	'excel-formula',
+	'gherkin',
+	'gml',
+	'haxe',
+	'hlsl',
+	'hpkp',
+	'hsts',
+	'ichigojam',
+	'icon',
+	'inform7',
+	'io',
+	'j',
+	'jolie',
+	'jq',
+	'jsonp',
+	'jsstacktrace',
+	'keyman',
+	'lilypond',
+	'livescript',
+	'llvm',
+	'lolcode',
+	'mel',
+	'mizar',
+	'mongodb',
+	'monkey',
+	'moonscript',
+	'n1ql',
+	'n4js',
+	'nand2tetris-hdl',
+	'neon',
+	'nsis',
+	'opencl',
+	'oz',
+	'parigp',
+	'parser',
+	'pascaligo',
+	'pcaxis',
+	'peoplecode',
+	'plsql',
+	'powerquery',
+	'processing',
+	'pug',
+	'puppet',
+	'pure',
+	'purebasic',
+	'purescript',
+	'q',
+	'qml',
+	'qore',
+	'reason',
+	'renpy',
+	'rip',
+	'roboconf',
+	'sas',
+	'smalltalk',
+	'solution-file',
+	'sparql',
+	'splunk-spl',
+	'sqf',
+	'stan',
+	'stylus',
+	'tap',
+	'textile',
+	'unrealscript',
+	'vala',
+	'visual-basic',
+	'wiki',
+	'xojo',
+	'yang',
+	// `xquery`, whose `after-tokenize` hook (JSX's walk, three ways
+	// different) is ported by hand in `hooks.rs`.
+	'xquery',
+	// The languages that stand on `markup-templating`: a template's islands
+	// are swapped for placeholders, the rest is tokenized as markup, and the
+	// islands go back in as tokens of the language. The patterns each hook
+	// swaps out are read off the hooks themselves below and written to
+	// `templating.rs`; `hooks.rs` runs them.
+	'django',
+	'ejs',
+	'erb',
+	'etlua',
+	'ftl',
+	'handlebars',
+	'latte',
+	'liquid',
+	'smarty',
+	'soy',
+	'tt2',
+	'twig',
 ];
 
 const modName = (id) => id.replace(/-/g, '_');
@@ -350,9 +477,24 @@ function canonical(obj) {
 	return obj;
 }
 
+// Set while a grammar that is a deep copy of another is claimed (XQuery's
+// `extend('markup')`, Latte's markup): see `sameGrammar` below. Only the
+// languages ported since the copies were noticed share, so every file
+// written before stays byte for byte as it was.
+let sharing = false;
+const SHARING = new Set(['xquery', 'django', 'ejs', 'erb', 'etlua', 'ftl', 'handlebars', 'latte', 'liquid', 'smarty', 'soy', 'tt2', 'twig']);
+
 function claim(obj, mod, name) {
 	obj = canonical(obj);
 	if (owner.has(obj)) return;
+	if (sharing) {
+		for (const [g, o] of owner) {
+			if (sameGrammar(obj, g)) {
+				owner.set(obj, o);
+				return;
+			}
+		}
+	}
 	const file = files.get(mod);
 	let unique = name;
 	for (let n = 2; file.names.has(unique); n++) unique = name + '_' + n;
@@ -387,7 +529,80 @@ for (const id of PORT) {
 	owner.set(grammar, { mod, name });
 }
 for (const id of PORT) {
+	sharing = SHARING.has(id);
 	visit(Prism.languages[id], modName(id), constName(id));
+	sharing = false;
+}
+
+// ---- the markup-templating hooks ------------------------------------------
+
+// Every `before-tokenize` hook that calls `buildPlaceholders` is keyed on
+// `env.language`, the name the block was asked for, not the grammar: `jinja2`
+// has a hook of its own, while `eta`, `hbs` and `mustache` name a templating
+// grammar and have none. So each name `Prism.languages` holds is run through
+// the hooks once with a `code` that records the pattern `replace` is called
+// with, and a name counts when the hook left a `tokenStack` behind. The
+// grammar the hook switched to is kept too: markup for all but `latte`, which
+// tokenizes the rest with a markup of its own.
+class RecordingCode extends String {
+	replace(pattern, fn) {
+		this.pattern = pattern;
+		return String.prototype.replace.call(String(this), pattern, fn);
+	}
+}
+const templating = [];
+for (const name of Object.keys(Prism.languages).sort()) {
+	const grammar = Prism.languages[name];
+	if (!grammar || typeof grammar !== 'object') continue;
+	// PHP's hook only runs on code holding a `<?`.
+	const code = new RecordingCode('<?');
+	const env = { code, grammar, language: name };
+	Prism.hooks.run('before-tokenize', env);
+	if (!env.tokenStack) continue;
+	if (!code.pattern) throw new Error(name + ' built placeholders without a pattern');
+	if (!PORT.includes(name) && !PORT.some((id) => Prism.languages[id] === grammar)) {
+		throw new Error(name + ' has a templating hook but its grammar is not ported');
+	}
+	templating.push({ name, pattern: code.pattern, markup: env.grammar, grammar });
+}
+// XQuery's grammar and Latte's markup are `extend('markup')`, a deep copy;
+// what they keep of markup unchanged — CSS and JavaScript under `<style>`
+// and `<script>`, the attribute values — is a copy of the same objects, so
+// a copy that matches an owned grammar entry for entry (the same RegExp
+// objects, flags and aliases) is written as a reference to it rather than
+// once more.
+function sameGrammar(a, b, seen = new Map()) {
+	a = canonical(a);
+	b = canonical(b);
+	if (a === b) return true;
+	if (seen.get(a) === b) return true;
+	seen.set(a, b);
+	const ea = entriesOf(a);
+	const eb = entriesOf(b);
+	if (ea.length !== eb.length || !!a.rest !== !!b.rest) return false;
+	if (a.rest && !sameGrammar(a.rest, b.rest, seen)) return false;
+	return ea.every(([k, v], i) => {
+		if (eb[i][0] !== k) return false;
+		const pa = patternsOf(v);
+		const pb = patternsOf(eb[i][1]);
+		return pa.length === pb.length && pa.every((x, j) => samePattern(x, pb[j], seen));
+	});
+}
+function samePattern(x, y, seen) {
+	if (x instanceof RegExp || y instanceof RegExp) return x === y;
+	if (x.pattern !== y.pattern || !!x.lookbehind !== !!y.lookbehind || !!x.greedy !== !!y.greedy) {
+		return false;
+	}
+	if (String([].concat(x.alias || [])) !== String([].concat(y.alias || []))) return false;
+	if (!x.inside || !y.inside) return !x.inside && !y.inside;
+	return sameGrammar(x.inside, y.inside, seen);
+}
+for (const t of templating) {
+	if (t.markup !== Prism.languages.markup) {
+		sharing = true;
+		claim(t.markup, owner.get(t.grammar).mod, constName(t.name) + '_MARKUP');
+		sharing = false;
+	}
 }
 
 function ref(obj, fromMod) {
@@ -552,7 +767,123 @@ for (const id of Object.keys(HAND_PORTED)) {
 	table.push([id, aliasesOf(id), HAND_PORTED[id]]);
 }
 table.sort((a, b) => (a[0] < b[0] ? -1 : 1));
-const mods = [...new Set(['clike', 'data', 'scripting', 'web'].concat([...files.keys()]))].sort();
+const mods = [
+	...new Set(
+		['clike', 'data', 'js_templates', 'scripting', 'templating', 'web'].concat([...files.keys()])
+	),
+].sort();
+
+// ---- the js-templates hook --------------------------------------------------
+
+// `prism-js-templates.js` gives JavaScript's `template-string` one pattern
+// per tag, whose body is an `embedded-code` token aliased with the
+// language, and an `after-tokenize` hook that tokenizes that body in the
+// language with each `${…}` swapped for a placeholder and put back as an
+// `interpolation` token. What the hook works with is local to its closure:
+// the names it runs for, and the two grammars it builds from JavaScript's
+// interpolation, one to find the `${…}`s and one to split off their
+// punctuation. The names are read off the hook by running every
+// `after-tokenize` hook on a made-up `template-string` under each name and
+// seeing whether its body was replaced; the grammars are built the way the
+// hook builds them, from the same objects.
+const vanillaTemplate = [].concat(Prism.languages.javascript['template-string']).find(
+	(p) => !p.inside['embedded-code']
+);
+const interpolationObject = vanillaTemplate.inside.interpolation;
+const jsTemplatesNames = Object.keys(Prism.languages)
+	.filter((name) => {
+		if (typeof Prism.languages[name] !== 'object') return false;
+		const body = new Prism.Token('embedded-code', 'a', 'css', 'a');
+		const tokens = [
+			new Prism.Token('template-string', [
+				new Prism.Token('template-punctuation', '`', 'string', '`'),
+				body,
+				new Prism.Token('template-punctuation', '`', 'string', '`'),
+			]),
+		];
+		Prism.hooks.run('after-tokenize', { code: '`a`', grammar: Prism.languages[name], language: name, tokens });
+		return tokens[0].content[1] !== body;
+	})
+	.sort();
+const findInterpolation = {
+	interpolation: { pattern: RegExp(interpolationObject.pattern.source), lookbehind: true },
+};
+const splitInterpolation = {
+	'interpolation-punctuation': interpolationObject.inside['interpolation-punctuation'],
+};
+{
+	const used = new Set();
+	const statics = [
+		'/// What finds the `${…}`s in a tagged template\'s body: JavaScript\'s\n' +
+			'/// interpolation pattern, with its lookbehind and nothing inside.\n' +
+			grammarRust(findInterpolation, 'FIND_INTERPOLATION', 'js_templates', true, used),
+		'/// What splits one `${…}` into its punctuation and the expression\n' +
+			'/// between, which is JavaScript.\n' +
+			grammarRust(splitInterpolation, 'SPLIT_INTERPOLATION', 'js_templates', true, used),
+	].join('\n');
+	const imports = ['e', 'p', 'pa', 'pai', 'pf', 'pi'].filter((x) => used.has(x))
+		.concat(['GR', 'LB'].filter((x) => used.has(x)))
+		.concat(['Grammar'])
+		.sort(sortImports);
+	const alias = [].concat(interpolationObject.alias || []);
+	fs.writeFileSync(
+		path.join(outDir, 'js_templates.rs'),
+		`//! What the \`js-templates\` hook works with, read off Prism ${PRISM_VERSION}'s
+//! \`prism-js-templates.js\` by \`tools/prism-port/port.js\`; re-run it rather
+//! than editing this file. \`crate::hooks\` runs the hook.
+
+use crate::grammar::{${imports.join(', ')}};
+
+/// The names a block may ask for that run the hook, sorted. Keyed on the
+/// name, as Prism keys it.
+pub static LANGUAGES: &[&str] = &[${jsTemplatesNames.map((n) => JSON.stringify(n)).join(', ')}];
+
+/// The alias of the \`interpolation\` token the hook puts back.
+pub static INTERPOLATION_ALIAS: &[&str] = &[${alias.map((a) => JSON.stringify(a)).join(', ')}];
+
+${statics}`
+	);
+}
+
+fs.writeFileSync(
+	path.join(outDir, 'templating.rs'),
+	`//! What each \`markup-templating\` hook swaps out, read off Prism ${PRISM_VERSION}'s
+//! own hooks by \`tools/prism-port/port.js\`; re-run it rather than editing
+//! this file. \`crate::hooks\` runs them.
+
+use crate::grammar::Grammar;
+
+/// One name's \`before-tokenize\` hook: the islands \`pattern\` matches are
+/// swapped for placeholders named after \`language\`, the code is tokenized
+/// as \`markup\`, and each island goes back in as a \`language\` token holding
+/// it tokenized as \`grammar\`. Keyed on the name a block asks for, as Prism
+/// keys the hooks: \`jinja2\` has one of its own, \`hbs\` and \`eta\` none.
+pub struct Placeholders {
+    pub language: &'static str,
+    /// The island token's alias, \`language-\` and the name.
+    pub alias: &'static [&'static str],
+    pub pattern: &'static [&'static str],
+    pub markup: &'static Grammar,
+    pub grammar: &'static Grammar,
+}
+
+/// Every name with a \`markup-templating\` hook, sorted.
+pub static PLACEHOLDERS: &[Placeholders] = &[
+${templating
+	.map(
+		(t) =>
+			'    Placeholders {\n' +
+			'        language: ' + JSON.stringify(t.name) + ',\n' +
+			'        alias: &[' + JSON.stringify('language-' + t.name) + '],\n' +
+			'        pattern: &[' + pieces(translate(t.pattern)).map(raw).join(', ') + '],\n' +
+			'        markup: ' + ref(t.markup, 'templating') + ',\n' +
+			'        grammar: ' + ref(t.grammar, 'templating') + ',\n' +
+			'    },'
+	)
+	.join('\n')}
+];
+`
+);
 fs.writeFileSync(
 	path.join(outDir, 'mod.rs'),
 	`//! The ported Prism grammars, and the names a fence's info string may use.
@@ -655,13 +986,18 @@ function tokenize(code, language) {
 	return env.tokens;
 }
 
+// `<name>.txt` is a language's sample; `<name>.<variant>.txt` is one more
+// for the same name, kept under its whole stem (`js.templates`). The name is
+// the one a fence writes, so an alias may have samples of its own: a hook is
+// keyed on it.
 const sampleDir = path.join(__dirname, 'samples');
 const corpus = {};
 for (const file of fs.readdirSync(sampleDir).sort()) {
-	const lang = file.replace(/\.txt$/, '');
+	const key = file.replace(/\.txt$/, '');
+	const lang = key.split('.')[0];
 	if (!Prism.languages[lang]) throw new Error('sample for unknown language ' + lang);
 	const source = fs.readFileSync(path.join(sampleDir, file), 'utf8').replace(/\r\n/g, '\n');
-	corpus[lang] = { source, html: html(tokenize(source, lang), lang) };
+	corpus[key] = { source, html: html(tokenize(source, lang), lang) };
 }
 fs.writeFileSync(
 	path.join(crate, 'tests', 'corpus', 'prism-' + PRISM_VERSION + '.json'),

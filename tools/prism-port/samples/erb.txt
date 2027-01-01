@@ -1,0 +1,18 @@
+<%# An ERB view %>
+<h1><%= @post.title.upcase %></h1>
+<% if @post.published? && current_user %>
+  <p class="meta">By <%= link_to @post.author.name, author_path(@post.author) %></p>
+<% else %>
+  <p>Draft: <%= "not yet" %>, <%= 42 * 2 %> words</p>
+<% end %>
+<ul>
+<% @post.tags.each do |tag| %>
+  <li><%= tag.name %></li>
+<% end %>
+</ul>
+<%= render partial: 'comments', locals: { comments: @post.comments } %>
+<%
+=begin
+a block comment
+=end
+%>

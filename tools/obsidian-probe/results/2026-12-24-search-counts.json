@@ -1,0 +1,2684 @@
+{
+ "run": {
+  "startedAt": "2026-12-24T08:51:34.788Z",
+  "steps": {
+   "s00-context": {
+    "ok": true,
+    "ms": 2,
+    "version": "1.15.1",
+    "files": [
+     "Alpha.md",
+     "Canvas/Needle board.canvas",
+     "Echo/Echo echo.md",
+     "Empty.md",
+     "Folder/Path only.md",
+     "Needle name.md",
+     "Overlap.md"
+    ]
+   },
+   "s01-queries": {
+    "ok": true,
+    "ms": 50057,
+    "queries": {
+     "needle": {
+      "query": "needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "11 results",
+      "matchCount": 11,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "8",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "One needle here.",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Two needle and needle.",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "Three needle needle needle.",
+          "marks": [
+           "needle",
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "## Section needle",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Under the section, needle once more.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": [
+         {
+          "text": "needle and needle",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": "1",
+        "path": "Needle name.md",
+        "matches": [
+         {
+          "text": "A needle inside the named note.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           4,
+           10
+          ],
+          [
+           21,
+           27
+          ],
+          [
+           32,
+           38
+          ],
+          [
+           46,
+           52
+          ],
+          [
+           53,
+           59
+          ],
+          [
+           60,
+           66
+          ],
+          [
+           186,
+           192
+          ],
+          [
+           213,
+           219
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "canvas-c1": [
+          [
+           0,
+           6
+          ],
+          [
+           11,
+           17
+          ]
+         ],
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ],
+         "content": [
+          [
+           2,
+           8
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "case:Needle": {
+      "query": "Needle",
+      "matchingCase": true,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": []
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Needle name.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "\"needle needle\"": {
+      "query": "\"needle needle\"",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "1",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "Three needle needle needle.",
+          "marks": [
+           "needle needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           46,
+           59
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "line:(react next)": {
+      "query": "line:(react next)",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "4 results",
+      "matchCount": 4,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "4",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "react with next, then react and next again.",
+          "marks": [
+           "react",
+           "next",
+           "react",
+           "next"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           68,
+           73
+          ],
+          [
+           79,
+           83
+          ],
+          [
+           90,
+           95
+          ],
+          [
+           100,
+           104
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "react next": {
+      "query": "react next",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "4 results",
+      "matchCount": 4,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "4",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "react with next, then react and next again.",
+          "marks": [
+           "react",
+           "next",
+           "react",
+           "next"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           68,
+           73
+          ],
+          [
+           79,
+           83
+          ],
+          [
+           90,
+           95
+          ],
+          [
+           100,
+           104
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "react OR next": {
+      "query": "react OR next",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "4 results",
+      "matchCount": 4,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "4",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "react with next, then react and next again.",
+          "marks": [
+           "react",
+           "next",
+           "react",
+           "next"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           68,
+           73
+          ],
+          [
+           79,
+           83
+          ],
+          [
+           90,
+           95
+          ],
+          [
+           100,
+           104
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "section:(section needle)": {
+      "query": "section:(section needle)",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "4 results",
+      "matchCount": 4,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "4",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "## Section needle",
+          "marks": [
+           "Section",
+           "needle"
+          ]
+         },
+         {
+          "text": "Under the section, needle once more.",
+          "marks": [
+           "section",
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           178,
+           185
+          ],
+          [
+           186,
+           192
+          ],
+          [
+           204,
+           211
+          ],
+          [
+           213,
+           219
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "block:(needle)": {
+      "query": "block:(needle)",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "9 results",
+      "matchCount": 9,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "8",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "One needle here.",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Two needle and needle.",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "Three needle needle needle.",
+          "marks": [
+           "needle",
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "## Section needle",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Under the section, needle once more.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": [
+         {
+          "text": "needle and needle",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [],
+        "flair": "1",
+        "path": "Needle name.md",
+        "matches": [
+         {
+          "text": "A needle inside the named note.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           4,
+           10
+          ],
+          [
+           21,
+           27
+          ],
+          [
+           32,
+           38
+          ],
+          [
+           46,
+           52
+          ],
+          [
+           53,
+           59
+          ],
+          [
+           60,
+           66
+          ],
+          [
+           186,
+           192
+          ],
+          [
+           213,
+           219
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "canvas-c1": [
+          [
+           0,
+           6
+          ],
+          [
+           11,
+           17
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "content": [
+          [
+           2,
+           8
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "/PZ\\d\\d/": {
+      "query": "/PZ\\d\\d/",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "4 results",
+      "matchCount": 4,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "3",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "Codes PZ12 and PZ34 and PZ56.",
+          "marks": [
+           "PZ12",
+           "PZ34",
+           "PZ56"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Overlap",
+        "titleMarks": [],
+        "flair": "1",
+        "path": "Overlap.md",
+        "matches": [
+         {
+          "text": "Codes PZ12PZ34 touch.",
+          "marks": [
+           "PZ12PZ34"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           118,
+           122
+          ],
+          [
+           127,
+           131
+          ],
+          [
+           136,
+           140
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Overlap.md",
+        "result": {
+         "content": [
+          [
+           6,
+           14
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "tag:#probe": {
+      "query": "tag:#probe",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "2",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "Tagged #probe and again #probe.",
+          "marks": [
+           "#probe",
+           "#probe"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           149,
+           155
+          ],
+          [
+           166,
+           172
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "#probe": {
+      "query": "#probe",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "2",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "Tagged #probe and again #probe.",
+          "marks": [
+           "#probe",
+           "#probe"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           149,
+           155
+          ],
+          [
+           166,
+           172
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "path:folder": {
+      "query": "path:folder",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Folder/Path only.md",
+        "titleMarks": [
+         "Folder"
+        ],
+        "flair": "1",
+        "path": "Folder/Path only.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Folder/Path only.md",
+        "result": {
+         "filepath": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "path:alpha": {
+      "query": "path:alpha",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Alpha.md",
+        "titleMarks": [
+         "Alpha"
+        ],
+        "flair": "1",
+        "path": "Alpha.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "filepath": [
+          [
+           0,
+           5
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "file:path": {
+      "query": "file:path",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Path only",
+        "titleMarks": [
+         "Path"
+        ],
+        "flair": null,
+        "path": "Folder/Path only.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Folder/Path only.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           4
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "file:needle": {
+      "query": "file:needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": []
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Needle name.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "file:needle needle": {
+      "query": "file:needle needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "3 results",
+      "matchCount": 3,
+      "rows": [
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": [
+         {
+          "text": "needle and needle",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": "1",
+        "path": "Needle name.md",
+        "matches": [
+         {
+          "text": "A needle inside the named note.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "canvas-c1": [
+          [
+           0,
+           6
+          ],
+          [
+           11,
+           17
+          ]
+         ],
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ],
+         "content": [
+          [
+           2,
+           8
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "path:folder nothing": {
+      "query": "path:folder nothing",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Folder/Path only.md",
+        "titleMarks": [
+         "Folder"
+        ],
+        "flair": "2",
+        "path": "Folder/Path only.md",
+        "matches": [
+         {
+          "text": "Nothing to find here.",
+          "marks": [
+           "Nothing"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Folder/Path only.md",
+        "result": {
+         "filepath": [
+          [
+           0,
+           6
+          ]
+         ],
+         "content": [
+          [
+           0,
+           7
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "path:folder OR needle": {
+      "query": "path:folder OR needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "12 results",
+      "matchCount": 12,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "8",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "One needle here.",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Two needle and needle.",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "Three needle needle needle.",
+          "marks": [
+           "needle",
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "## Section needle",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Under the section, needle once more.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": [
+         {
+          "text": "needle and needle",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": "1",
+        "path": "Needle name.md",
+        "matches": [
+         {
+          "text": "A needle inside the named note.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Folder/Path only.md",
+        "titleMarks": [
+         "Folder"
+        ],
+        "flair": "1",
+        "path": "Folder/Path only.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           4,
+           10
+          ],
+          [
+           21,
+           27
+          ],
+          [
+           32,
+           38
+          ],
+          [
+           46,
+           52
+          ],
+          [
+           53,
+           59
+          ],
+          [
+           60,
+           66
+          ],
+          [
+           186,
+           192
+          ],
+          [
+           213,
+           219
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "canvas-c1": [
+          [
+           0,
+           6
+          ],
+          [
+           11,
+           17
+          ]
+         ],
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ],
+         "content": [
+          [
+           2,
+           8
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Folder/Path only.md",
+        "result": {
+         "filepath": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "-needle": {
+      "query": "-needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "0 results",
+      "matchCount": 0,
+      "rows": [
+       {
+        "title": "Echo echo",
+        "titleMarks": [],
+        "flair": null,
+        "path": "Echo/Echo echo.md",
+        "matches": []
+       },
+       {
+        "title": "Empty",
+        "titleMarks": [],
+        "flair": null,
+        "path": "Empty.md",
+        "matches": []
+       },
+       {
+        "title": "Overlap",
+        "titleMarks": [],
+        "flair": null,
+        "path": "Overlap.md",
+        "matches": []
+       },
+       {
+        "title": "Path only",
+        "titleMarks": [],
+        "flair": null,
+        "path": "Folder/Path only.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Echo/Echo echo.md",
+        "result": {}
+       },
+       {
+        "path": "Empty.md",
+        "result": {}
+       },
+       {
+        "path": "Overlap.md",
+        "result": {}
+       },
+       {
+        "path": "Folder/Path only.md",
+        "result": {}
+       }
+      ]
+     },
+     "nothing -needle": {
+      "query": "nothing -needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Path only",
+        "titleMarks": [],
+        "flair": "1",
+        "path": "Folder/Path only.md",
+        "matches": [
+         {
+          "text": "Nothing to find here.",
+          "marks": [
+           "Nothing"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Folder/Path only.md",
+        "result": {
+         "content": [
+          [
+           0,
+           7
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "content:needle": {
+      "query": "content:needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "9 results",
+      "matchCount": 9,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "8",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "One needle here.",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Two needle and needle.",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "Three needle needle needle.",
+          "marks": [
+           "needle",
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "## Section needle",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Under the section, needle once more.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": [
+         {
+          "text": "needle and needle",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [],
+        "flair": "1",
+        "path": "Needle name.md",
+        "matches": [
+         {
+          "text": "A needle inside the named note.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           4,
+           10
+          ],
+          [
+           21,
+           27
+          ],
+          [
+           32,
+           38
+          ],
+          [
+           46,
+           52
+          ],
+          [
+           53,
+           59
+          ],
+          [
+           60,
+           66
+          ],
+          [
+           186,
+           192
+          ],
+          [
+           213,
+           219
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "canvas-c1": [
+          [
+           0,
+           6
+          ],
+          [
+           11,
+           17
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "content": [
+          [
+           2,
+           8
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "name": {
+      "query": "name",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Needle name",
+        "titleMarks": [
+         "name"
+        ],
+        "flair": "1",
+        "path": "Needle name.md",
+        "matches": [
+         {
+          "text": "A needle inside the named note.",
+          "marks": [
+           "name"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Needle name.md",
+        "result": {
+         "filename": [
+          [
+           7,
+           11
+          ]
+         ],
+         "content": [
+          [
+           20,
+           24
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "task:needle": {
+      "query": "task:needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "0 results",
+      "matchCount": 0,
+      "rows": [],
+      "internals": []
+     },
+     "echo": {
+      "query": "echo",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "3 results",
+      "matchCount": 3,
+      "rows": [
+       {
+        "title": "Echo echo",
+        "titleMarks": [
+         "Echo",
+         "echo"
+        ],
+        "flair": "1",
+        "path": "Echo/Echo echo.md",
+        "matches": [
+         {
+          "text": "One echo in the text.",
+          "marks": [
+           "echo"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Echo/Echo echo.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           4
+          ],
+          [
+           5,
+           9
+          ]
+         ],
+         "content": [
+          [
+           4,
+           8
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "file:echo": {
+      "query": "file:echo",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Echo echo",
+        "titleMarks": [
+         "Echo",
+         "echo"
+        ],
+        "flair": null,
+        "path": "Echo/Echo echo.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Echo/Echo echo.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           4
+          ],
+          [
+           5,
+           9
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "path:echo": {
+      "query": "path:echo",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "3 results",
+      "matchCount": 3,
+      "rows": [
+       {
+        "title": "Echo/Echo echo.md",
+        "titleMarks": [
+         "Echo",
+         "Echo",
+         "echo"
+        ],
+        "flair": "3",
+        "path": "Echo/Echo echo.md",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Echo/Echo echo.md",
+        "result": {
+         "filepath": [
+          [
+           0,
+           4
+          ],
+          [
+           5,
+           9
+          ],
+          [
+           10,
+           14
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "path:echo echo": {
+      "query": "path:echo echo",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "8 results",
+      "matchCount": 8,
+      "rows": [
+       {
+        "title": "Echo/Echo echo.md",
+        "titleMarks": [
+         "Echo",
+         "Echo",
+         "echo"
+        ],
+        "flair": "6",
+        "path": "Echo/Echo echo.md",
+        "matches": [
+         {
+          "text": "One echo in the text.",
+          "marks": [
+           "echo"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Echo/Echo echo.md",
+        "result": {
+         "filepath": [
+          [
+           0,
+           4
+          ],
+          [
+           5,
+           9
+          ],
+          [
+           5,
+           9
+          ],
+          [
+           10,
+           14
+          ],
+          [
+           10,
+           14
+          ]
+         ],
+         "filename": [
+          [
+           0,
+           4
+          ],
+          [
+           5,
+           9
+          ]
+         ],
+         "content": [
+          [
+           4,
+           8
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "needle \"needle needle\"": {
+      "query": "needle \"needle needle\"",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "7 results",
+      "matchCount": 7,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "7",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "One needle here.",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Two needle and needle.",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "Three needle needle needle.",
+          "marks": [
+           "needle needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "## Section needle",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Under the section, needle once more.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           4,
+           10
+          ],
+          [
+           21,
+           27
+          ],
+          [
+           32,
+           38
+          ],
+          [
+           46,
+           59
+          ],
+          [
+           60,
+           66
+          ],
+          [
+           186,
+           192
+          ],
+          [
+           213,
+           219
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "needle need": {
+      "query": "needle need",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "11 results",
+      "matchCount": 11,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "8",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "One needle here.",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Two needle and needle.",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "Three needle needle needle.",
+          "marks": [
+           "needle",
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "## Section needle",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Under the section, needle once more.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": [
+         {
+          "text": "needle and needle",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": "1",
+        "path": "Needle name.md",
+        "matches": [
+         {
+          "text": "A needle inside the named note.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           4,
+           10
+          ],
+          [
+           21,
+           27
+          ],
+          [
+           32,
+           38
+          ],
+          [
+           46,
+           52
+          ],
+          [
+           53,
+           59
+          ],
+          [
+           60,
+           66
+          ],
+          [
+           186,
+           192
+          ],
+          [
+           213,
+           219
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "canvas-c1": [
+          [
+           0,
+           6
+          ],
+          [
+           11,
+           17
+          ]
+         ],
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ],
+         "content": [
+          [
+           2,
+           8
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "needle OR need": {
+      "query": "needle OR need",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "11 results",
+      "matchCount": 11,
+      "rows": [
+       {
+        "title": "Alpha",
+        "titleMarks": [],
+        "flair": "8",
+        "path": "Alpha.md",
+        "matches": [
+         {
+          "text": "One needle here.",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Two needle and needle.",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "Three needle needle needle.",
+          "marks": [
+           "needle",
+           "needle",
+           "needle"
+          ]
+         },
+         {
+          "text": "## Section needle",
+          "marks": [
+           "needle"
+          ]
+         },
+         {
+          "text": "Under the section, needle once more.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": [
+         {
+          "text": "needle and needle",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         }
+        ]
+       },
+       {
+        "title": "Needle name",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": "1",
+        "path": "Needle name.md",
+        "matches": [
+         {
+          "text": "A needle inside the named note.",
+          "marks": [
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Alpha.md",
+        "result": {
+         "content": [
+          [
+           4,
+           10
+          ],
+          [
+           21,
+           27
+          ],
+          [
+           32,
+           38
+          ],
+          [
+           46,
+           52
+          ],
+          [
+           53,
+           59
+          ],
+          [
+           60,
+           66
+          ],
+          [
+           186,
+           192
+          ],
+          [
+           213,
+           219
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "canvas-c1": [
+          [
+           0,
+           6
+          ],
+          [
+           11,
+           17
+          ]
+         ],
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       },
+       {
+        "path": "Needle name.md",
+        "result": {
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ],
+         "content": [
+          [
+           2,
+           8
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "/PZ\\d\\d/ touch": {
+      "query": "/PZ\\d\\d/ touch",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Overlap",
+        "titleMarks": [],
+        "flair": "2",
+        "path": "Overlap.md",
+        "matches": [
+         {
+          "text": "Codes PZ12PZ34 touch.",
+          "marks": [
+           "PZ12PZ34",
+           "touch"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Overlap.md",
+        "result": {
+         "content": [
+          [
+           6,
+           14
+          ],
+          [
+           15,
+           20
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "word": {
+      "query": "word",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Overlap",
+        "titleMarks": [],
+        "flair": "1",
+        "path": "Overlap.md",
+        "matches": [
+         {
+          "text": "wordword here.",
+          "marks": [
+           "wordword"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Overlap.md",
+        "result": {
+         "content": [
+          [
+           22,
+           30
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "wordword word": {
+      "query": "wordword word",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Overlap",
+        "titleMarks": [],
+        "flair": "1",
+        "path": "Overlap.md",
+        "matches": [
+         {
+          "text": "wordword here.",
+          "marks": [
+           "wordword"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Overlap.md",
+        "result": {
+         "content": [
+          [
+           22,
+           30
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "/(?:word)+/": {
+      "query": "/(?:word)+/",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Overlap",
+        "titleMarks": [],
+        "flair": "1",
+        "path": "Overlap.md",
+        "matches": [
+         {
+          "text": "wordword here.",
+          "marks": [
+           "wordword"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Overlap.md",
+        "result": {
+         "content": [
+          [
+           22,
+           30
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "path:canvas": {
+      "query": "path:canvas",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "2 results",
+      "matchCount": 2,
+      "rows": [
+       {
+        "title": "Canvas/Needle board.canvas",
+        "titleMarks": [
+         "Canvas",
+         "canvas"
+        ],
+        "flair": "2",
+        "path": "Canvas/Needle board.canvas",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "filepath": [
+          [
+           0,
+           6
+          ],
+          [
+           20,
+           26
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "path:canvas needle": {
+      "query": "path:canvas needle",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "Needle"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": [
+         {
+          "text": "needle and needle",
+          "marks": [
+           "needle",
+           "needle"
+          ]
+         }
+        ]
+       }
+      ],
+      "internals": [
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "canvas-c1": [
+          [
+           0,
+           6
+          ],
+          [
+           11,
+           17
+          ]
+         ],
+         "filename": [
+          [
+           0,
+           6
+          ]
+         ]
+        }
+       }
+      ]
+     },
+     "file:board": {
+      "query": "file:board",
+      "matchingCase": false,
+      "collapseAll": false,
+      "count": "1 result",
+      "matchCount": 1,
+      "rows": [
+       {
+        "title": "Needle board.canvas",
+        "titleMarks": [
+         "board"
+        ],
+        "flair": null,
+        "path": "Canvas/Needle board.canvas",
+        "matches": []
+       }
+      ],
+      "internals": [
+       {
+        "path": "Canvas/Needle board.canvas",
+        "result": {
+         "filename": [
+          [
+           7,
+           12
+          ]
+         ]
+        }
+       }
+      ]
+     }
+    }
+   },
+   "s02-collapsed": {
+    "ok": true,
+    "ms": 2705,
+    "collapsed": {
+     "query": "needle",
+     "matchingCase": false,
+     "collapseAll": true,
+     "count": "11 results",
+     "matchCount": 11,
+     "rows": [
+      {
+       "title": "Alpha",
+       "titleMarks": [],
+       "flair": "8",
+       "path": "Alpha.md",
+       "matches": []
+      },
+      {
+       "title": "Needle board.canvas",
+       "titleMarks": [
+        "Needle"
+       ],
+       "flair": null,
+       "path": "Canvas/Needle board.canvas",
+       "matches": []
+      },
+      {
+       "title": "Needle name",
+       "titleMarks": [
+        "Needle"
+       ],
+       "flair": "1",
+       "path": "Needle name.md",
+       "matches": []
+      }
+     ],
+     "internals": [
+      {
+       "path": "Alpha.md",
+       "result": {
+        "content": [
+         [
+          4,
+          10
+         ],
+         [
+          21,
+          27
+         ],
+         [
+          32,
+          38
+         ],
+         [
+          46,
+          52
+         ],
+         [
+          53,
+          59
+         ],
+         [
+          60,
+          66
+         ],
+         [
+          186,
+          192
+         ],
+         [
+          213,
+          219
+         ]
+        ]
+       }
+      },
+      {
+       "path": "Canvas/Needle board.canvas",
+       "result": {
+        "canvas-c1": [
+         [
+          0,
+          6
+         ],
+         [
+          11,
+          17
+         ]
+        ],
+        "filename": [
+         [
+          0,
+          6
+         ]
+        ]
+       }
+      },
+      {
+       "path": "Needle name.md",
+       "result": {
+        "filename": [
+         [
+          0,
+          6
+         ]
+        ],
+        "content": [
+         [
+          2,
+          8
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    "expanded": {
+     "query": "needle",
+     "matchingCase": false,
+     "collapseAll": false,
+     "count": "11 results",
+     "matchCount": 11,
+     "rows": [
+      {
+       "title": "Alpha",
+       "titleMarks": [],
+       "flair": "8",
+       "path": "Alpha.md",
+       "matches": [
+        {
+         "text": "One needle here.",
+         "marks": [
+          "needle"
+         ]
+        },
+        {
+         "text": "Two needle and needle.",
+         "marks": [
+          "needle",
+          "needle"
+         ]
+        },
+        {
+         "text": "Three needle needle needle.",
+         "marks": [
+          "needle",
+          "needle",
+          "needle"
+         ]
+        },
+        {
+         "text": "## Section needle",
+         "marks": [
+          "needle"
+         ]
+        },
+        {
+         "text": "Under the section, needle once more.",
+         "marks": [
+          "needle"
+         ]
+        }
+       ]
+      },
+      {
+       "title": "Needle board.canvas",
+       "titleMarks": [
+        "Needle"
+       ],
+       "flair": null,
+       "path": "Canvas/Needle board.canvas",
+       "matches": [
+        {
+         "text": "needle and needle",
+         "marks": [
+          "needle",
+          "needle"
+         ]
+        }
+       ]
+      },
+      {
+       "title": "Needle name",
+       "titleMarks": [
+        "Needle"
+       ],
+       "flair": "1",
+       "path": "Needle name.md",
+       "matches": [
+        {
+         "text": "A needle inside the named note.",
+         "marks": [
+          "needle"
+         ]
+        }
+       ]
+      }
+     ],
+     "internals": [
+      {
+       "path": "Alpha.md",
+       "result": {
+        "content": [
+         [
+          4,
+          10
+         ],
+         [
+          21,
+          27
+         ],
+         [
+          32,
+          38
+         ],
+         [
+          46,
+          52
+         ],
+         [
+          53,
+          59
+         ],
+         [
+          60,
+          66
+         ],
+         [
+          186,
+          192
+         ],
+         [
+          213,
+          219
+         ]
+        ]
+       }
+      },
+      {
+       "path": "Canvas/Needle board.canvas",
+       "result": {
+        "canvas-c1": [
+         [
+          0,
+          6
+         ],
+         [
+          11,
+          17
+         ]
+        ],
+        "filename": [
+         [
+          0,
+          6
+         ]
+        ]
+       }
+      },
+      {
+       "path": "Needle name.md",
+       "result": {
+        "filename": [
+         [
+          0,
+          6
+         ]
+        ],
+        "content": [
+         [
+          2,
+          8
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   }
+  },
+  "order": [
+   "s00-context",
+   "s01-queries",
+   "s02-collapsed"
+  ],
+  "elapsedMs": 52838
+ }
+}

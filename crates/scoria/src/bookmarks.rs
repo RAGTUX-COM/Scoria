@@ -17,6 +17,7 @@
 //! every change comes out as a [`BookmarkEvent`] and comes back through
 //! [`BookmarksPane::set_items`].
 
+use crate::a11y::Accessible;
 use crate::explorer::FileDrag;
 use crate::file_menu::{self, BookmarkKind, Pick, Target};
 use crate::inline_field;
@@ -112,6 +113,14 @@ pub struct Row {
     pub item: Bookmark,
     pub collapsed: bool,
     pub has_children: bool,
+}
+
+/// Where the row with `key` is among `rows`: an item is named by position
+/// when it is changed, and by its key while something is open on its row,
+/// since the list under an open field, menu or drag can be read again
+/// ([`BookmarksPane::set_items`]) and the position is then another item's.
+fn row_at(rows: &[Row], key: &str) -> Option<Vec<usize>> {
+    rows.iter().find(|r| r.key == key).map(|r| r.at.clone())
 }
 
 /// The rows the pane draws, in order.
@@ -406,10 +415,26 @@ impl BookmarksPane {
         self.items = items;
         self.missing = missing;
         // A field on a row that has gone would hold the keyboard with
-        // nothing on screen.
-        if let Some(edit) = &self.renaming {
-            if !self.rows(cx).iter().any(|r| r.key == edit.key) {
-                self.renaming = None;
+        // nothing on screen. One whose row another program's write moved
+        // (`bookmarks.json` is read again when it changes) follows it: the
+        // position is what the commit names the item by, and the old one
+        // is another bookmark now. Likewise the row a menu is open on.
+        let rows = self.rows(cx);
+        let now_at = |key: &str| row_at(&rows, key);
+        if let Some(edit) = &mut self.renaming {
+            match now_at(&edit.key) {
+                Some(at) => edit.at = at,
+                None => self.renaming = None,
+            }
+        }
+        if let Some(key) = &self.menu_key {
+            match now_at(key) {
+                Some(at) => self.menu_at = at,
+                None => {
+                    self.menu = None;
+                    self.menu_key = None;
+                    self.menu_at = Vec::new();
+                }
             }
         }
         cx.notify();
@@ -615,6 +640,7 @@ impl BookmarksPane {
         self.menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
+            plugin_rows: Vec::new(),
             anchor: Anchor::TopLeft,
             target: Target::Bookmark { kind, path },
         });
@@ -906,6 +932,7 @@ impl BookmarksPane {
         &self,
         ix: usize,
         row: Row,
+        set: (usize, usize),
         keyboard: bool,
         theme: &Theme,
         cx: &mut Context<Self>,
@@ -936,8 +963,8 @@ impl BookmarksPane {
         });
         let icon_name = (!is_group).then(|| kind_icon(&row.item));
         let menu_row_open = self.menu.is_some() && self.menu_key.as_ref() == Some(&row.key);
-        let ring =
-            !renaming && (menu_row_open || keyboard && self.focused.as_ref() == Some(&row.key));
+        let keyboard_row = !renaming && keyboard && self.focused.as_ref() == Some(&row.key);
+        let ring = !renaming && menu_row_open || keyboard_row;
         let row = std::rc::Rc::new(row);
         let (click_row, middle_row, menu_row, move_row, drop_row) = (
             row.clone(),
@@ -958,7 +985,10 @@ impl BookmarksPane {
             ring,
             theme,
             cx,
-        );
+        )
+        // The row an open menu belongs to is ringed too, but only the
+        // keyboard's row is where the keyboard is.
+        .a11y_tree_row(title.clone(), set, keyboard_row);
         if dragged {
             // `is-selected is-being-dragged`: the accent fill, white text.
             el = el.bg(t.interactive_accent).text_color(gpui::white());
@@ -1115,9 +1145,12 @@ impl BookmarksPane {
                 .filter(|(k, _)| *k == drop_row.key)
                 .map(|(_, z)| z);
             this.dragging = None;
-            if let Some(zone) = zone {
+            // Where the dragged row is now: the list may have been read
+            // again since the drag began ([`BookmarksPane::set_items`]).
+            let from = row_at(&this.rows(cx), &drag.key);
+            if let (Some(zone), Some(from)) = (zone, from) {
                 cx.emit(BookmarkEvent::Move {
-                    from: drag.at.clone(),
+                    from,
                     to: insertion_path(&drop_row.at, zone),
                 });
             }
@@ -1192,8 +1225,10 @@ impl Render for BookmarksPane {
         let keyboard = self.focus_handle.is_focused(window);
         let rows = self.rows(cx);
         let empty = rows.is_empty();
+        let sets = crate::a11y::set_positions(rows.iter().map(|r| r.depth));
         let list = div()
             .id("bookmarks-list")
+            .a11y_tree()
             .flex()
             .flex_col()
             .flex_1()
@@ -1219,7 +1254,7 @@ impl Render for BookmarksPane {
             .children(
                 rows.into_iter()
                     .enumerate()
-                    .map(|(ix, row)| self.render_row(ix, row, keyboard, &theme, cx)),
+                    .map(|(ix, row)| self.render_row(ix, row, sets[ix], keyboard, &theme, cx)),
             )
             .on_mouse_down(
                 MouseButton::Right,
@@ -1275,6 +1310,10 @@ impl Render for BookmarksPane {
             cx,
         );
         div()
+            // The pane holds the keyboard, so it has the node the focus is
+            // on, and the keyboard's row is told through it.
+            .id("bookmarks-pane")
+            .a11y_pane()
             .size_full()
             .flex()
             .flex_col()
@@ -1513,6 +1552,29 @@ mod tests {
         assert_eq!(rows[8].at, [5, 1, 0]);
         // A note that is missing keeps its place in the index paths.
         assert_eq!(rows[10].at, [8]);
+    }
+
+    /// Another program put a bookmark first while a row was being renamed
+    /// (2026-12-25): the row's key finds it where it is now, and the
+    /// position it had is another item's.
+    #[test]
+    fn a_row_is_found_by_its_key_where_another_programs_write_moved_it() {
+        let mut items = sample();
+        let before = visible_rows(&items, &HashSet::new(), "", &missing());
+        let (top, nested) = (before[0].clone(), before[8].clone());
+        assert_eq!(
+            (top.at.clone(), nested.at.clone()),
+            (vec![0], vec![5, 1, 0])
+        );
+        items.insert(0, Bookmark::folder("Outside", None, 99));
+        let after = visible_rows(&items, &HashSet::new(), "", &missing());
+        assert_eq!(row_at(&after, &top.key), Some(vec![1]));
+        assert_eq!(row_at(&after, &nested.key), Some(vec![6, 1, 0]));
+        assert_eq!(item_at(&items, &[0]).unwrap().path(), Some("Outside"));
+        // Gone from the file: nothing to rename, remove or move.
+        items.remove(1);
+        let after = visible_rows(&items, &HashSet::new(), "", &missing());
+        assert_eq!(row_at(&after, &top.key), None);
     }
 
     #[test]

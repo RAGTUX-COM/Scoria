@@ -509,6 +509,78 @@ pub struct CommandPaletteConfig {
     pub extra: Map<String, Value>,
 }
 
+impl CommandPaletteConfig {
+    /// Pins `id` after the pins already there, as Settings → Command
+    /// palette's "Add a command..." does. Its suggester leaves a pinned
+    /// command out, so one already pinned stays where it is; `false` then.
+    pub fn pin(&mut self, id: &str) -> bool {
+        if self.pinned.iter().any(|p| p == id) {
+            return false;
+        }
+        self.pinned.push(id.to_string());
+        true
+    }
+
+    /// Takes `id` off the list (a row's Delete); `false` when it was not
+    /// pinned.
+    pub fn unpin(&mut self, id: &str) -> bool {
+        let before = self.pinned.len();
+        self.pinned.retain(|p| p != id);
+        self.pinned.len() != before
+    }
+
+    /// Moves `id` to the place `onto` holds, the rows between them closing
+    /// up: what dropping a row on another one writes. Both are named by id
+    /// rather than by the row's number because the tab does not list a pin
+    /// whose command is gone (a core plugin switched off), and Obsidian
+    /// 1.15.1 moved within the whole list, such a pin included:
+    /// `[bold, graph:open (not listed), switcher]` with bold dropped on
+    /// the switcher became `[graph:open, switcher, bold]`. `false` when
+    /// nothing moved.
+    pub fn move_pin(&mut self, id: &str, onto: &str) -> bool {
+        let (Some(from), Some(to)) = (
+            self.pinned.iter().position(|p| p == id),
+            self.pinned.iter().position(|p| p == onto),
+        ) else {
+            return false;
+        };
+        if from == to {
+            return false;
+        }
+        let moved = self.pinned.remove(from);
+        self.pinned.insert(to, moved);
+        true
+    }
+
+    /// What `command-palette.json` holds once these pins are written over
+    /// `on_disk` (the file as it parses now, `None` for no file): the
+    /// file's own keys in its own order with `pinned` replaced where it
+    /// stands, appended when the file had none, and *removed* once the last
+    /// pin is gone. Obsidian 1.15.1 wrote `{}` after the last Delete, not
+    /// `"pinned": []`, and kept `zzz` before and `aaa` after `pinned`
+    /// through an add and through the removal of every pin
+    /// (`2026-12-25-command-palette-pins.json`, `s09` and `s10`). Printed
+    /// with two-space indentation and no final newline, that is the file.
+    pub fn file_value(&self, on_disk: Option<&Value>) -> Value {
+        let mut map = match on_disk {
+            Some(Value::Object(map)) => map.clone(),
+            _ => Map::new(),
+        };
+        for (key, value) in &self.extra {
+            if !map.contains_key(key) {
+                map.insert(key.clone(), value.clone());
+            }
+        }
+        if self.pinned.is_empty() {
+            map.shift_remove("pinned");
+        } else {
+            // `insert` keeps an existing key's place.
+            map.insert("pinned".into(), serde_json::json!(self.pinned));
+        }
+        Value::Object(map)
+    }
+}
+
 /// `switcher.json`: the quick switcher's options.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SwitcherConfig {
@@ -1180,6 +1252,145 @@ mod tests {
         let list: CorePlugins = serde_json::from_str(r#"["file-explorer","graph"]"#).unwrap();
         assert!(list.is_enabled("graph"));
         assert!(!list.is_enabled("canvas"));
+    }
+
+    /// The bytes Obsidian 1.15.1 left in `command-palette.json` after each
+    /// action in Settings → Command palette
+    /// (`tools/obsidian-probe/results/2026-12-25-command-palette-pins.json`):
+    /// the first pin made the file, each later change rewrote it, and the
+    /// last Delete left `{}`.
+    #[test]
+    fn command_palette_pins_write_obsidians_bytes() {
+        fn bytes(config: &CommandPaletteConfig, on_disk: Option<&str>) -> String {
+            let old = on_disk.map(|text| serde_json::from_str::<Value>(text).unwrap());
+            serde_json::to_string_pretty(&config.file_value(old.as_ref())).unwrap()
+        }
+        // s03: no file, "Toggle bold" picked.
+        let mut config = CommandPaletteConfig::default();
+        assert!(config.pin("editor:toggle-bold"));
+        let one = "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}";
+        assert_eq!(bytes(&config, None), one);
+        // s04: four more, each appended.
+        let mut disk = one.to_string();
+        for id in [
+            "bookmarks:bookmark-current-section",
+            "editor:toggle-italics",
+            "graph:open",
+            "switcher:open",
+        ] {
+            assert!(config.pin(id));
+            disk = bytes(&config, Some(&disk));
+        }
+        let five = "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"graph:open\",\n    \"switcher:open\"\n  ]\n}";
+        assert_eq!(disk, five);
+        // s06: the first row's handle dropped on the third row.
+        assert!(config.move_pin("editor:toggle-bold", "editor:toggle-italics"));
+        disk = bytes(&config, Some(&disk));
+        assert_eq!(
+            disk,
+            "{\n  \"pinned\": [\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-bold\",\n    \"graph:open\",\n    \"switcher:open\"\n  ]\n}"
+        );
+        // s06: the last row dragged to the top.
+        assert!(config.move_pin("switcher:open", "bookmarks:bookmark-current-section"));
+        disk = bytes(&config, Some(&disk));
+        assert_eq!(
+            disk,
+            "{\n  \"pinned\": [\n    \"switcher:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-bold\",\n    \"graph:open\"\n  ]\n}"
+        );
+        // s09: Delete on a row in the middle, then on every row.
+        assert!(config.unpin("editor:toggle-italics"));
+        disk = bytes(&config, Some(&disk));
+        assert_eq!(
+            disk,
+            "{\n  \"pinned\": [\n    \"switcher:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-bold\",\n    \"graph:open\"\n  ]\n}"
+        );
+        for id in [
+            "switcher:open",
+            "bookmarks:bookmark-current-section",
+            "graph:open",
+        ] {
+            assert!(config.unpin(id));
+            disk = bytes(&config, Some(&disk));
+        }
+        assert_eq!(disk, one);
+        assert!(config.unpin("editor:toggle-bold"));
+        assert_eq!(bytes(&config, Some(&disk)), "{}");
+    }
+
+    /// `s10`: a file with a key on either side of `pinned` keeps both where
+    /// they are through an add, and through the removal of every pin.
+    #[test]
+    fn command_palette_pins_keep_the_files_other_keys_in_place() {
+        let disk = r#"{"zzz":1,"pinned":["editor:toggle-bold"],"aaa":{"b":2}}"#;
+        let old: Value = serde_json::from_str(disk).unwrap();
+        let mut config: CommandPaletteConfig = serde_json::from_str(disk).unwrap();
+        // Nothing changed: the value is the file's own, so nothing is written.
+        assert_eq!(config.file_value(Some(&old)), old);
+        assert!(config.pin("editor:toggle-italics"));
+        let added = config.file_value(Some(&old));
+        assert_eq!(
+            serde_json::to_string_pretty(&added).unwrap(),
+            "{\n  \"zzz\": 1,\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"editor:toggle-italics\"\n  ],\n  \"aaa\": {\n    \"b\": 2\n  }\n}"
+        );
+        assert!(config.unpin("editor:toggle-bold"));
+        assert!(config.unpin("editor:toggle-italics"));
+        assert_eq!(
+            serde_json::to_string_pretty(&config.file_value(Some(&added))).unwrap(),
+            "{\n  \"zzz\": 1,\n  \"aaa\": {\n    \"b\": 2\n  }\n}"
+        );
+        // A file without the key gets it after the keys it has.
+        let bare: Value = serde_json::from_str(r#"{"zzz":1}"#).unwrap();
+        let mut config = CommandPaletteConfig::default();
+        config.pin("switcher:open");
+        assert_eq!(
+            serde_json::to_string(&config.file_value(Some(&bare))).unwrap(),
+            r#"{"zzz":1,"pinned":["switcher:open"]}"#
+        );
+    }
+
+    /// The list itself: a pin already there is not pinned twice, a pin not
+    /// there is not removed, and a move is within the whole list, a pin the
+    /// tab does not show included (`s08`).
+    #[test]
+    fn command_palette_pin_list_edits() {
+        let mut config = CommandPaletteConfig::default();
+        assert!(config.pin("a"));
+        assert!(!config.pin("a"));
+        assert!(config.pin("b"));
+        assert!(config.pin("c"));
+        assert!(!config.unpin("z"));
+        assert!(!config.move_pin("a", "a"));
+        assert!(!config.move_pin("a", "z"));
+        assert!(!config.move_pin("z", "a"));
+        assert_eq!(config.pinned, ["a", "b", "c"]);
+        // Down: onto the last row puts it last.
+        assert!(config.move_pin("a", "c"));
+        assert_eq!(config.pinned, ["b", "c", "a"]);
+        // Up: onto the first row puts it first.
+        assert!(config.move_pin("a", "b"));
+        assert_eq!(config.pinned, ["a", "b", "c"]);
+        // One step either way swaps neighbours.
+        assert!(config.move_pin("b", "c"));
+        assert_eq!(config.pinned, ["a", "c", "b"]);
+        assert!(config.move_pin("b", "c"));
+        assert_eq!(config.pinned, ["a", "b", "c"]);
+        // s08: `graph:open` is pinned but its plugin is off, so the tab
+        // lists bold and the switcher alone; bold dropped on the switcher.
+        let mut config = CommandPaletteConfig {
+            pinned: vec![
+                "editor:toggle-bold".into(),
+                "graph:open".into(),
+                "switcher:open".into(),
+            ],
+            ..Default::default()
+        };
+        assert!(config.move_pin("editor:toggle-bold", "switcher:open"));
+        assert_eq!(
+            config.pinned,
+            ["graph:open", "switcher:open", "editor:toggle-bold"]
+        );
+        assert!(config.unpin("switcher:open"));
+        assert_eq!(config.pinned, ["graph:open", "editor:toggle-bold"]);
     }
 
     #[test]

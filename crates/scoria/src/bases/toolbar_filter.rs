@@ -428,7 +428,9 @@ impl BasesView {
             .flex_row()
             .items_center()
             .w_full()
-            .h(px(INPUT_HEIGHT))
+            // At least the inputs' height: a list value's pills wrap, and
+            // the row grows with them (`.filter-row`, `align-items: center`).
+            .min_h(px(INPUT_HEIGHT))
             .gap(px(8.))
             .child(self.conjunction_word(word, theme))
             .child(body)
@@ -520,13 +522,19 @@ impl BasesView {
             .iter()
             .map(|o| ComboOption::plain(o.label()))
             .collect();
+        let value_kind = rule.operator.value_kind_for(kind);
+        // A list value's pills wrap inside the box rather than push the
+        // field out of it, so that box grows with them; every other value
+        // keeps the one-line box.
+        let wraps = value_kind == ValueKind::List;
         let mut expr = div()
             .flex()
             .flex_row()
             .items_center()
             .flex_1()
             .min_w(px(0.))
-            .h(px(INPUT_HEIGHT))
+            .when(wraps, |d| d.min_h(px(INPUT_HEIGHT)))
+            .when(!wraps, |d| d.h(px(INPUT_HEIGHT)))
             .rounded(px(6.))
             // `.filter-expression`: `--bases-filter-input-background` in the
             // ring the filter menu sets `--metadata-property-box-shadow` to,
@@ -549,7 +557,9 @@ impl BasesView {
             ))
             .child(
                 div()
-                    .h_full()
+                    .self_stretch()
+                    .flex()
+                    .items_center()
                     .border_l_1()
                     .border_color(theme.tokens.background_modifier_border)
                     .child(self.combobox(
@@ -565,7 +575,6 @@ impl BasesView {
                         cx,
                     )),
             );
-        let value_kind = rule.operator.value_kind_for(kind);
         let value_field = Field::RuleValue(section, path.to_vec());
         match value_kind {
             ValueKind::None => {}
@@ -600,13 +609,16 @@ impl BasesView {
                     }
                     _ => String::new(),
                 };
+                // `.filter-rhs-container`: the pills, then the input, wrapping
+                // onto further lines of the box instead of running past it.
                 let mut pills = div()
                     .flex()
                     .flex_row()
+                    .flex_wrap()
                     .items_center()
                     .flex_1()
                     .min_w(px(0.))
-                    .h_full()
+                    .self_stretch()
                     .px(px(8.))
                     .gap(px(4.))
                     .border_l_1()
@@ -659,7 +671,8 @@ impl BasesView {
                         .relative()
                         .flex_1()
                         .min_w(px(40.))
-                        .h_full()
+                        // The box's inner height, inside its 1 px border.
+                        .h(px(INPUT_HEIGHT - 2.))
                         .child(self.flat_text(value_field, &typed, "", theme, cx))
                         .when(editing, |d| d.child(self.measure(RULE_VALUE_KEY))),
                 );

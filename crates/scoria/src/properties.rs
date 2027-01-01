@@ -11,8 +11,11 @@
 //! looks for those two constructs only.
 
 use crate::reading::model::{InlineStyle, LinkTarget, RichText};
+use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{Change, PropertyType, Value};
+use std::cell::Cell;
 use std::ops::Range;
+use std::rc::Rc;
 
 /// Fold id of the properties block, in the same space as the callout title
 /// ids the views keep fold state under. Those are small counters from the
@@ -55,6 +58,36 @@ pub enum Display {
     Checkbox(bool),
     /// No value yet; the field shows its placeholder.
     Empty,
+}
+
+/// The type the vault's notes give a key, for a row to be drawn by: what
+/// the editor holding the note hands the three places its block is drawn
+/// (`Editor::vault_types`). Asked with `types.json` as the drawer has it.
+pub type VaultTypes = Rc<dyn Fn(&str, &PropertyTypes) -> Option<PropertyType>>;
+
+/// The type `key`'s row is drawn as among `entries`: the note's own
+/// (`types.json`, the reserved keys, then its value), but for a key with no
+/// value and no assigned type, which is drawn as the vault's other notes
+/// have it (`vault`; see `scoria_suggest::property::drawn_type`). That is
+/// the type a value typed into it is written as.
+pub fn drawn_type(
+    key: &str,
+    entries: &[scoria_formats::properties::Property],
+    types: &PropertyTypes,
+    vault: Option<&VaultTypes>,
+) -> PropertyType {
+    let own = scoria_formats::properties::type_of(key, entries, types);
+    let unvalued = entries
+        .iter()
+        .find(|p| p.key == key)
+        .is_some_and(|p| matches!(p.value, Value::Empty));
+    let assigned =
+        types.types.contains_key(key) || scoria_formats::properties::reserved_type(key).is_some();
+    let vault = match vault {
+        Some(vault) if unvalued && !assigned => vault(key, types),
+        _ => None,
+    };
+    scoria_suggest::property::drawn_type(own, vault, assigned, unvalued)
 }
 
 /// Builds the display rows for a parsed block. `type_of` gives each key its
@@ -162,6 +195,26 @@ pub fn value_text(text: &str, ty: PropertyType, next_id: &mut usize) -> RichText
             images: Vec::new(),
         };
     }
+    if matches!(ty, PropertyType::Text | PropertyType::MultiText) {
+        if let Some((shown, target)) = address_link(text) {
+            let whole = 0..shown.len();
+            runs.push((
+                whole.clone(),
+                InlineStyle {
+                    link: true,
+                    ..Default::default()
+                },
+            ));
+            links.push((whole, target));
+            return RichText {
+                id,
+                text: shown,
+                runs,
+                links,
+                images: Vec::new(),
+            };
+        }
+    }
     if ty == PropertyType::Tags {
         // Every item of `tags` is a tag whether or not it is written with `#`.
         let whole = 0..text.len();
@@ -194,6 +247,87 @@ pub fn value_text(text: &str, ty: PropertyType, next_id: &mut usize) -> RichText
         links,
         images: Vec::new(),
     }
+}
+
+/// The link a text value or a list's item is when the whole of it is an
+/// address, with the words it shows, as Obsidian 1.15.1 draws it
+/// (`link-places.mjs` `p04`, 2026-12-25): anything with a scheme and
+/// something after it (`https://…`, `mailto:…`, `tel:…`, `foo:bar`,
+/// `C:\x`), a mail address (which goes to `mailto:`), and a Markdown link,
+/// which shows its text. Not a value with a space in it, one that only
+/// holds an address among other words, `www.…`, a bare domain, nor
+/// `javascript:`, `vbscript:` and `data:`.
+pub fn address_link(text: &str) -> Option<(String, LinkTarget)> {
+    if let Some((shown, dest)) = markdown_link(text) {
+        let target = if is_address(dest) {
+            LinkTarget::External(dest.to_string())
+        } else if scoria_markdown::html::is_vault_destination(dest) {
+            LinkTarget::Internal(scoria_markdown::html::percent_decode(dest).into_owned())
+        } else {
+            return None;
+        };
+        return Some((shown.to_string(), target));
+    }
+    if is_address(text) {
+        return Some((text.to_string(), LinkTarget::External(text.to_string())));
+    }
+    is_mail_address(text).then(|| {
+        (
+            text.to_string(),
+            LinkTarget::External(format!("mailto:{text}")),
+        )
+    })
+}
+
+/// What a left press on a value's link does, by Shift and the press's place
+/// in a multiple click: `Some(true)` follows the link, `Some(false)` is the
+/// link's and does nothing, `None` leaves the press to the cell around it.
+///
+/// A double click on the link opened it once in Obsidian and opened no
+/// field (`link-places.mjs` `p04`, `p05`), so only a click's first press
+/// follows: the second would open the address again, and where the first
+/// raised the question it would land beside the question and dismiss it.
+/// With Shift the press is the cell's, as before.
+pub fn link_press(shift: bool, click_count: usize) -> Option<bool> {
+    (!shift).then_some(click_count <= 1)
+}
+
+/// `[text](destination)` and nothing else.
+fn markdown_link(text: &str) -> Option<(&str, &str)> {
+    let (shown, dest) = text
+        .strip_prefix('[')?
+        .strip_suffix(')')?
+        .split_once("](")?;
+    let plain = |s: &str| !s.is_empty() && !s.contains(['[', ']', '(', ')']);
+    (plain(shown) && plain(dest) && !dest.contains(char::is_whitespace)).then_some((shown, dest))
+}
+
+/// A scheme, a colon and something after it, with no space anywhere; the
+/// three schemes Obsidian leaves as text are not addresses here.
+fn is_address(text: &str) -> bool {
+    let Some((scheme, rest)) = text.split_once(':') else {
+        return false;
+    };
+    let named = scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'));
+    let refused = ["javascript", "vbscript", "data"]
+        .iter()
+        .any(|s| scheme.eq_ignore_ascii_case(s));
+    named && !refused && !rest.is_empty() && !text.contains(char::is_whitespace)
+}
+
+/// `name@host.tld`: one `@`, and a dot inside what follows it.
+fn is_mail_address(text: &str) -> bool {
+    let Some((name, host)) = text.split_once('@') else {
+        return false;
+    };
+    let dotted = host.contains('.') && !host.starts_with('.') && !host.ends_with('.');
+    !name.is_empty()
+        && dotted
+        && !host.contains('@')
+        && !text.contains(|c: char| c.is_whitespace() || c == ':' || c == '/')
 }
 
 /// What a wikilink value shows: its alias, or the target without a subpath.
@@ -261,7 +395,11 @@ impl ListEdit {
     /// `tags: []`, and the key is not deleted. The flow `[]` stays the form
     /// [`render_entry`] gives a value that *is* an empty list, which is how a
     /// vault's own `k: []` survives an edit to another row.
-    fn value(&self, text: &str) -> Value {
+    ///
+    /// A Bases list cell writes through this too
+    /// ([`crate::bases::edit::add_pill`], [`crate::bases::edit::remove_pill`]):
+    /// its pills are the same `multi-select-container` widget.
+    pub fn value(&self, text: &str) -> Value {
         let mut items = self.items.clone();
         let typed = text.trim();
         if typed.is_empty() {
@@ -280,6 +418,29 @@ impl ListEdit {
     }
 }
 
+/// Where a field's caret was last drawn, in window coordinates. Every clone
+/// of the field shares it, so what the renderer's copy records is what the
+/// input method is told, whichever surface drew the field.
+#[derive(Debug, Clone, Default)]
+pub struct CaretBox(Rc<Cell<Option<gpui::Bounds<gpui::Pixels>>>>);
+
+impl CaretBox {
+    pub fn get(&self) -> Option<gpui::Bounds<gpui::Pixels>> {
+        self.0.get()
+    }
+
+    pub fn set(&self, bounds: gpui::Bounds<gpui::Pixels>) {
+        self.0.set(Some(bounds));
+    }
+}
+
+/// Two fields are the same whatever was drawn.
+impl PartialEq for CaretBox {
+    fn eq(&self, _: &CaretBox) -> bool {
+        true
+    }
+}
+
 /// One properties field being typed into. The editor owns the text while a
 /// field is open and turns it into a [`Change`] on commit, so the document
 /// only changes once per field rather than on every keystroke.
@@ -290,6 +451,11 @@ pub struct Field {
     pub text: String,
     /// Byte offset of the caret in `text`.
     pub cursor: usize,
+    /// The bytes an open composition of the input method will replace with
+    /// its committed text. Any other edit or caret move drops it.
+    pub marked: Option<Range<usize>>,
+    /// Where the caret was last drawn.
+    pub caret: CaretBox,
     /// The text the field opened with. A value nobody typed into writes
     /// nothing: re-reading it would serialize the value again, and
     /// `aliases: [One, "Two, with comma"]` does not survive that round trip.
@@ -309,8 +475,23 @@ impl Field {
             was: text.clone(),
             text,
             cursor,
+            marked: None,
+            caret: CaretBox::default(),
             list: None,
         }
+    }
+
+    /// Puts `text` in the field in place of what it holds, the caret after
+    /// it: a suggestion taken.
+    pub fn set_text(&mut self, text: &str) {
+        self.text = text.to_string();
+        self.cursor = self.text.len();
+        self.marked = None;
+    }
+
+    /// The text the field opened with: the value as the note holds it.
+    pub fn opened_with(&self) -> &str {
+        &self.was
     }
 
     pub fn key(&self) -> Option<&str> {
@@ -321,10 +502,18 @@ impl Field {
     }
 
     pub fn insert(&mut self, s: &str) {
+        self.replace(self.cursor..self.cursor, s);
+        self.marked = None;
+    }
+
+    /// Puts `s` in the place of `range` with the caret behind it, and says
+    /// how many bytes landed.
+    fn replace(&mut self, range: Range<usize>, s: &str) -> usize {
         // A newline would break the row; property fields are single line.
         let clean: String = s.chars().filter(|c| *c != '\n' && *c != '\r').collect();
-        self.text.insert_str(self.cursor, &clean);
-        self.cursor += clean.len();
+        self.cursor = range.start + clean.len();
+        self.text.replace_range(range, &clean);
+        clean.len()
     }
 
     /// Backspace. In the trailing input of a list value this is not a
@@ -338,6 +527,7 @@ impl Field {
     /// See [`pill_step`] for the gesture itself.
     #[must_use]
     pub fn backspace(&mut self, selected: Option<usize>) -> PillStep {
+        self.marked = None;
         match pill_step(self, selected) {
             PillStep::Text => {
                 if let Some(prev) = self.prev_boundary() {
@@ -351,28 +541,33 @@ impl Field {
     }
 
     pub fn delete(&mut self) {
+        self.marked = None;
         if let Some(next) = self.next_boundary() {
             self.text.replace_range(self.cursor..next, "");
         }
     }
 
     pub fn left(&mut self) {
+        self.marked = None;
         if let Some(prev) = self.prev_boundary() {
             self.cursor = prev;
         }
     }
 
     pub fn right(&mut self) {
+        self.marked = None;
         if let Some(next) = self.next_boundary() {
             self.cursor = next;
         }
     }
 
     pub fn home(&mut self) {
+        self.marked = None;
         self.cursor = 0;
     }
 
     pub fn end(&mut self) {
+        self.marked = None;
         self.cursor = self.text.len();
     }
 
@@ -409,6 +604,41 @@ impl Field {
 // item, while a click on a pill opens that item alone and its own remove
 // control ([`remove_item`]) drops it.
 
+impl crate::inline_field::Composing for Field {
+    fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// These fields have no selection, only a caret.
+    fn selection(&self) -> Range<usize> {
+        self.cursor..self.cursor
+    }
+
+    fn reversed(&self) -> bool {
+        false
+    }
+
+    fn marked(&self) -> Option<Range<usize>> {
+        self.marked.clone()
+    }
+
+    fn set_marked(&mut self, marked: Option<Range<usize>>) {
+        self.marked = marked;
+    }
+
+    fn replace(&mut self, range: Range<usize>, insert: &str) -> usize {
+        Field::replace(self, range, insert)
+    }
+
+    fn move_to(&mut self, to: usize) {
+        let mut to = to.min(self.text.len());
+        while !self.text.is_char_boundary(to) {
+            to -= 1;
+        }
+        self.cursor = to;
+    }
+}
+
 impl Field {
     /// A field on one item of a list-shaped value. An `index` past the last
     /// item opens an empty field that appends.
@@ -421,6 +651,8 @@ impl Field {
             was: text.clone(),
             text,
             cursor,
+            marked: None,
+            caret: CaretBox::default(),
             list: Some(ListEdit { items, index }),
         }
     }
@@ -594,6 +826,74 @@ pub fn names_a_row(field: &Field) -> bool {
     field.part == Part::Key && !field.text.trim().is_empty()
 }
 
+/// Where a click at byte `at` of the note lands once a field's commit has
+/// changed the properties block: the block was `block` (none on a note
+/// without one, where the commit put a new block at the start) and the note
+/// went from `before` bytes to `after`. A click past the block moves by
+/// what the block grew or shrank; one inside it stays, within the note.
+pub fn offset_after_commit(
+    at: usize,
+    block: Option<Range<usize>>,
+    before: usize,
+    after: usize,
+) -> usize {
+    let past = block.is_none_or(|b| at >= b.end);
+    let moved = if !past {
+        at
+    } else if after >= before {
+        at + (after - before)
+    } else {
+        at.saturating_sub(before - after)
+    };
+    moved.min(after)
+}
+
+/// Whether the field is the name of a row being added with nothing in it
+/// yet: the field Tab leaves as it is, where Obsidian's Tab does nothing.
+pub fn unnamed_new_row(field: &Field) -> bool {
+    field.target == Target::New && field.part == Part::Key && field.text.trim().is_empty()
+}
+
+/// The field Shift+Tab opens once `field` has been written: the row's other
+/// field, the name from a value and the value from the name, which is where
+/// Obsidian 1.15.1's focus goes, back and forth for as long as the key is
+/// pressed (`open-field-leave.mjs`, `s01`). `rows` are the block's after
+/// the write. A value is found by the name its field left, as typed; `None`
+/// when no row has it, a name typed empty having removed the row.
+pub fn other_part(field: &Field, rows: &[Row]) -> Option<Field> {
+    match field.part {
+        Part::Key => {
+            let key = field.text.trim();
+            rows.iter().find(|r| r.key == key).map(value_field)
+        }
+        Part::Value => {
+            let key = field.key()?;
+            rows.iter()
+                .find(|r| r.key == key)
+                .map(|r| Field::new(Target::Existing(r.key.clone()), Part::Key, r.key.clone()))
+        }
+    }
+}
+
+/// Whether writing `field` would give its row the name another row of the
+/// note already has, letter for letter: a new row named `status` beside
+/// `status`, or `rating` renamed to it. Such a field is left unwritten.
+/// Written, the new row's empty value took the place of the other row's
+/// (`status: draft` became `status:`), and the rename left two `status`
+/// keys, which is a block Obsidian reads no property from ("Map keys must
+/// be unique"). A name in another case is another key and is written.
+pub fn takes_a_rows_name(field: &Field, rows: &[Row]) -> bool {
+    if field.part != Part::Key {
+        return false;
+    }
+    let name = field.text.trim();
+    let own = match &field.target {
+        Target::New => None,
+        Target::Existing(key) => Some(key.as_str()),
+    };
+    own != Some(name) && rows.iter().any(|r| r.key == name)
+}
+
 /// The change a committed field makes, or `None` when it makes none.
 ///
 /// An existing key typed empty removes the property, which is how Obsidian's
@@ -684,6 +984,36 @@ pub fn alias_field(rows: &[Row]) -> Option<Field> {
         .map(Row::append_field)
 }
 
+/// The buffer edits `changes` make to a note, which is the one write every
+/// properties surface ends in -- Live Preview's block, the File properties
+/// pane and the reading view's block all commit through the editor, and the
+/// editor applies these. Outside the bytes the planner rewrites nothing
+/// moves: comments, key order, quoting and indentation stay as they were.
+///
+/// `text` is an editor buffer's text, `\n`-ended and without the BOM (the
+/// buffer puts the file's own line endings and BOM back when it is saved),
+/// so a block made for a note with none is written with `\n` whatever the
+/// file uses. Writing the file's `\r\n` here would come back on save as
+/// `\r\r\n`.
+pub fn buffer_edits(text: &str, changes: &[Change]) -> Option<Vec<(Range<usize>, String)>> {
+    match scoria_cache::note_properties(text) {
+        // No block yet: a new property creates one above the body.
+        None => match changes.first() {
+            Some(Change::Set { key, value }) => Some(vec![(
+                0..0,
+                scoria_formats::properties::new_block(key, value, "\n"),
+            )]),
+            _ => None,
+        },
+        Some(block) => scoria_formats::properties::plan(text, &block, changes).map(|edits| {
+            edits
+                .into_iter()
+                .map(|e| (e.start..e.end, e.text))
+                .collect()
+        }),
+    }
+}
+
 /// Every property of the block removed, for `markdown:clear-metadata-properties`.
 /// [`plan`](scoria_formats::properties::plan) turns a full set of removals into
 /// one edit that takes the fences with it.
@@ -697,7 +1027,6 @@ pub fn clear_all(entries: &[scoria_formats::properties::Property]) -> Vec<Change
 #[cfg(test)]
 mod tests {
     use super::*;
-    use scoria_formats::config::PropertyTypes;
     use scoria_formats::properties::{type_of, Property};
 
     fn prop(key: &str, value: Value) -> Property {
@@ -707,6 +1036,59 @@ mod tests {
             span: 0..0,
             key_span: 0..0,
         }
+    }
+
+    /// A click into the note's text commits the open field first, and the
+    /// click then lands on the character it was aimed at: `aut` typed into
+    /// a new row and a click on the body wrote `aut:` and left the caret in
+    /// the body (Obsidian 1.15.1, `clickAwayTyped`).
+    #[test]
+    fn a_click_past_the_block_moves_with_what_a_commit_wrote() {
+        let before = "---\nstatus: draft\n---\nBody line\n";
+        let block = scoria_cache::note_properties(before).unwrap().block;
+        let at = before.find("line").unwrap();
+        let change = commit(
+            &Field::new(Target::New, Part::Key, "aut"),
+            PropertyType::Text,
+        );
+        let mut after = before.to_string();
+        for (range, text) in buffer_edits(before, &[change.unwrap()]).unwrap() {
+            after.replace_range(range, &text);
+        }
+        assert_eq!(after, "---\nstatus: draft\naut:\n---\nBody line\n");
+        let moved = offset_after_commit(at, Some(block.clone()), before.len(), after.len());
+        assert_eq!(&after[moved..moved + 4], "line");
+        // A commit that wrote nothing moves nothing.
+        assert_eq!(
+            offset_after_commit(at, Some(block.clone()), before.len(), before.len()),
+            at
+        );
+        // A key removed shrinks the block.
+        assert_eq!(
+            offset_after_commit(at, Some(block.clone()), before.len(), before.len() - 14),
+            at - 14
+        );
+        // A note with no block gets one above the click.
+        assert_eq!(offset_after_commit(2, None, 10, 24), 16);
+        // Inside the block (the source drawn under "source") it stays, in
+        // the note.
+        assert_eq!(
+            offset_after_commit(5, Some(block), before.len(), after.len()),
+            5
+        );
+        assert_eq!(offset_after_commit(9, Some(0..20), 30, 4), 4);
+    }
+
+    /// Tab on the empty name of a row being added leaves it be
+    /// (`tabOnOpening`); a name, a rename emptied and a value are Tab's.
+    #[test]
+    fn only_a_new_rows_empty_name_is_unnamed() {
+        assert!(unnamed_new_row(&Field::new(Target::New, Part::Key, "")));
+        assert!(unnamed_new_row(&Field::new(Target::New, Part::Key, "  ")));
+        assert!(!unnamed_new_row(&Field::new(Target::New, Part::Key, "a")));
+        let key = Target::Existing("status".into());
+        assert!(!unnamed_new_row(&Field::new(key.clone(), Part::Key, "")));
+        assert!(!unnamed_new_row(&Field::new(key, Part::Value, "")));
     }
 
     #[test]
@@ -760,6 +1142,90 @@ mod tests {
         assert_eq!(t.links[0].1, LinkTarget::Internal("Target".into()));
         assert_eq!(t.links[0].0, 0..t.text.len());
         assert!(t.runs[0].1.link);
+    }
+
+    /// Which values Obsidian 1.15.1 draws as a link (`link-places.mjs`
+    /// `p04`), and where each goes.
+    #[test]
+    fn a_value_that_is_an_address_is_a_link() {
+        let external = |s: &str| Some((s.to_string(), LinkTarget::External(s.to_string())));
+        for address in [
+            "https://example.invalid/p",
+            "http://example.invalid/",
+            "HTTPS://example.invalid/UP",
+            "mailto:a@example.invalid",
+            "foo:bar",
+            "file:///tmp/nothing",
+            "obsidian://open?file=Other",
+            "tel:+123",
+            "about:blank",
+            "C:\\x.exe",
+            "key:value",
+            "a:b",
+        ] {
+            assert_eq!(address_link(address), external(address), "{address}");
+        }
+        for text in [
+            "www.example.invalid",
+            "example.invalid",
+            "see https://example.invalid/in here",
+            "https://example.invalid/a b",
+            " https://example.invalid/lead",
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "vbscript:x",
+            "data:text/plain,hi",
+            "1foo:bar",
+            "http:",
+            "a@b",
+            "plain words",
+            "",
+        ] {
+            assert_eq!(address_link(text), None, "{text}");
+        }
+        assert_eq!(
+            address_link("a@example.invalid"),
+            Some((
+                "a@example.invalid".into(),
+                LinkTarget::External("mailto:a@example.invalid".into())
+            ))
+        );
+        // A Markdown link shows its text.
+        assert_eq!(
+            address_link("[t](https://example.invalid/md)"),
+            Some((
+                "t".into(),
+                LinkTarget::External("https://example.invalid/md".into())
+            ))
+        );
+        assert_eq!(
+            address_link("[t](My%20note.md)"),
+            Some(("t".into(), LinkTarget::Internal("My note.md".into())))
+        );
+
+        let mut id = PROPERTY_ID_BASE;
+        let t = value_text("https://example.invalid/p", PropertyType::Text, &mut id);
+        assert_eq!(t.links.len(), 1);
+        assert!(t.runs[0].1.link);
+        let pill = value_text("mailto:a@example.invalid", PropertyType::MultiText, &mut id);
+        assert_eq!(pill.links.len(), 1);
+        // A number or a date is a field, and a tag stays a tag.
+        assert!(value_text("a:b", PropertyType::Number, &mut id)
+            .links
+            .is_empty());
+        let tag = value_text("a:b", PropertyType::Tags, &mut id);
+        assert_eq!(tag.links[0].1, LinkTarget::Tag("a:b".into()));
+    }
+
+    /// A double click on a value's link follows it once: its second press
+    /// is taken and does nothing, and a Shift press is the cell's.
+    #[test]
+    fn only_the_first_press_of_a_click_follows_a_values_link() {
+        assert_eq!(link_press(false, 1), Some(true));
+        assert_eq!(link_press(false, 2), Some(false));
+        assert_eq!(link_press(false, 3), Some(false));
+        assert_eq!(link_press(true, 1), None);
+        assert_eq!(link_press(true, 2), None);
     }
 
     #[test]
@@ -1747,6 +2213,127 @@ mod tests {
         assert!(!names_a_row(&value));
     }
 
+    /// A row with no value is drawn as the vault has its key, where
+    /// `types.json` says nothing: `k07`, a number on its one other note, is
+    /// a number field on the note it was just added to (Obsidian 1.15.1,
+    /// `property-suggestions.mjs`, `s04`). The vault is asked for no other
+    /// row.
+    #[test]
+    fn a_row_with_no_value_is_drawn_by_the_vaults_type() {
+        let block = scoria_cache::note_properties(
+            "---\nk07:\nwhen:\nflag:\nitems:\nnowhere:\nrating:\ntags:\nstatus: one\n---\n",
+        )
+        .expect("a block");
+        let asked = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let vault: VaultTypes = Rc::new({
+            let asked = asked.clone();
+            move |key, _| {
+                asked.borrow_mut().push(key.to_string());
+                match key {
+                    "k07" | "status" | "rating" => Some(PropertyType::Number),
+                    "when" => Some(PropertyType::Date),
+                    "flag" => Some(PropertyType::Checkbox),
+                    "items" | "tags" => Some(PropertyType::MultiText),
+                    _ => None,
+                }
+            }
+        });
+        let mut types = PropertyTypes::default();
+        types.types.insert("rating".into(), "text".into());
+        let drawn =
+            |key: &str, vault: Option<&VaultTypes>| drawn_type(key, &block.entries, &types, vault);
+        assert_eq!(drawn("k07", Some(&vault)), PropertyType::Number);
+        assert_eq!(drawn("when", Some(&vault)), PropertyType::Date);
+        assert_eq!(drawn("flag", Some(&vault)), PropertyType::Checkbox);
+        // A list by other notes only: the field holds one scalar.
+        assert_eq!(drawn("items", Some(&vault)), PropertyType::Text);
+        assert_eq!(drawn("nowhere", Some(&vault)), PropertyType::Text);
+        assert_eq!(*asked.borrow(), ["k07", "when", "flag", "items", "nowhere"]);
+        // Assigned, reserved or holding a value: the note's own.
+        assert_eq!(drawn("rating", Some(&vault)), PropertyType::Text);
+        assert_eq!(drawn("tags", Some(&vault)), PropertyType::Tags);
+        assert_eq!(drawn("status", Some(&vault)), PropertyType::Text);
+        assert_eq!(asked.borrow().len(), 5);
+        // With no vault to ask, as before.
+        assert_eq!(drawn("k07", None), PropertyType::Text);
+        let rows = rows(&block.entries, |key| drawn(key, Some(&vault)), &mut 0);
+        assert_eq!(row(&rows, "k07").ty, PropertyType::Number);
+        assert!(row(&rows, "k07").is_blank() && !row(&rows, "k07").mismatched);
+    }
+
+    /// Shift+Tab goes between a row's name and its value and nowhere else
+    /// (Obsidian 1.15.1, `open-field-leave.mjs`, `s01`): from `rating`'s
+    /// value to its name and back, a list's input to its name, a name just
+    /// typed to that row's value.
+    #[test]
+    fn shift_tab_goes_to_the_rows_other_field() {
+        let rows = note_rows("---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n---\n");
+        let value = value_field(row(&rows, "rating"));
+        let name = other_part(&value, &rows).expect("the name");
+        assert_eq!(
+            (name.part, name.key(), name.text.as_str()),
+            (Part::Key, Some("rating"), "rating")
+        );
+        let back = other_part(&name, &rows).expect("the value");
+        assert_eq!(
+            (back.part, back.key(), back.text.as_str()),
+            (Part::Value, Some("rating"), "3")
+        );
+        // A list's input: its name; and from the name, the input after the
+        // pills again, not the list as one text.
+        let input = value_field(row(&rows, "topics"));
+        assert_eq!(input.item_index(), Some(1));
+        let name = other_part(&input, &rows).expect("the name");
+        assert_eq!((name.part, name.text.as_str()), (Part::Key, "topics"));
+        assert_eq!(
+            other_part(&name, &rows).expect("the input").item_index(),
+            Some(1)
+        );
+        // A name retyped is written first, and the value is the renamed
+        // row's; a new row's name the same.
+        let mut renamed = Field::new(Target::Existing("state".into()), Part::Key, "state");
+        renamed.set_text("status ");
+        assert_eq!(
+            other_part(&renamed, &rows).expect("the value").key(),
+            Some("status")
+        );
+        let mut new = Field::new(Target::New, Part::Key, "");
+        new.insert("rating");
+        assert_eq!(other_part(&new, &rows).expect("the value").text, "3");
+        // A name typed empty removed its row: there is no field to go to.
+        let mut emptied = Field::new(Target::Existing("gone".into()), Part::Key, "gone");
+        emptied.set_text("");
+        assert_eq!(other_part(&emptied, &rows), None);
+        let orphan = Field::new(Target::Existing("gone".into()), Part::Value, "x");
+        assert_eq!(other_part(&orphan, &rows), None);
+    }
+
+    /// A name another row has is not written, on a new row or by a rename:
+    /// the other row would lose its value, or the block hold the key twice.
+    #[test]
+    fn a_name_another_row_has_is_not_written() {
+        let rows = note_rows("---\nstatus: draft\nrating: 3\n---\n");
+        let mut new = Field::new(Target::New, Part::Key, "");
+        new.insert(" status ");
+        assert!(takes_a_rows_name(&new, &rows));
+        let mut renamed = Field::new(Target::Existing("rating".into()), Part::Key, "rating");
+        renamed.set_text("status");
+        assert!(takes_a_rows_name(&renamed, &rows));
+        // Its own name, a name no row has, another case, and a value that
+        // reads as a name.
+        renamed.set_text("rating");
+        assert!(!takes_a_rows_name(&renamed, &rows));
+        renamed.set_text("Status");
+        assert!(!takes_a_rows_name(&renamed, &rows));
+        new.set_text("other");
+        assert!(!takes_a_rows_name(&new, &rows));
+        new.set_text("");
+        assert!(!takes_a_rows_name(&new, &rows));
+        let mut value = value_field(row(&rows, "rating"));
+        value.set_text("status");
+        assert!(!takes_a_rows_name(&value, &rows));
+    }
+
     /// The menu's Copy, Cut and Paste as `tools/obsidian-probe/property-menu.mjs`
     /// read them: Copy holds the entry and a newline, Paste appends it after
     /// the last entry, and a clipboard that is not the copy pastes nothing.
@@ -1849,5 +2436,211 @@ mod tests {
         assert_eq!(commit(&field, PropertyType::Aliases), None);
         let (run, enter) = add_alias("Body only.\n", "");
         assert_eq!(enter, run);
+    }
+
+    // ------------------------------------- editing in reading view
+    //
+    // The reading view's block commits through the editor holding the note,
+    // so a reading-view edit is: the file loaded into the editor's buffer
+    // (which takes the BOM and `\r\n` off), the rows built from that text,
+    // a field typed and committed, `buffer_edits` applied to the buffer,
+    // and the buffer's file contents written. These run exactly that and
+    // check that the frontmatter's other bytes do not move.
+
+    use scoria_text::{Cursors, EditKind, TextBuffer};
+
+    /// A block with a comment, keys out of order, three quoting styles, a
+    /// checkbox and a block list (`link` quoted, as the CDP run seeded it).
+    const SEED: &str = "---\n# kept comment\nzebra: alpha-note\nStatus: draft\nlink: \"[[Note B]]\"\nquoted: 'single'\ncount: 3\ndone: true\ntags:\n  - one\n  - two\n---\nBody.\n";
+
+    /// `lf` as a file: with or without a BOM, `\n` or `\r\n`.
+    fn as_file(lf: &str, bom: bool, crlf: bool) -> String {
+        let text = if crlf {
+            lf.replace('\n', "\r\n")
+        } else {
+            lf.to_string()
+        };
+        if bom {
+            format!("\u{feff}{text}")
+        } else {
+            text
+        }
+    }
+
+    /// The file after one reading-view edit, through the editor's buffer.
+    fn reading_edit(raw: &str, edit: impl Fn(&[Row]) -> Option<Change>) -> String {
+        let mut buf = TextBuffer::from_file(raw);
+        let Some(change) = edit(&note_rows(buf.text())) else {
+            return buf.file_contents();
+        };
+        let edits = buffer_edits(buf.text(), &[change]).expect("an edit");
+        buf.apply_edits(edits, Cursors::at(0), EditKind::Other);
+        buf.file_contents()
+    }
+
+    /// A field with the caret sent to the end, `typed` typed, and the field
+    /// committed, as a click away commits it.
+    fn type_into(mut field: Field, typed: &str, ty: PropertyType) -> Option<Change> {
+        field.end();
+        field.insert(typed);
+        commit(&field, ty)
+    }
+
+    /// The same edit over every encoding of the seed: the file must be the
+    /// seed with `from` replaced by `to`, in the seed's own BOM and line
+    /// endings, and nothing else.
+    fn check_every_encoding(from: &str, to: &str, edit: impl Fn(&[Row]) -> Option<Change>) {
+        assert!(SEED.contains(from), "{from:?} is in the seed");
+        let want = SEED.replacen(from, to, 1);
+        for bom in [false, true] {
+            for crlf in [false, true] {
+                let raw = as_file(SEED, bom, crlf);
+                assert_eq!(
+                    reading_edit(&raw, &edit),
+                    as_file(&want, bom, crlf),
+                    "bom {bom}, crlf {crlf}"
+                );
+            }
+        }
+    }
+
+    /// A value typed into and left (the CDP run: `zebra: alpha-note
+    /// edited`, one line changed, `link`'s double quotes kept).
+    #[test]
+    fn reading_value_edit_moves_no_other_byte() {
+        check_every_encoding(
+            "zebra: alpha-note\n",
+            "zebra: alpha-note edited\n",
+            |rows| {
+                type_into(
+                    value_field(row(rows, "zebra")),
+                    " edited",
+                    PropertyType::Text,
+                )
+            },
+        );
+    }
+
+    /// A key renamed in place, value and position kept (the CDP run:
+    /// `count: 3` to `count9: 3` on the same line).
+    #[test]
+    fn reading_key_rename_stays_in_place() {
+        check_every_encoding("count: 3\n", "count9: 3\n", |rows| {
+            let r = row(rows, "count");
+            type_into(
+                Field::new(Target::Existing(r.key.clone()), Part::Key, r.key.clone()),
+                "9",
+                r.ty,
+            )
+        });
+    }
+
+    /// The type icon's menu: a text value retyped as a list keeps its text
+    /// as the one item, and only its own entry becomes the list.
+    #[test]
+    fn reading_retype_rewrites_only_its_entry() {
+        check_every_encoding("Status: draft\n", "Status:\n  - draft\n", |rows| {
+            Some(retype(row(rows, "Status"), PropertyType::MultiText))
+        });
+    }
+
+    /// A checkbox flipped from the block.
+    #[test]
+    fn reading_checkbox_toggle_rewrites_only_its_value() {
+        check_every_encoding("done: true\n", "done: false\n", |_| {
+            Some(Change::Set {
+                key: "done".into(),
+                value: Value::Checkbox(false),
+            })
+        });
+    }
+
+    /// Add property: the row named `demo` is written as a bare `demo:` at
+    /// the end of the block, then its value `hello` on the same line (the
+    /// CDP run's bytes); an unnamed row left empty writes nothing.
+    #[test]
+    fn reading_add_property_writes_a_bare_key_then_its_value() {
+        let named = |_: &[Row]| {
+            type_into(
+                Field::new(Target::New, Part::Key, ""),
+                "demo",
+                PropertyType::Text,
+            )
+        };
+        check_every_encoding("  - two\n---\n", "  - two\ndemo:\n---\n", named);
+        for bom in [false, true] {
+            for crlf in [false, true] {
+                let raw = as_file(SEED, bom, crlf);
+                let added = reading_edit(&raw, named);
+                let valued = reading_edit(&added, |rows| {
+                    type_into(value_field(row(rows, "demo")), "hello", PropertyType::Text)
+                });
+                assert_eq!(
+                    valued,
+                    as_file(
+                        &SEED.replacen("  - two\n---\n", "  - two\ndemo: hello\n---\n", 1),
+                        bom,
+                        crlf
+                    ),
+                    "bom {bom}, crlf {crlf}"
+                );
+                let abandoned = reading_edit(&raw, |_| {
+                    commit(&Field::new(Target::New, Part::Key, ""), PropertyType::Text)
+                });
+                assert_eq!(abandoned, raw, "an unnamed row writes nothing");
+            }
+        }
+    }
+
+    /// A pill's remove control: the list stays in block form.
+    #[test]
+    fn reading_pill_removal_keeps_block_form() {
+        check_every_encoding("tags:\n  - one\n  - two\n", "tags:\n  - two\n", |rows| {
+            remove_item(row(rows, "tags"), 0)
+        });
+    }
+
+    /// The menu's Remove takes the entry's own line and nothing else.
+    #[test]
+    fn reading_remove_takes_only_its_line() {
+        check_every_encoding("quoted: 'single'\n", "", |_| {
+            Some(Change::Remove {
+                key: "quoted".into(),
+            })
+        });
+    }
+
+    /// A value opened and left untouched writes nothing at all.
+    #[test]
+    fn reading_untouched_field_writes_nothing() {
+        for bom in [false, true] {
+            for crlf in [false, true] {
+                let raw = as_file(SEED, bom, crlf);
+                let out = reading_edit(&raw, |rows| {
+                    commit(&value_field(row(rows, "link")), PropertyType::Text)
+                });
+                assert_eq!(out, raw);
+            }
+        }
+    }
+
+    /// A property added to a note with no block (Add alias from reading
+    /// view, or Add file property) makes one in the file's own line
+    /// endings: the buffer is `\n`-ended, so the block is written with `\n`
+    /// and the save turns each into `\r\n`. Written with `\r\n` it came back
+    /// as `\r\r\n`.
+    #[test]
+    fn a_new_block_takes_the_files_line_endings() {
+        for bom in [false, true] {
+            for crlf in [false, true] {
+                let raw = as_file("Body only.\n", bom, crlf);
+                let out = reading_edit(&raw, alias_key);
+                assert_eq!(
+                    out,
+                    as_file("---\naliases:\n---\nBody only.\n", bom, crlf),
+                    "bom {bom}, crlf {crlf}"
+                );
+            }
+        }
     }
 }

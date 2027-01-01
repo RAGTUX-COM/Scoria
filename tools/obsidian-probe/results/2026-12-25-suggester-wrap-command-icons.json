@@ -1,0 +1,5418 @@
+{
+ "probe": "suggester-wrap-command-icons",
+ "startedAt": "2026-12-25T14:36:27.277Z",
+ "steps": {
+  "s01-template": {
+   "ok": true,
+   "opened": {
+    "placeholder": "Type name of a template...",
+    "value": "",
+    "count": 100,
+    "selected": 0,
+    "selectedText": "T001",
+    "first": "T001",
+    "last": "T100",
+    "empty": ""
+   },
+   "up": {
+    "placeholder": "Type name of a template...",
+    "value": "",
+    "count": 100,
+    "selected": 99,
+    "selectedText": "T100",
+    "first": "T001",
+    "last": "T100",
+    "empty": ""
+   },
+   "downFromThere": {
+    "placeholder": "Type name of a template...",
+    "value": "",
+    "count": 100,
+    "selected": 0,
+    "selectedText": "T001",
+    "first": "T001",
+    "last": "T100",
+    "empty": ""
+   },
+   "upAgain": {
+    "placeholder": "Type name of a template...",
+    "value": "",
+    "count": 100,
+    "selected": 99,
+    "selectedText": "T100",
+    "first": "T001",
+    "last": "T100",
+    "empty": ""
+   },
+   "upTwice": {
+    "placeholder": "Type name of a template...",
+    "value": "",
+    "count": 100,
+    "selected": 98,
+    "selectedText": "T099",
+    "first": "T001",
+    "last": "T100",
+    "empty": ""
+   },
+   "nothing": {
+    "placeholder": "Type name of a template...",
+    "value": "zzzqqqxxx",
+    "count": 0,
+    "selected": -1,
+    "selectedText": null,
+    "first": null,
+    "last": null,
+    "empty": "No templates found"
+   },
+   "afterEnter": {
+    "placeholder": "Type name of a template...",
+    "value": "zzzqqqxxx",
+    "count": 0,
+    "selected": -1,
+    "selectedText": null,
+    "first": null,
+    "last": null,
+    "empty": "No templates found"
+   },
+   "stillOpen": true,
+   "note": "Home.\n",
+   "ms": 10584
+  },
+  "s01-switcher": {
+   "ok": true,
+   "opened": {
+    "placeholder": "Find or create a note...",
+    "value": "",
+    "count": 3,
+    "selected": 0,
+    "selectedText": "Beta",
+    "first": "Beta",
+    "last": "Home",
+    "empty": ""
+   },
+   "up": {
+    "placeholder": "Find or create a note...",
+    "value": "",
+    "count": 3,
+    "selected": 2,
+    "selectedText": "Home",
+    "first": "Beta",
+    "last": "Home",
+    "empty": ""
+   },
+   "downFromThere": {
+    "placeholder": "Find or create a note...",
+    "value": "",
+    "count": 3,
+    "selected": 0,
+    "selectedText": "Beta",
+    "first": "Beta",
+    "last": "Home",
+    "empty": ""
+   },
+   "upAgain": {
+    "placeholder": "Find or create a note...",
+    "value": "",
+    "count": 3,
+    "selected": 2,
+    "selectedText": "Home",
+    "first": "Beta",
+    "last": "Home",
+    "empty": ""
+   },
+   "upTwice": {
+    "placeholder": "Find or create a note...",
+    "value": "",
+    "count": 3,
+    "selected": 1,
+    "selectedText": "Alpha",
+    "first": "Beta",
+    "last": "Home",
+    "empty": ""
+   },
+   "nothing": {
+    "placeholder": "Find or create a note...",
+    "value": "zzzqqqxxx",
+    "count": 1,
+    "selected": 0,
+    "selectedText": "zzzqqqxxx",
+    "first": "zzzqqqxxx",
+    "last": "zzzqqqxxx",
+    "empty": ""
+   },
+   "afterEnter": null,
+   "stillOpen": false,
+   "files": [
+    "Alpha.md",
+    "Beta.md",
+    "Home.md",
+    "zzzqqqxxx.md"
+   ],
+   "ms": 10149
+  },
+  "s01-theme": {
+   "ok": true,
+   "opened": {
+    "placeholder": null,
+    "value": "",
+    "count": 1,
+    "selected": 0,
+    "selectedText": "DefaultActive",
+    "first": "DefaultActive",
+    "last": "DefaultActive",
+    "empty": ""
+   },
+   "up": {
+    "placeholder": null,
+    "value": "",
+    "count": 1,
+    "selected": 0,
+    "selectedText": "DefaultActive",
+    "first": "DefaultActive",
+    "last": "DefaultActive",
+    "empty": ""
+   },
+   "downFromThere": {
+    "placeholder": null,
+    "value": "",
+    "count": 1,
+    "selected": 0,
+    "selectedText": "DefaultActive",
+    "first": "DefaultActive",
+    "last": "DefaultActive",
+    "empty": ""
+   },
+   "upAgain": {
+    "placeholder": null,
+    "value": "",
+    "count": 1,
+    "selected": 0,
+    "selectedText": "DefaultActive",
+    "first": "DefaultActive",
+    "last": "DefaultActive",
+    "empty": ""
+   },
+   "upTwice": {
+    "placeholder": null,
+    "value": "",
+    "count": 1,
+    "selected": 0,
+    "selectedText": "DefaultActive",
+    "first": "DefaultActive",
+    "last": "DefaultActive",
+    "empty": ""
+   },
+   "nothing": {
+    "placeholder": null,
+    "value": "zzzqqqxxx",
+    "count": 0,
+    "selected": -1,
+    "selectedText": null,
+    "first": null,
+    "last": null,
+    "empty": "No results found."
+   },
+   "afterEnter": {
+    "placeholder": null,
+    "value": "zzzqqqxxx",
+    "count": 0,
+    "selected": -1,
+    "selectedText": null,
+    "first": null,
+    "last": null,
+    "empty": "No results found."
+   },
+   "stillOpen": true,
+   "appearance": "{\n  \"showRibbon\": true,\n  \"cssTheme\": \"\"\n}",
+   "ms": 6662
+  },
+  "s01-palette": {
+   "ok": true,
+   "opened": {
+    "placeholder": "Select a command...",
+    "value": "",
+    "count": 100,
+    "selected": 0,
+    "selectedText": "Save current file",
+    "first": "Save current file",
+    "last": "Cycle bullet/checkbox",
+    "empty": ""
+   },
+   "up": {
+    "placeholder": "Select a command...",
+    "value": "",
+    "count": 100,
+    "selected": 99,
+    "selectedText": "Cycle bullet/checkbox",
+    "first": "Save current file",
+    "last": "Cycle bullet/checkbox",
+    "empty": ""
+   },
+   "downFromThere": {
+    "placeholder": "Select a command...",
+    "value": "",
+    "count": 100,
+    "selected": 0,
+    "selectedText": "Save current file",
+    "first": "Save current file",
+    "last": "Cycle bullet/checkbox",
+    "empty": ""
+   },
+   "upAgain": {
+    "placeholder": "Select a command...",
+    "value": "",
+    "count": 100,
+    "selected": 99,
+    "selectedText": "Cycle bullet/checkbox",
+    "first": "Save current file",
+    "last": "Cycle bullet/checkbox",
+    "empty": ""
+   },
+   "upTwice": {
+    "placeholder": "Select a command...",
+    "value": "",
+    "count": 100,
+    "selected": 98,
+    "selectedText": "Toggle checkbox status",
+    "first": "Save current file",
+    "last": "Cycle bullet/checkbox",
+    "empty": ""
+   },
+   "nothing": {
+    "placeholder": "Select a command...",
+    "value": "zzzqqqxxx",
+    "count": 0,
+    "selected": -1,
+    "selectedText": null,
+    "first": null,
+    "last": null,
+    "empty": "No commands found."
+   },
+   "afterEnter": {
+    "placeholder": "Select a command...",
+    "value": "zzzqqqxxx",
+    "count": 0,
+    "selected": -1,
+    "selectedText": null,
+    "first": null,
+    "last": null,
+    "empty": "No commands found."
+   },
+   "stillOpen": true,
+   "ms": 7429
+  },
+  "s01-pins": {
+   "ok": true,
+   "opened": {
+    "inSettingsWindow": true,
+    "count": 100,
+    "selected": 0,
+    "selectedText": "Save current file",
+    "first": "Save current file",
+    "last": "Set as heading 2",
+    "empty": ""
+   },
+   "up": {
+    "inSettingsWindow": true,
+    "count": 100,
+    "selected": 99,
+    "selectedText": "Set as heading 2",
+    "first": "Save current file",
+    "last": "Set as heading 2",
+    "empty": ""
+   },
+   "downFromThere": {
+    "inSettingsWindow": true,
+    "count": 100,
+    "selected": 0,
+    "selectedText": "Save current file",
+    "first": "Save current file",
+    "last": "Set as heading 2",
+    "empty": ""
+   },
+   "note": "keys here are dispatched events on the field, not CDP input: the 2026-12-25 pins probe drove the same prompt with real keys",
+   "ms": 9683
+  },
+  "s02": {
+   "ok": true,
+   "registered": [
+    {
+     "id": "editor:save-file",
+     "name": "Save current file",
+     "icon": null
+    },
+    {
+     "id": "editor:download-attachments",
+     "name": "Download attachments for current file",
+     "icon": null
+    },
+    {
+     "id": "editor:follow-link",
+     "name": "Follow link under cursor",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "editor:open-link-in-new-leaf",
+     "name": "Open link under cursor in new tab",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "editor:open-link-in-new-window",
+     "name": "Open link under cursor in new window",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "workspace:toggle-pin",
+     "name": "Toggle pin",
+     "icon": "lucide-pin"
+    },
+    {
+     "id": "editor:open-link-in-new-split",
+     "name": "Open link under cursor to the right",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "editor:focus-top",
+     "name": "Focus on tab group above",
+     "icon": null
+    },
+    {
+     "id": "editor:focus-bottom",
+     "name": "Focus on tab group below",
+     "icon": null
+    },
+    {
+     "id": "editor:focus-left",
+     "name": "Focus on tab group to the left",
+     "icon": null
+    },
+    {
+     "id": "editor:focus-right",
+     "name": "Focus on tab group to the right",
+     "icon": null
+    },
+    {
+     "id": "workspace:split-vertical",
+     "name": "Split right",
+     "icon": "lucide-separator-vertical"
+    },
+    {
+     "id": "workspace:split-horizontal",
+     "name": "Split down",
+     "icon": "lucide-separator-horizontal"
+    },
+    {
+     "id": "workspace:toggle-stacked-tabs",
+     "name": "Toggle stacked tabs",
+     "icon": "lucide-layers"
+    },
+    {
+     "id": "workspace:edit-file-title",
+     "name": "Rename file",
+     "icon": "lucide-edit-3"
+    },
+    {
+     "id": "workspace:copy-path",
+     "name": "Copy current file path from vault folder",
+     "icon": "lucide-copy"
+    },
+    {
+     "id": "workspace:copy-full-path",
+     "name": "Copy current file path from system root",
+     "icon": "lucide-hard-drive"
+    },
+    {
+     "id": "workspace:copy-url",
+     "name": "Copy Obsidian URL for current file",
+     "icon": "lucide-vault"
+    },
+    {
+     "id": "workspace:undo-close-pane",
+     "name": "Undo close tab",
+     "icon": "lucide-undo-2"
+    },
+    {
+     "id": "workspace:export-pdf",
+     "name": "Export to PDF...",
+     "icon": null
+    },
+    {
+     "id": "editor:rename-heading",
+     "name": "Rename this heading...",
+     "icon": "lucide-edit-3"
+    },
+    {
+     "id": "workspace:open-in-new-window",
+     "name": "Open current tab in new window",
+     "icon": "lucide-maximize"
+    },
+    {
+     "id": "workspace:move-to-new-window",
+     "name": "Move current tab to new window",
+     "icon": "lucide-maximize"
+    },
+    {
+     "id": "workspace:next-tab",
+     "name": "Go to next tab",
+     "icon": "lucide-arrow-right"
+    },
+    {
+     "id": "workspace:goto-tab-1",
+     "name": "Go to tab #1",
+     "icon": null
+    },
+    {
+     "id": "workspace:goto-tab-2",
+     "name": "Go to tab #2",
+     "icon": null
+    },
+    {
+     "id": "workspace:goto-tab-3",
+     "name": "Go to tab #3",
+     "icon": null
+    },
+    {
+     "id": "workspace:goto-tab-4",
+     "name": "Go to tab #4",
+     "icon": null
+    },
+    {
+     "id": "workspace:goto-tab-5",
+     "name": "Go to tab #5",
+     "icon": null
+    },
+    {
+     "id": "workspace:goto-tab-6",
+     "name": "Go to tab #6",
+     "icon": null
+    },
+    {
+     "id": "workspace:goto-tab-7",
+     "name": "Go to tab #7",
+     "icon": null
+    },
+    {
+     "id": "workspace:goto-tab-8",
+     "name": "Go to tab #8",
+     "icon": null
+    },
+    {
+     "id": "workspace:goto-last-tab",
+     "name": "Go to last tab",
+     "icon": null
+    },
+    {
+     "id": "workspace:previous-tab",
+     "name": "Go to previous tab",
+     "icon": "lucide-arrow-left"
+    },
+    {
+     "id": "workspace:new-tab",
+     "name": "New tab",
+     "icon": null
+    },
+    {
+     "id": "workspace:new-window",
+     "name": "New window",
+     "icon": null
+    },
+    {
+     "id": "workspace:close",
+     "name": "Close current tab",
+     "icon": "lucide-x"
+    },
+    {
+     "id": "workspace:close-window",
+     "name": "Close window",
+     "icon": "lucide-x"
+    },
+    {
+     "id": "workspace:close-others",
+     "name": "Close all other tabs",
+     "icon": "lucide-x"
+    },
+    {
+     "id": "workspace:close-tab-group",
+     "name": "Close this tab group",
+     "icon": "lucide-x"
+    },
+    {
+     "id": "workspace:close-others-tab-group",
+     "name": "Close others in tab group",
+     "icon": "lucide-x"
+    },
+    {
+     "id": "workspace:show-trash",
+     "name": "Show trash",
+     "icon": null
+    },
+    {
+     "id": "mobile:quick-action",
+     "name": "Configure mobile Quick Action",
+     "icon": "lucide-terminal-square"
+    },
+    {
+     "id": "app:go-back",
+     "name": "Navigate back",
+     "icon": "lucide-arrow-left"
+    },
+    {
+     "id": "app:go-forward",
+     "name": "Navigate forward",
+     "icon": "lucide-arrow-right"
+    },
+    {
+     "id": "app:open-vault",
+     "name": "Manage vaults",
+     "icon": "vault"
+    },
+    {
+     "id": "app:switch-vault",
+     "name": "Change vault...",
+     "icon": "vault"
+    },
+    {
+     "id": "app:open-another-vault",
+     "name": "Open vault...",
+     "icon": "vault"
+    },
+    {
+     "id": "theme:toggle-light-dark",
+     "name": "Toggle light/dark mode",
+     "icon": null
+    },
+    {
+     "id": "theme:switch",
+     "name": "Change theme...",
+     "icon": null
+    },
+    {
+     "id": "app:open-settings",
+     "name": "Open settings",
+     "icon": "lucide-settings"
+    },
+    {
+     "id": "app:show-release-notes",
+     "name": "Show release notes",
+     "icon": null
+    },
+    {
+     "id": "markdown:toggle-preview",
+     "name": "Toggle reading view",
+     "icon": "lucide-book-open"
+    },
+    {
+     "id": "markdown:add-metadata-property",
+     "name": "Add file property",
+     "icon": "lucide-plus-circle"
+    },
+    {
+     "id": "markdown:add-alias",
+     "name": "Add alias",
+     "icon": "lucide-forward"
+    },
+    {
+     "id": "markdown:clear-metadata-properties",
+     "name": "Clear file properties",
+     "icon": "lucide-package-x"
+    },
+    {
+     "id": "app:delete-file",
+     "name": "Delete current file",
+     "icon": "lucide-trash-2"
+    },
+    {
+     "id": "app:toggle-ribbon",
+     "name": "Toggle ribbon",
+     "icon": null
+    },
+    {
+     "id": "editor:toggle-readable-line-length",
+     "name": "Toggle readable line length",
+     "icon": "lucide-ruler"
+    },
+    {
+     "id": "editor:toggle-line-numbers",
+     "name": "Toggle line numbers",
+     "icon": "lucide-list-ordered"
+    },
+    {
+     "id": "app:toggle-left-sidebar",
+     "name": "Toggle left sidebar",
+     "icon": null
+    },
+    {
+     "id": "app:toggle-right-sidebar",
+     "name": "Toggle right sidebar",
+     "icon": null
+    },
+    {
+     "id": "app:toggle-default-new-pane-mode",
+     "name": "Toggle default mode for new tabs",
+     "icon": null
+    },
+    {
+     "id": "app:open-help",
+     "name": "Open help",
+     "icon": "question-mark-glyph"
+    },
+    {
+     "id": "app:reload",
+     "name": "Reload app without saving",
+     "icon": "lucide-rotate-ccw"
+    },
+    {
+     "id": "app:migrate-frontmatter",
+     "name": "Format converter: Frontmatter migration",
+     "icon": "lucide-binary"
+    },
+    {
+     "id": "app:show-debug-info",
+     "name": "Show debug info",
+     "icon": null
+    },
+    {
+     "id": "app:increase-font-size",
+     "name": "Increase font size",
+     "icon": null
+    },
+    {
+     "id": "app:decrease-font-size",
+     "name": "Decrease font size",
+     "icon": null
+    },
+    {
+     "id": "app:open-sandbox-vault",
+     "name": "Open sandbox vault",
+     "icon": null
+    },
+    {
+     "id": "app:open-file",
+     "name": "Open file from outside the vault...",
+     "icon": null
+    },
+    {
+     "id": "window:toggle-always-on-top",
+     "name": "Toggle window always on top",
+     "icon": null
+    },
+    {
+     "id": "window:zoom-in",
+     "name": "Zoom in",
+     "icon": null
+    },
+    {
+     "id": "window:zoom-out",
+     "name": "Zoom out",
+     "icon": null
+    },
+    {
+     "id": "window:reset-zoom",
+     "name": "Reset zoom",
+     "icon": null
+    },
+    {
+     "id": "file-explorer:new-file",
+     "name": "Create new note",
+     "icon": "lucide-file-plus"
+    },
+    {
+     "id": "file-explorer:new-file-in-current-tab",
+     "name": "Create new note in current tab",
+     "icon": "lucide-file-plus"
+    },
+    {
+     "id": "file-explorer:new-file-in-new-pane",
+     "name": "Create note to the right",
+     "icon": "lucide-file-plus"
+    },
+    {
+     "id": "open-with-default-app:open",
+     "name": "Open in default app",
+     "icon": "lucide-arrow-up-right"
+    },
+    {
+     "id": "file-explorer:move-file",
+     "name": "Move current file to another folder",
+     "icon": "lucide-folder-tree"
+    },
+    {
+     "id": "file-explorer:duplicate-file",
+     "name": "Make a copy of the current file",
+     "icon": "lucide-files"
+    },
+    {
+     "id": "open-with-default-app:show",
+     "name": "Show in system explorer",
+     "icon": "lucide-files"
+    },
+    {
+     "id": "editor:toggle-source",
+     "name": "Toggle Live Preview/Source mode",
+     "icon": "lucide-code-2"
+    },
+    {
+     "id": "editor:open-search",
+     "name": "Search current file",
+     "icon": "lucide-search"
+    },
+    {
+     "id": "editor:open-search-replace",
+     "name": "Search & replace in current file",
+     "icon": "lucide-search"
+    },
+    {
+     "id": "editor:focus",
+     "name": "Focus on last note",
+     "icon": null
+    },
+    {
+     "id": "editor:toggle-fold-properties",
+     "name": "Toggle fold properties in current file",
+     "icon": "lucide-diff"
+    },
+    {
+     "id": "editor:toggle-fold",
+     "name": "Toggle fold on the current line",
+     "icon": "lucide-diff"
+    },
+    {
+     "id": "editor:fold-all",
+     "name": "Fold all headings and lists",
+     "icon": "lucide-minimize-2"
+    },
+    {
+     "id": "editor:unfold-all",
+     "name": "Unfold all headings and lists",
+     "icon": "lucide-maximize-2"
+    },
+    {
+     "id": "editor:fold-less",
+     "name": "Fold less",
+     "icon": "lucide-unfold-vertical"
+    },
+    {
+     "id": "editor:fold-more",
+     "name": "Fold more",
+     "icon": "lucide-fold-vertical"
+    },
+    {
+     "id": "editor:insert-wikilink",
+     "name": "Add internal link",
+     "icon": "bracket-glyph"
+    },
+    {
+     "id": "editor:insert-embed",
+     "name": "Add embed",
+     "icon": "lucide-sticky-note"
+    },
+    {
+     "id": "editor:insert-link",
+     "name": "Insert Markdown link",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "editor:insert-tag",
+     "name": "Add tag",
+     "icon": "lucide-tag"
+    },
+    {
+     "id": "editor:set-heading",
+     "name": "Toggle heading",
+     "icon": "heading-glyph"
+    },
+    {
+     "id": "editor:set-heading-0",
+     "name": "Remove heading",
+     "icon": "heading-glyph"
+    },
+    {
+     "id": "editor:set-heading-1",
+     "name": "Set as heading 1",
+     "icon": "heading-1"
+    },
+    {
+     "id": "editor:set-heading-2",
+     "name": "Set as heading 2",
+     "icon": "heading-2"
+    },
+    {
+     "id": "editor:set-heading-3",
+     "name": "Set as heading 3",
+     "icon": "heading-3"
+    },
+    {
+     "id": "editor:set-heading-4",
+     "name": "Set as heading 4",
+     "icon": "heading-4"
+    },
+    {
+     "id": "editor:set-heading-5",
+     "name": "Set as heading 5",
+     "icon": "heading-5"
+    },
+    {
+     "id": "editor:set-heading-6",
+     "name": "Set as heading 6",
+     "icon": "heading-6"
+    },
+    {
+     "id": "editor:toggle-bold",
+     "name": "Toggle bold",
+     "icon": "lucide-bold"
+    },
+    {
+     "id": "editor:toggle-italics",
+     "name": "Toggle italic",
+     "icon": "lucide-italic"
+    },
+    {
+     "id": "editor:toggle-strikethrough",
+     "name": "Toggle strikethrough",
+     "icon": "lucide-strikethrough"
+    },
+    {
+     "id": "editor:toggle-highlight",
+     "name": "Toggle highlight",
+     "icon": "lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-red",
+     "name": "Toggle red highlight",
+     "icon": "lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-orange",
+     "name": "Toggle orange highlight",
+     "icon": "lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-yellow",
+     "name": "Toggle yellow highlight",
+     "icon": "lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-green",
+     "name": "Toggle green highlight",
+     "icon": "lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-blue",
+     "name": "Toggle blue highlight",
+     "icon": "lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-purple",
+     "name": "Toggle purple highlight",
+     "icon": "lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-code",
+     "name": "Toggle code",
+     "icon": "lucide-code-2"
+    },
+    {
+     "id": "editor:toggle-inline-math",
+     "name": "Toggle inline math",
+     "icon": "lucide-sigma"
+    },
+    {
+     "id": "editor:toggle-blockquote",
+     "name": "Toggle blockquote",
+     "icon": "lucide-quote"
+    },
+    {
+     "id": "editor:toggle-comments",
+     "name": "Toggle comment",
+     "icon": "lucide-percent"
+    },
+    {
+     "id": "editor:clear-formatting",
+     "name": "Clear formatting",
+     "icon": "lucide-eraser"
+    },
+    {
+     "id": "editor:toggle-bullet-list",
+     "name": "Toggle bullet list",
+     "icon": "lucide-list"
+    },
+    {
+     "id": "editor:toggle-numbered-list",
+     "name": "Toggle numbered list",
+     "icon": "lucide-list-ordered"
+    },
+    {
+     "id": "editor:toggle-checklist-status",
+     "name": "Toggle checkbox status",
+     "icon": "lucide-check-square"
+    },
+    {
+     "id": "editor:cycle-list-checklist",
+     "name": "Cycle bullet/checkbox",
+     "icon": "lucide-check-square"
+    },
+    {
+     "id": "editor:insert-callout",
+     "name": "Insert callout",
+     "icon": "lucide-quote"
+    },
+    {
+     "id": "editor:insert-codeblock",
+     "name": "Insert code block",
+     "icon": "lucide-code"
+    },
+    {
+     "id": "editor:insert-horizontal-rule",
+     "name": "Insert horizontal rule",
+     "icon": "lucide-minus"
+    },
+    {
+     "id": "editor:insert-mathblock",
+     "name": "Insert math block",
+     "icon": "lucide-sigma-square"
+    },
+    {
+     "id": "editor:insert-table",
+     "name": "Insert table",
+     "icon": "lucide-table"
+    },
+    {
+     "id": "editor:insert-footnote",
+     "name": "Insert footnote",
+     "icon": "lucide-file-signature"
+    },
+    {
+     "id": "editor:indent-list",
+     "name": "Indent list item",
+     "icon": "lucide-indent"
+    },
+    {
+     "id": "editor:unindent-list",
+     "name": "Unindent list item",
+     "icon": "lucide-outdent"
+    },
+    {
+     "id": "editor:swap-line-up",
+     "name": "Move line up",
+     "icon": "lucide-corner-right-up"
+    },
+    {
+     "id": "editor:swap-line-down",
+     "name": "Move line down",
+     "icon": "lucide-corner-right-down"
+    },
+    {
+     "id": "editor:attach-file",
+     "name": "Insert attachment",
+     "icon": "lucide-paperclip"
+    },
+    {
+     "id": "editor:delete-paragraph",
+     "name": "Delete paragraph",
+     "icon": "lucide-scissors"
+    },
+    {
+     "id": "editor:add-cursor-below",
+     "name": "Add cursor below",
+     "icon": "lucide-mouse-pointer-click"
+    },
+    {
+     "id": "editor:add-cursor-above",
+     "name": "Add cursor above",
+     "icon": "lucide-mouse-pointer-click"
+    },
+    {
+     "id": "editor:toggle-spellcheck",
+     "name": "Toggle spellcheck",
+     "icon": null
+    },
+    {
+     "id": "editor:table-row-before",
+     "name": "Table: Add row above",
+     "icon": "lucide-panel-top-close"
+    },
+    {
+     "id": "editor:table-row-after",
+     "name": "Table: Add row below",
+     "icon": "lucide-panel-bottom-close"
+    },
+    {
+     "id": "editor:table-row-up",
+     "name": "Table: Move row up",
+     "icon": "lucide-arrow-up"
+    },
+    {
+     "id": "editor:table-row-down",
+     "name": "Table: Move row down",
+     "icon": "lucide-arrow-down"
+    },
+    {
+     "id": "editor:table-row-copy",
+     "name": "Table: Duplicate row",
+     "icon": "lucide-copy"
+    },
+    {
+     "id": "editor:table-row-delete",
+     "name": "Table: Delete row",
+     "icon": "lucide-trash-2"
+    },
+    {
+     "id": "editor:table-col-before",
+     "name": "Table: Add column to the left",
+     "icon": "lucide-panel-left-close"
+    },
+    {
+     "id": "editor:table-col-after",
+     "name": "Table: Add column to the right",
+     "icon": "lucide-panel-right-close"
+    },
+    {
+     "id": "editor:table-col-left",
+     "name": "Table: Move column left",
+     "icon": "lucide-arrow-left"
+    },
+    {
+     "id": "editor:table-col-right",
+     "name": "Table: Move column right",
+     "icon": "lucide-arrow-right"
+    },
+    {
+     "id": "editor:table-col-copy",
+     "name": "Table: Duplicate column",
+     "icon": "lucide-copy"
+    },
+    {
+     "id": "editor:table-col-delete",
+     "name": "Table: Delete column",
+     "icon": "lucide-trash-2"
+    },
+    {
+     "id": "editor:table-col-align-left",
+     "name": "Table: Align left",
+     "icon": "lucide-align-left"
+    },
+    {
+     "id": "editor:table-col-align-center",
+     "name": "Table: Align center",
+     "icon": "lucide-align-center"
+    },
+    {
+     "id": "editor:table-col-align-right",
+     "name": "Table: Align right",
+     "icon": "lucide-align-right"
+    },
+    {
+     "id": "editor:context-menu",
+     "name": "Show context menu under cursor",
+     "icon": "lucide-menu"
+    },
+    {
+     "id": "file-explorer:open",
+     "name": "Files: Show file explorer",
+     "icon": "lucide-files"
+    },
+    {
+     "id": "file-explorer:reveal-active-file",
+     "name": "Files: Reveal current file in navigation",
+     "icon": "lucide-navigation"
+    },
+    {
+     "id": "file-explorer:new-folder",
+     "name": "Files: Create new folder",
+     "icon": "lucide-folder-plus"
+    },
+    {
+     "id": "global-search:open",
+     "name": "Search: Search in all files",
+     "icon": "lucide-search"
+    },
+    {
+     "id": "switcher:open",
+     "name": "Quick switcher: Open quick switcher",
+     "icon": "lucide-navigation"
+    },
+    {
+     "id": "graph:open",
+     "name": "Graph view: Open graph view",
+     "icon": "lucide-git-fork"
+    },
+    {
+     "id": "graph:open-local",
+     "name": "Graph view: Open local graph",
+     "icon": "lucide-git-fork"
+    },
+    {
+     "id": "graph:animate",
+     "name": "Graph view: Start graph timelapse animation",
+     "icon": "lucide-wand"
+    },
+    {
+     "id": "backlink:open",
+     "name": "Backlinks: Show backlinks",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "backlink:open-backlinks",
+     "name": "Backlinks: Open backlinks for the current note",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "backlink:toggle-backlinks-in-document",
+     "name": "Backlinks: Toggle backlinks in document",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "canvas:new-file",
+     "name": "Canvas: Create new canvas",
+     "icon": "lucide-layout-dashboard"
+    },
+    {
+     "id": "canvas:export-as-image",
+     "name": "Canvas: Export as image",
+     "icon": "lucide-image"
+    },
+    {
+     "id": "canvas:jump-to-group",
+     "name": "Canvas: Jump to group",
+     "icon": "lucide-move"
+    },
+    {
+     "id": "canvas:convert-to-file",
+     "name": "Canvas: Convert to file...",
+     "icon": "lucide-file-input"
+    },
+    {
+     "id": "outgoing-links:open",
+     "name": "Outgoing links: Show outgoing links",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "outgoing-links:open-for-current",
+     "name": "Outgoing links: Open outgoing links for the current file",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "tag-pane:open",
+     "name": "Tags view: Show tags",
+     "icon": "lucide-tag"
+    },
+    {
+     "id": "footnotes:open",
+     "name": "Footnotes view: Show footnotes",
+     "icon": "lucide-file-signature"
+    },
+    {
+     "id": "properties:open",
+     "name": "Properties view: Show all properties",
+     "icon": "lucide-archive"
+    },
+    {
+     "id": "properties:open-local",
+     "name": "Properties view: Show file properties",
+     "icon": "lucide-info"
+    },
+    {
+     "id": "daily-notes",
+     "name": "Daily notes: Open today's daily note",
+     "icon": "lucide-calendar-days"
+    },
+    {
+     "id": "daily-notes:goto-prev",
+     "name": "Daily notes: Open previous daily note",
+     "icon": "lucide-calendar-minus"
+    },
+    {
+     "id": "daily-notes:goto-next",
+     "name": "Daily notes: Open next daily note",
+     "icon": "lucide-calendar-plus"
+    },
+    {
+     "id": "insert-template",
+     "name": "Templates: Insert template",
+     "icon": "lucide-copy"
+    },
+    {
+     "id": "insert-current-date",
+     "name": "Templates: Insert current date",
+     "icon": "lucide-calendar-days"
+    },
+    {
+     "id": "insert-current-time",
+     "name": "Templates: Insert current time",
+     "icon": "lucide-clock"
+    },
+    {
+     "id": "note-composer:merge-file",
+     "name": "Note composer: Merge current file with another file...",
+     "icon": "lucide-git-merge"
+    },
+    {
+     "id": "note-composer:split-file",
+     "name": "Note composer: Extract current selection...",
+     "icon": "lucide-scissors"
+    },
+    {
+     "id": "note-composer:extract-heading",
+     "name": "Note composer: Extract this heading...",
+     "icon": "lucide-scissors"
+    },
+    {
+     "id": "command-palette:open",
+     "name": "Command palette: Open command palette",
+     "icon": "lucide-terminal-square"
+    },
+    {
+     "id": "bookmarks:open",
+     "name": "Bookmarks: Show bookmarks",
+     "icon": "lucide-bookmark"
+    },
+    {
+     "id": "bookmarks:bookmark-current-view",
+     "name": "Bookmarks: Bookmark...",
+     "icon": "lucide-bookmark-plus"
+    },
+    {
+     "id": "bookmarks:bookmark-current-search",
+     "name": "Bookmarks: Bookmark current search...",
+     "icon": "lucide-search"
+    },
+    {
+     "id": "bookmarks:unbookmark-current-view",
+     "name": "Bookmarks: Remove bookmark for the current file",
+     "icon": "lucide-bookmark-plus"
+    },
+    {
+     "id": "bookmarks:bookmark-current-section",
+     "name": "Bookmarks: Bookmark block under cursor...",
+     "icon": "lucide-bookmark-plus"
+    },
+    {
+     "id": "bookmarks:bookmark-current-heading",
+     "name": "Bookmarks: Bookmark heading under cursor...",
+     "icon": "lucide-bookmark-plus"
+    },
+    {
+     "id": "bookmarks:bookmark-all-tabs",
+     "name": "Bookmarks: Bookmark all tabs...",
+     "icon": "lucide-bookmark-plus"
+    },
+    {
+     "id": "zk-prefixer",
+     "name": "Unique note creator: Create new unique note",
+     "icon": "box-glyph"
+    },
+    {
+     "id": "insert-unique-link",
+     "name": "Unique note creator: Add unique internal link",
+     "icon": "lucide-link"
+    },
+    {
+     "id": "random-note",
+     "name": "Random note: Open random note",
+     "icon": "dice-glyph"
+    },
+    {
+     "id": "outline:open",
+     "name": "Outline: Show outline",
+     "icon": "lucide-list"
+    },
+    {
+     "id": "outline:open-for-current",
+     "name": "Outline: Open outline of the current file",
+     "icon": "lucide-list"
+    },
+    {
+     "id": "slides:start",
+     "name": "Slides: Start presentation",
+     "icon": "lucide-monitor"
+    },
+    {
+     "id": "audio-recorder:start",
+     "name": "Audio recorder: Start recording audio",
+     "icon": "lucide-play-circle"
+    },
+    {
+     "id": "audio-recorder:stop",
+     "name": "Audio recorder: Stop recording audio",
+     "icon": "lucide-stop-circle"
+    },
+    {
+     "id": "workspaces:load",
+     "name": "Workspaces: Load workspace layout",
+     "icon": "lucide-layout"
+    },
+    {
+     "id": "workspaces:save",
+     "name": "Workspaces: Save layout",
+     "icon": "lucide-save"
+    },
+    {
+     "id": "workspaces:save-and-load",
+     "name": "Workspaces: Save and load another layout",
+     "icon": "lucide-layout"
+    },
+    {
+     "id": "workspaces:open-modal",
+     "name": "Workspaces: Manage workspace layouts",
+     "icon": "lucide-layout"
+    },
+    {
+     "id": "file-recovery:open",
+     "name": "File recovery: Open local history",
+     "icon": "lucide-rotate-ccw"
+    },
+    {
+     "id": "publish:view-changes",
+     "name": "Publish: Publish changes...",
+     "icon": "lucide-send"
+    },
+    {
+     "id": "publish:publish-file",
+     "name": "Publish: Publish current file",
+     "icon": "lucide-send"
+    },
+    {
+     "id": "publish:open-in-live-site",
+     "name": "Publish: Open in live site",
+     "icon": "lucide-globe"
+    },
+    {
+     "id": "sync:setup",
+     "name": "Sync: Set up Sync",
+     "icon": "lucide-settings"
+    },
+    {
+     "id": "sync:view-version-history",
+     "name": "Sync: Open version history for the current file",
+     "icon": "lucide-history"
+    },
+    {
+     "id": "sync:open-sync-view",
+     "name": "Sync: Show Sync history",
+     "icon": "lucide-rotate-ccw"
+    },
+    {
+     "id": "sync:open-sync-log",
+     "name": "Sync: Open activity log",
+     "icon": "lucide-align-left"
+    },
+    {
+     "id": "bases:new-file",
+     "name": "Bases: Create new base",
+     "icon": "lucide-layout-list"
+    },
+    {
+     "id": "bases:insert",
+     "name": "Bases: Insert new base",
+     "icon": "lucide-layout-list"
+    },
+    {
+     "id": "bases:copy-table",
+     "name": "Bases: Copy table to clipboard",
+     "icon": "lucide-copy"
+    },
+    {
+     "id": "bases:change-view",
+     "name": "Bases: Switch view...",
+     "icon": "lucide-shapes"
+    },
+    {
+     "id": "bases:add-view",
+     "name": "Bases: Add view",
+     "icon": "lucide-shapes"
+    },
+    {
+     "id": "bases:add-item",
+     "name": "Bases: Add item",
+     "icon": "lucide-shapes"
+    },
+    {
+     "id": "webviewer:open",
+     "name": "Web viewer: Open web viewer",
+     "icon": null
+    },
+    {
+     "id": "webviewer:search",
+     "name": "Web viewer: Search the web",
+     "icon": "search"
+    },
+    {
+     "id": "webviewer:open-history",
+     "name": "Web viewer: Show history",
+     "icon": "lucide-clock"
+    },
+    {
+     "id": "webviewer:toggle-reader-mode",
+     "name": "Web viewer: Toggle reader mode",
+     "icon": "glasses"
+    },
+    {
+     "id": "webviewer:focus-address-bar",
+     "name": "Web viewer: Focus address bar",
+     "icon": "text-cursor-input"
+    },
+    {
+     "id": "webviewer:zoom-in",
+     "name": "Web viewer: Zoom in",
+     "icon": "zoom-in"
+    },
+    {
+     "id": "webviewer:zoom-reset",
+     "name": "Web viewer: Reset zoom",
+     "icon": "rotate-cw"
+    },
+    {
+     "id": "webviewer:zoom-out",
+     "name": "Web viewer: Zoom out",
+     "icon": "zoom-in"
+    },
+    {
+     "id": "webviewer:save-to-vault",
+     "name": "Web viewer: Save to vault",
+     "icon": "lucide-file-down"
+    }
+   ],
+   "rows": [
+    {
+     "name": "Save current file",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Download attachments for current file",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Follow link under cursor",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open link under cursor in new tab",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open link under cursor in new window",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle pin",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-pin",
+     "iconBox": {
+      "x": 248,
+      "y": 330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open link under cursor to the right",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Focus on tab group above",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Focus on tab group below",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Focus on tab group to the left",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Focus on tab group to the right",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Split right",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-separator-vertical",
+     "iconBox": {
+      "x": 248,
+      "y": 570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Split down",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-separator-horizontal",
+     "iconBox": {
+      "x": 248,
+      "y": 610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle stacked tabs",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-layers",
+     "iconBox": {
+      "x": 248,
+      "y": 650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Rename file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-edit-3",
+     "iconBox": {
+      "x": 248,
+      "y": 690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Copy current file path from vault folder",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-copy",
+     "iconBox": {
+      "x": 248,
+      "y": 730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Copy current file path from system root",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-hard-drive",
+     "iconBox": {
+      "x": 248,
+      "y": 770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Copy Obsidian URL for current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-vault",
+     "iconBox": {
+      "x": 248,
+      "y": 810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Undo close tab",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-undo-2",
+     "iconBox": {
+      "x": 248,
+      "y": 850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Export to PDF...",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Rename this heading...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-edit-3",
+     "iconBox": {
+      "x": 248,
+      "y": 930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open current tab in new window",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-maximize",
+     "iconBox": {
+      "x": 248,
+      "y": 970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Move current tab to new window",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-maximize",
+     "iconBox": {
+      "x": 248,
+      "y": 1010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to next tab",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-right",
+     "iconBox": {
+      "x": 248,
+      "y": 1050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to tab #1",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to tab #2",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to tab #3",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to tab #4",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to tab #5",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to tab #6",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to tab #7",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to tab #8",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to last tab",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Go to previous tab",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-left",
+     "iconBox": {
+      "x": 248,
+      "y": 1450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "New tab",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "New window",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Close current tab",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-x",
+     "iconBox": {
+      "x": 248,
+      "y": 1570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Close window",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-x",
+     "iconBox": {
+      "x": 248,
+      "y": 1610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Close all other tabs",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-x",
+     "iconBox": {
+      "x": 248,
+      "y": 1650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Close this tab group",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-x",
+     "iconBox": {
+      "x": 248,
+      "y": 1690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Close others in tab group",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-x",
+     "iconBox": {
+      "x": 248,
+      "y": 1730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Show trash",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 1770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Configure mobile Quick Action",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-terminal-square",
+     "iconBox": {
+      "x": 248,
+      "y": 1810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Navigate back",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-left",
+     "iconBox": {
+      "x": 248,
+      "y": 1850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Navigate forward",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-right",
+     "iconBox": {
+      "x": 248,
+      "y": 1890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Manage vaults",
+     "hasIconBox": true,
+     "svg": "svg-icon vault",
+     "iconBox": {
+      "x": 248,
+      "y": 1930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Change vault...",
+     "hasIconBox": true,
+     "svg": "svg-icon vault",
+     "iconBox": {
+      "x": 248,
+      "y": 1970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open vault...",
+     "hasIconBox": true,
+     "svg": "svg-icon vault",
+     "iconBox": {
+      "x": 248,
+      "y": 2010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle light/dark mode",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Change theme...",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open settings",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-settings",
+     "iconBox": {
+      "x": 248,
+      "y": 2130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Show release notes",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle reading view",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-book-open",
+     "iconBox": {
+      "x": 248,
+      "y": 2210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Add file property",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-plus-circle",
+     "iconBox": {
+      "x": 248,
+      "y": 2250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Add alias",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-forward",
+     "iconBox": {
+      "x": 248,
+      "y": 2290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Clear file properties",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-package-x",
+     "iconBox": {
+      "x": 248,
+      "y": 2330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Delete current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-trash-2",
+     "iconBox": {
+      "x": 248,
+      "y": 2370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle ribbon",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle readable line length",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-ruler",
+     "iconBox": {
+      "x": 248,
+      "y": 2450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle line numbers",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-list-ordered",
+     "iconBox": {
+      "x": 248,
+      "y": 2490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle left sidebar",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle right sidebar",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle default mode for new tabs",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open help",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Reload app without saving",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-rotate-ccw",
+     "iconBox": {
+      "x": 248,
+      "y": 2690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Format converter: Frontmatter migration",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-binary",
+     "iconBox": {
+      "x": 248,
+      "y": 2730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Show debug info",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Increase font size",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Decrease font size",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open sandbox vault",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open file from outside the vault...",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle window always on top",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 2970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Zoom in",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 3010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Zoom out",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 3050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Reset zoom",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 3090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Create new note",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-file-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 3130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Create new note in current tab",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-file-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 3170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Create note to the right",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-file-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 3210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Open in default app",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-up-right",
+     "iconBox": {
+      "x": 248,
+      "y": 3250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Move current file to another folder",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-folder-tree",
+     "iconBox": {
+      "x": 248,
+      "y": 3290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Make a copy of the current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-files",
+     "iconBox": {
+      "x": 248,
+      "y": 3330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Show in system explorer",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-files",
+     "iconBox": {
+      "x": 248,
+      "y": 3370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle Live Preview/Source mode",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-code-2",
+     "iconBox": {
+      "x": 248,
+      "y": 3410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Search current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-search",
+     "iconBox": {
+      "x": 248,
+      "y": 3450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Search & replace in current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-search",
+     "iconBox": {
+      "x": 248,
+      "y": 3490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Focus on last note",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 3530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle fold properties in current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-diff",
+     "iconBox": {
+      "x": 248,
+      "y": 3570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle fold on the current line",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-diff",
+     "iconBox": {
+      "x": 248,
+      "y": 3610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Fold all headings and lists",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-minimize-2",
+     "iconBox": {
+      "x": 248,
+      "y": 3650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Unfold all headings and lists",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-maximize-2",
+     "iconBox": {
+      "x": 248,
+      "y": 3690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Fold less",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-unfold-vertical",
+     "iconBox": {
+      "x": 248,
+      "y": 3730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Fold more",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-fold-vertical",
+     "iconBox": {
+      "x": 248,
+      "y": 3770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Add internal link",
+     "hasIconBox": true,
+     "svg": "svg-icon bracket-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 3810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Add embed",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-sticky-note",
+     "iconBox": {
+      "x": 248,
+      "y": 3850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Insert Markdown link",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 3890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Add tag",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-tag",
+     "iconBox": {
+      "x": 248,
+      "y": 3930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle heading",
+     "hasIconBox": true,
+     "svg": "svg-icon heading-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 3970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Remove heading",
+     "hasIconBox": true,
+     "svg": "svg-icon heading-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 4010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Set as heading 1",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-heading-1",
+     "iconBox": {
+      "x": 248,
+      "y": 4050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Set as heading 2",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-heading-2",
+     "iconBox": {
+      "x": 248,
+      "y": 4090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Set as heading 3",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-heading-3",
+     "iconBox": {
+      "x": 248,
+      "y": 4130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Set as heading 4",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-heading-4",
+     "iconBox": {
+      "x": 248,
+      "y": 4170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Set as heading 5",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-heading-5",
+     "iconBox": {
+      "x": 248,
+      "y": 4210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Set as heading 6",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-heading-6",
+     "iconBox": {
+      "x": 248,
+      "y": 4250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle bold",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-bold",
+     "iconBox": {
+      "x": 248,
+      "y": 4290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle italic",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-italic",
+     "iconBox": {
+      "x": 248,
+      "y": 4330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle strikethrough",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-strikethrough",
+     "iconBox": {
+      "x": 248,
+      "y": 4370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle highlight",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-highlighter",
+     "iconBox": {
+      "x": 248,
+      "y": 4410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle red highlight",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-highlighter",
+     "iconBox": {
+      "x": 248,
+      "y": 4450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle orange highlight",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-highlighter",
+     "iconBox": {
+      "x": 248,
+      "y": 4490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle yellow highlight",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-highlighter",
+     "iconBox": {
+      "x": 248,
+      "y": 4530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle green highlight",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-highlighter",
+     "iconBox": {
+      "x": 248,
+      "y": 4570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle blue highlight",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-highlighter",
+     "iconBox": {
+      "x": 248,
+      "y": 4610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle purple highlight",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-highlighter",
+     "iconBox": {
+      "x": 248,
+      "y": 4650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle code",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-code-2",
+     "iconBox": {
+      "x": 248,
+      "y": 4690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle inline math",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-sigma",
+     "iconBox": {
+      "x": 248,
+      "y": 4730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle blockquote",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-quote",
+     "iconBox": {
+      "x": 248,
+      "y": 4770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle comment",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-percent",
+     "iconBox": {
+      "x": 248,
+      "y": 4810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Clear formatting",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-eraser",
+     "iconBox": {
+      "x": 248,
+      "y": 4850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle bullet list",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-list",
+     "iconBox": {
+      "x": 248,
+      "y": 4890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle numbered list",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-list-ordered",
+     "iconBox": {
+      "x": 248,
+      "y": 4930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle checkbox status",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-check-square",
+     "iconBox": {
+      "x": 248,
+      "y": 4970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Cycle bullet/checkbox",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-check-square",
+     "iconBox": {
+      "x": 248,
+      "y": 5010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Insert callout",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-quote",
+     "iconBox": {
+      "x": 248,
+      "y": 5050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Insert code block",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-code",
+     "iconBox": {
+      "x": 248,
+      "y": 5090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Insert horizontal rule",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-minus",
+     "iconBox": {
+      "x": 248,
+      "y": 5130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Insert math block",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-sigma-square",
+     "iconBox": {
+      "x": 248,
+      "y": 5170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Insert table",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-table",
+     "iconBox": {
+      "x": 248,
+      "y": 5210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Insert footnote",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-file-signature",
+     "iconBox": {
+      "x": 248,
+      "y": 5250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Indent list item",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-indent",
+     "iconBox": {
+      "x": 248,
+      "y": 5290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Unindent list item",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-outdent",
+     "iconBox": {
+      "x": 248,
+      "y": 5330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Move line up",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-corner-right-up",
+     "iconBox": {
+      "x": 248,
+      "y": 5370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Move line down",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-corner-right-down",
+     "iconBox": {
+      "x": 248,
+      "y": 5410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Insert attachment",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-paperclip",
+     "iconBox": {
+      "x": 248,
+      "y": 5450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Delete paragraph",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-scissors",
+     "iconBox": {
+      "x": 248,
+      "y": 5490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Add cursor below",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-mouse-pointer-click",
+     "iconBox": {
+      "x": 248,
+      "y": 5530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Add cursor above",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-mouse-pointer-click",
+     "iconBox": {
+      "x": 248,
+      "y": 5570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Toggle spellcheck",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 5610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Add row above",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-panel-top-close",
+     "iconBox": {
+      "x": 248,
+      "y": 5650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Add row below",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-panel-bottom-close",
+     "iconBox": {
+      "x": 248,
+      "y": 5690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Move row up",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-up",
+     "iconBox": {
+      "x": 248,
+      "y": 5730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Move row down",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-down",
+     "iconBox": {
+      "x": 248,
+      "y": 5770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Duplicate row",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-copy",
+     "iconBox": {
+      "x": 248,
+      "y": 5810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Delete row",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-trash-2",
+     "iconBox": {
+      "x": 248,
+      "y": 5850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Add column to the left",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-panel-left-close",
+     "iconBox": {
+      "x": 248,
+      "y": 5890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Add column to the right",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-panel-right-close",
+     "iconBox": {
+      "x": 248,
+      "y": 5930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Move column left",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-left",
+     "iconBox": {
+      "x": 248,
+      "y": 5970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Move column right",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-arrow-right",
+     "iconBox": {
+      "x": 248,
+      "y": 6010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Duplicate column",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-copy",
+     "iconBox": {
+      "x": 248,
+      "y": 6050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Delete column",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-trash-2",
+     "iconBox": {
+      "x": 248,
+      "y": 6090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Align left",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-align-left",
+     "iconBox": {
+      "x": 248,
+      "y": 6130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Align center",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-align-center",
+     "iconBox": {
+      "x": 248,
+      "y": 6170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Table: Align right",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-align-right",
+     "iconBox": {
+      "x": 248,
+      "y": 6210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Show context menu under cursor",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-menu",
+     "iconBox": {
+      "x": 248,
+      "y": 6250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Files: Show file explorer",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-files",
+     "iconBox": {
+      "x": 248,
+      "y": 6290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Files: Reveal current file in navigation",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-navigation",
+     "iconBox": {
+      "x": 248,
+      "y": 6330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Files: Create new folder",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-folder-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 6370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Search: Search in all files",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-search",
+     "iconBox": {
+      "x": 248,
+      "y": 6410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Quick switcher: Open quick switcher",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-navigation",
+     "iconBox": {
+      "x": 248,
+      "y": 6450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Graph view: Open graph view",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-git-fork",
+     "iconBox": {
+      "x": 248,
+      "y": 6490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Graph view: Open local graph",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-git-fork",
+     "iconBox": {
+      "x": 248,
+      "y": 6530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Graph view: Start graph timelapse animation",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-wand",
+     "iconBox": {
+      "x": 248,
+      "y": 6570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Backlinks: Show backlinks",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 6610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Backlinks: Open backlinks for the current note",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 6650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Backlinks: Toggle backlinks in document",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 6690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Canvas: Create new canvas",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-layout-dashboard",
+     "iconBox": {
+      "x": 248,
+      "y": 6730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Canvas: Export as image",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-image",
+     "iconBox": {
+      "x": 248,
+      "y": 6770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Canvas: Jump to group",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-move",
+     "iconBox": {
+      "x": 248,
+      "y": 6810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Canvas: Convert to file...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-file-input",
+     "iconBox": {
+      "x": 248,
+      "y": 6850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Outgoing links: Show outgoing links",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 6890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Outgoing links: Open outgoing links for the current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 6930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Tags view: Show tags",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-tag",
+     "iconBox": {
+      "x": 248,
+      "y": 6970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Footnotes view: Show footnotes",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-file-signature",
+     "iconBox": {
+      "x": 248,
+      "y": 7010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Properties view: Show all properties",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-archive",
+     "iconBox": {
+      "x": 248,
+      "y": 7050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Properties view: Show file properties",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-info",
+     "iconBox": {
+      "x": 248,
+      "y": 7090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Daily notes: Open today's daily note",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-calendar-days",
+     "iconBox": {
+      "x": 248,
+      "y": 7130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Daily notes: Open previous daily note",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-calendar-minus",
+     "iconBox": {
+      "x": 248,
+      "y": 7170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Daily notes: Open next daily note",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-calendar-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 7210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Templates: Insert template",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-copy",
+     "iconBox": {
+      "x": 248,
+      "y": 7250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Templates: Insert current date",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-calendar-days",
+     "iconBox": {
+      "x": 248,
+      "y": 7290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Templates: Insert current time",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-clock",
+     "iconBox": {
+      "x": 248,
+      "y": 7330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Note composer: Merge current file with another file...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-git-merge",
+     "iconBox": {
+      "x": 248,
+      "y": 7370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Note composer: Extract current selection...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-scissors",
+     "iconBox": {
+      "x": 248,
+      "y": 7410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Note composer: Extract this heading...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-scissors",
+     "iconBox": {
+      "x": 248,
+      "y": 7450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Command palette: Open command palette",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-terminal-square",
+     "iconBox": {
+      "x": 248,
+      "y": 7490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bookmarks: Show bookmarks",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-bookmark",
+     "iconBox": {
+      "x": 248,
+      "y": 7530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bookmarks: Bookmark...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-bookmark-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 7570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bookmarks: Bookmark current search...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-search",
+     "iconBox": {
+      "x": 248,
+      "y": 7610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bookmarks: Remove bookmark for the current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-bookmark-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 7650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bookmarks: Bookmark block under cursor...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-bookmark-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 7690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bookmarks: Bookmark heading under cursor...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-bookmark-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 7730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bookmarks: Bookmark all tabs...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-bookmark-plus",
+     "iconBox": {
+      "x": 248,
+      "y": 7770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Unique note creator: Create new unique note",
+     "hasIconBox": true,
+     "svg": "svg-icon box-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 7810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Unique note creator: Add unique internal link",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-link",
+     "iconBox": {
+      "x": 248,
+      "y": 7850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Random note: Open random note",
+     "hasIconBox": true,
+     "svg": "svg-icon dice-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 7890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Outline: Show outline",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-list",
+     "iconBox": {
+      "x": 248,
+      "y": 7930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Outline: Open outline of the current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-list",
+     "iconBox": {
+      "x": 248,
+      "y": 7970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Slides: Start presentation",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-monitor",
+     "iconBox": {
+      "x": 248,
+      "y": 8010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Audio recorder: Start recording audio",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-play-circle",
+     "iconBox": {
+      "x": 248,
+      "y": 8050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Audio recorder: Stop recording audio",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-stop-circle",
+     "iconBox": {
+      "x": 248,
+      "y": 8090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Workspaces: Load workspace layout",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-layout",
+     "iconBox": {
+      "x": 248,
+      "y": 8130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Workspaces: Save layout",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-save",
+     "iconBox": {
+      "x": 248,
+      "y": 8170,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Workspaces: Save and load another layout",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-layout",
+     "iconBox": {
+      "x": 248,
+      "y": 8210,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Workspaces: Manage workspace layouts",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-layout",
+     "iconBox": {
+      "x": 248,
+      "y": 8250,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "File recovery: Open local history",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-rotate-ccw",
+     "iconBox": {
+      "x": 248,
+      "y": 8290,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Publish: Publish changes...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-send",
+     "iconBox": {
+      "x": 248,
+      "y": 8330,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Publish: Publish current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-send",
+     "iconBox": {
+      "x": 248,
+      "y": 8370,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Publish: Open in live site",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-globe",
+     "iconBox": {
+      "x": 248,
+      "y": 8410,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Sync: Set up Sync",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-settings",
+     "iconBox": {
+      "x": 248,
+      "y": 8450,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Sync: Open version history for the current file",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-history",
+     "iconBox": {
+      "x": 248,
+      "y": 8490,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Sync: Show Sync history",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-rotate-ccw",
+     "iconBox": {
+      "x": 248,
+      "y": 8530,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Sync: Open activity log",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-align-left",
+     "iconBox": {
+      "x": 248,
+      "y": 8570,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bases: Create new base",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-layout-list",
+     "iconBox": {
+      "x": 248,
+      "y": 8610,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bases: Insert new base",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-layout-list",
+     "iconBox": {
+      "x": 248,
+      "y": 8650,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bases: Copy table to clipboard",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-copy",
+     "iconBox": {
+      "x": 248,
+      "y": 8690,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bases: Switch view...",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-shapes",
+     "iconBox": {
+      "x": 248,
+      "y": 8730,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bases: Add view",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-shapes",
+     "iconBox": {
+      "x": 248,
+      "y": 8770,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Bases: Add item",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-shapes",
+     "iconBox": {
+      "x": 248,
+      "y": 8810,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Open web viewer",
+     "hasIconBox": true,
+     "svg": "svg-icon question-mark-glyph",
+     "iconBox": {
+      "x": 248,
+      "y": 8850,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Search the web",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-search",
+     "iconBox": {
+      "x": 248,
+      "y": 8890,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Show history",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-clock",
+     "iconBox": {
+      "x": 248,
+      "y": 8930,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Toggle reader mode",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-glasses",
+     "iconBox": {
+      "x": 248,
+      "y": 8970,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Focus address bar",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-text-cursor-input",
+     "iconBox": {
+      "x": 248,
+      "y": 9010,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Zoom in",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-zoom-in",
+     "iconBox": {
+      "x": 248,
+      "y": 9050,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Reset zoom",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-rotate-cw",
+     "iconBox": {
+      "x": 248,
+      "y": 9090,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Zoom out",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-zoom-in",
+     "iconBox": {
+      "x": 248,
+      "y": 9130,
+      "w": 16,
+      "h": 16
+     }
+    },
+    {
+     "name": "Web viewer: Save to vault",
+     "hasIconBox": true,
+     "svg": "svg-icon lucide-file-down",
+     "iconBox": {
+      "x": 248,
+      "y": 9170,
+      "w": 16,
+      "h": 16
+     }
+    }
+   ],
+   "groupCls": "setting-group mod-list",
+   "table": [
+    {
+     "id": "editor:save-file",
+     "name": "Save current file",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:download-attachments",
+     "name": "Download attachments for current file",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:follow-link",
+     "name": "Follow link under cursor",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "editor:open-link-in-new-leaf",
+     "name": "Open link under cursor in new tab",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "editor:open-link-in-new-window",
+     "name": "Open link under cursor in new window",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "workspace:toggle-pin",
+     "name": "Toggle pin",
+     "icon": "lucide-pin",
+     "drawn": "svg-icon lucide-pin"
+    },
+    {
+     "id": "editor:open-link-in-new-split",
+     "name": "Open link under cursor to the right",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "editor:focus-top",
+     "name": "Focus on tab group above",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:focus-bottom",
+     "name": "Focus on tab group below",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:focus-left",
+     "name": "Focus on tab group to the left",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:focus-right",
+     "name": "Focus on tab group to the right",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:split-vertical",
+     "name": "Split right",
+     "icon": "lucide-separator-vertical",
+     "drawn": "svg-icon lucide-separator-vertical"
+    },
+    {
+     "id": "workspace:split-horizontal",
+     "name": "Split down",
+     "icon": "lucide-separator-horizontal",
+     "drawn": "svg-icon lucide-separator-horizontal"
+    },
+    {
+     "id": "workspace:toggle-stacked-tabs",
+     "name": "Toggle stacked tabs",
+     "icon": "lucide-layers",
+     "drawn": "svg-icon lucide-layers"
+    },
+    {
+     "id": "workspace:edit-file-title",
+     "name": "Rename file",
+     "icon": "lucide-edit-3",
+     "drawn": "svg-icon lucide-edit-3"
+    },
+    {
+     "id": "workspace:copy-path",
+     "name": "Copy current file path from vault folder",
+     "icon": "lucide-copy",
+     "drawn": "svg-icon lucide-copy"
+    },
+    {
+     "id": "workspace:copy-full-path",
+     "name": "Copy current file path from system root",
+     "icon": "lucide-hard-drive",
+     "drawn": "svg-icon lucide-hard-drive"
+    },
+    {
+     "id": "workspace:copy-url",
+     "name": "Copy Obsidian URL for current file",
+     "icon": "lucide-vault",
+     "drawn": "svg-icon lucide-vault"
+    },
+    {
+     "id": "workspace:undo-close-pane",
+     "name": "Undo close tab",
+     "icon": "lucide-undo-2",
+     "drawn": "svg-icon lucide-undo-2"
+    },
+    {
+     "id": "workspace:export-pdf",
+     "name": "Export to PDF...",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:rename-heading",
+     "name": "Rename this heading...",
+     "icon": "lucide-edit-3",
+     "drawn": "svg-icon lucide-edit-3"
+    },
+    {
+     "id": "workspace:open-in-new-window",
+     "name": "Open current tab in new window",
+     "icon": "lucide-maximize",
+     "drawn": "svg-icon lucide-maximize"
+    },
+    {
+     "id": "workspace:move-to-new-window",
+     "name": "Move current tab to new window",
+     "icon": "lucide-maximize",
+     "drawn": "svg-icon lucide-maximize"
+    },
+    {
+     "id": "workspace:next-tab",
+     "name": "Go to next tab",
+     "icon": "lucide-arrow-right",
+     "drawn": "svg-icon lucide-arrow-right"
+    },
+    {
+     "id": "workspace:goto-tab-1",
+     "name": "Go to tab #1",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:goto-tab-2",
+     "name": "Go to tab #2",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:goto-tab-3",
+     "name": "Go to tab #3",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:goto-tab-4",
+     "name": "Go to tab #4",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:goto-tab-5",
+     "name": "Go to tab #5",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:goto-tab-6",
+     "name": "Go to tab #6",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:goto-tab-7",
+     "name": "Go to tab #7",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:goto-tab-8",
+     "name": "Go to tab #8",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:goto-last-tab",
+     "name": "Go to last tab",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:previous-tab",
+     "name": "Go to previous tab",
+     "icon": "lucide-arrow-left",
+     "drawn": "svg-icon lucide-arrow-left"
+    },
+    {
+     "id": "workspace:new-tab",
+     "name": "New tab",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:new-window",
+     "name": "New window",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "workspace:close",
+     "name": "Close current tab",
+     "icon": "lucide-x",
+     "drawn": "svg-icon lucide-x"
+    },
+    {
+     "id": "workspace:close-window",
+     "name": "Close window",
+     "icon": "lucide-x",
+     "drawn": "svg-icon lucide-x"
+    },
+    {
+     "id": "workspace:close-others",
+     "name": "Close all other tabs",
+     "icon": "lucide-x",
+     "drawn": "svg-icon lucide-x"
+    },
+    {
+     "id": "workspace:close-tab-group",
+     "name": "Close this tab group",
+     "icon": "lucide-x",
+     "drawn": "svg-icon lucide-x"
+    },
+    {
+     "id": "workspace:close-others-tab-group",
+     "name": "Close others in tab group",
+     "icon": "lucide-x",
+     "drawn": "svg-icon lucide-x"
+    },
+    {
+     "id": "workspace:show-trash",
+     "name": "Show trash",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "mobile:quick-action",
+     "name": "Configure mobile Quick Action",
+     "icon": "lucide-terminal-square",
+     "drawn": "svg-icon lucide-terminal-square"
+    },
+    {
+     "id": "app:go-back",
+     "name": "Navigate back",
+     "icon": "lucide-arrow-left",
+     "drawn": "svg-icon lucide-arrow-left"
+    },
+    {
+     "id": "app:go-forward",
+     "name": "Navigate forward",
+     "icon": "lucide-arrow-right",
+     "drawn": "svg-icon lucide-arrow-right"
+    },
+    {
+     "id": "app:open-vault",
+     "name": "Manage vaults",
+     "icon": "vault",
+     "drawn": "svg-icon vault"
+    },
+    {
+     "id": "app:switch-vault",
+     "name": "Change vault...",
+     "icon": "vault",
+     "drawn": "svg-icon vault"
+    },
+    {
+     "id": "app:open-another-vault",
+     "name": "Open vault...",
+     "icon": "vault",
+     "drawn": "svg-icon vault"
+    },
+    {
+     "id": "theme:toggle-light-dark",
+     "name": "Toggle light/dark mode",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "theme:switch",
+     "name": "Change theme...",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:open-settings",
+     "name": "Open settings",
+     "icon": "lucide-settings",
+     "drawn": "svg-icon lucide-settings"
+    },
+    {
+     "id": "app:show-release-notes",
+     "name": "Show release notes",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "markdown:toggle-preview",
+     "name": "Toggle reading view",
+     "icon": "lucide-book-open",
+     "drawn": "svg-icon lucide-book-open"
+    },
+    {
+     "id": "markdown:add-metadata-property",
+     "name": "Add file property",
+     "icon": "lucide-plus-circle",
+     "drawn": "svg-icon lucide-plus-circle"
+    },
+    {
+     "id": "markdown:add-alias",
+     "name": "Add alias",
+     "icon": "lucide-forward",
+     "drawn": "svg-icon lucide-forward"
+    },
+    {
+     "id": "markdown:clear-metadata-properties",
+     "name": "Clear file properties",
+     "icon": "lucide-package-x",
+     "drawn": "svg-icon lucide-package-x"
+    },
+    {
+     "id": "app:delete-file",
+     "name": "Delete current file",
+     "icon": "lucide-trash-2",
+     "drawn": "svg-icon lucide-trash-2"
+    },
+    {
+     "id": "app:toggle-ribbon",
+     "name": "Toggle ribbon",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:toggle-readable-line-length",
+     "name": "Toggle readable line length",
+     "icon": "lucide-ruler",
+     "drawn": "svg-icon lucide-ruler"
+    },
+    {
+     "id": "editor:toggle-line-numbers",
+     "name": "Toggle line numbers",
+     "icon": "lucide-list-ordered",
+     "drawn": "svg-icon lucide-list-ordered"
+    },
+    {
+     "id": "app:toggle-left-sidebar",
+     "name": "Toggle left sidebar",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:toggle-right-sidebar",
+     "name": "Toggle right sidebar",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:toggle-default-new-pane-mode",
+     "name": "Toggle default mode for new tabs",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:open-help",
+     "name": "Open help",
+     "icon": "question-mark-glyph",
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:reload",
+     "name": "Reload app without saving",
+     "icon": "lucide-rotate-ccw",
+     "drawn": "svg-icon lucide-rotate-ccw"
+    },
+    {
+     "id": "app:migrate-frontmatter",
+     "name": "Format converter: Frontmatter migration",
+     "icon": "lucide-binary",
+     "drawn": "svg-icon lucide-binary"
+    },
+    {
+     "id": "app:show-debug-info",
+     "name": "Show debug info",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:increase-font-size",
+     "name": "Increase font size",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:decrease-font-size",
+     "name": "Decrease font size",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:open-sandbox-vault",
+     "name": "Open sandbox vault",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "app:open-file",
+     "name": "Open file from outside the vault...",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "window:toggle-always-on-top",
+     "name": "Toggle window always on top",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "window:zoom-in",
+     "name": "Zoom in",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "window:zoom-out",
+     "name": "Zoom out",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "window:reset-zoom",
+     "name": "Reset zoom",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "file-explorer:new-file",
+     "name": "Create new note",
+     "icon": "lucide-file-plus",
+     "drawn": "svg-icon lucide-file-plus"
+    },
+    {
+     "id": "file-explorer:new-file-in-current-tab",
+     "name": "Create new note in current tab",
+     "icon": "lucide-file-plus",
+     "drawn": "svg-icon lucide-file-plus"
+    },
+    {
+     "id": "file-explorer:new-file-in-new-pane",
+     "name": "Create note to the right",
+     "icon": "lucide-file-plus",
+     "drawn": "svg-icon lucide-file-plus"
+    },
+    {
+     "id": "open-with-default-app:open",
+     "name": "Open in default app",
+     "icon": "lucide-arrow-up-right",
+     "drawn": "svg-icon lucide-arrow-up-right"
+    },
+    {
+     "id": "file-explorer:move-file",
+     "name": "Move current file to another folder",
+     "icon": "lucide-folder-tree",
+     "drawn": "svg-icon lucide-folder-tree"
+    },
+    {
+     "id": "file-explorer:duplicate-file",
+     "name": "Make a copy of the current file",
+     "icon": "lucide-files",
+     "drawn": "svg-icon lucide-files"
+    },
+    {
+     "id": "open-with-default-app:show",
+     "name": "Show in system explorer",
+     "icon": "lucide-files",
+     "drawn": "svg-icon lucide-files"
+    },
+    {
+     "id": "editor:toggle-source",
+     "name": "Toggle Live Preview/Source mode",
+     "icon": "lucide-code-2",
+     "drawn": "svg-icon lucide-code-2"
+    },
+    {
+     "id": "editor:open-search",
+     "name": "Search current file",
+     "icon": "lucide-search",
+     "drawn": "svg-icon lucide-search"
+    },
+    {
+     "id": "editor:open-search-replace",
+     "name": "Search & replace in current file",
+     "icon": "lucide-search",
+     "drawn": "svg-icon lucide-search"
+    },
+    {
+     "id": "editor:focus",
+     "name": "Focus on last note",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:toggle-fold-properties",
+     "name": "Toggle fold properties in current file",
+     "icon": "lucide-diff",
+     "drawn": "svg-icon lucide-diff"
+    },
+    {
+     "id": "editor:toggle-fold",
+     "name": "Toggle fold on the current line",
+     "icon": "lucide-diff",
+     "drawn": "svg-icon lucide-diff"
+    },
+    {
+     "id": "editor:fold-all",
+     "name": "Fold all headings and lists",
+     "icon": "lucide-minimize-2",
+     "drawn": "svg-icon lucide-minimize-2"
+    },
+    {
+     "id": "editor:unfold-all",
+     "name": "Unfold all headings and lists",
+     "icon": "lucide-maximize-2",
+     "drawn": "svg-icon lucide-maximize-2"
+    },
+    {
+     "id": "editor:fold-less",
+     "name": "Fold less",
+     "icon": "lucide-unfold-vertical",
+     "drawn": "svg-icon lucide-unfold-vertical"
+    },
+    {
+     "id": "editor:fold-more",
+     "name": "Fold more",
+     "icon": "lucide-fold-vertical",
+     "drawn": "svg-icon lucide-fold-vertical"
+    },
+    {
+     "id": "editor:insert-wikilink",
+     "name": "Add internal link",
+     "icon": "bracket-glyph",
+     "drawn": "svg-icon bracket-glyph"
+    },
+    {
+     "id": "editor:insert-embed",
+     "name": "Add embed",
+     "icon": "lucide-sticky-note",
+     "drawn": "svg-icon lucide-sticky-note"
+    },
+    {
+     "id": "editor:insert-link",
+     "name": "Insert Markdown link",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "editor:insert-tag",
+     "name": "Add tag",
+     "icon": "lucide-tag",
+     "drawn": "svg-icon lucide-tag"
+    },
+    {
+     "id": "editor:set-heading",
+     "name": "Toggle heading",
+     "icon": "heading-glyph",
+     "drawn": "svg-icon heading-glyph"
+    },
+    {
+     "id": "editor:set-heading-0",
+     "name": "Remove heading",
+     "icon": "heading-glyph",
+     "drawn": "svg-icon heading-glyph"
+    },
+    {
+     "id": "editor:set-heading-1",
+     "name": "Set as heading 1",
+     "icon": "heading-1",
+     "drawn": "svg-icon lucide-heading-1"
+    },
+    {
+     "id": "editor:set-heading-2",
+     "name": "Set as heading 2",
+     "icon": "heading-2",
+     "drawn": "svg-icon lucide-heading-2"
+    },
+    {
+     "id": "editor:set-heading-3",
+     "name": "Set as heading 3",
+     "icon": "heading-3",
+     "drawn": "svg-icon lucide-heading-3"
+    },
+    {
+     "id": "editor:set-heading-4",
+     "name": "Set as heading 4",
+     "icon": "heading-4",
+     "drawn": "svg-icon lucide-heading-4"
+    },
+    {
+     "id": "editor:set-heading-5",
+     "name": "Set as heading 5",
+     "icon": "heading-5",
+     "drawn": "svg-icon lucide-heading-5"
+    },
+    {
+     "id": "editor:set-heading-6",
+     "name": "Set as heading 6",
+     "icon": "heading-6",
+     "drawn": "svg-icon lucide-heading-6"
+    },
+    {
+     "id": "editor:toggle-bold",
+     "name": "Toggle bold",
+     "icon": "lucide-bold",
+     "drawn": "svg-icon lucide-bold"
+    },
+    {
+     "id": "editor:toggle-italics",
+     "name": "Toggle italic",
+     "icon": "lucide-italic",
+     "drawn": "svg-icon lucide-italic"
+    },
+    {
+     "id": "editor:toggle-strikethrough",
+     "name": "Toggle strikethrough",
+     "icon": "lucide-strikethrough",
+     "drawn": "svg-icon lucide-strikethrough"
+    },
+    {
+     "id": "editor:toggle-highlight",
+     "name": "Toggle highlight",
+     "icon": "lucide-highlighter",
+     "drawn": "svg-icon lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-red",
+     "name": "Toggle red highlight",
+     "icon": "lucide-highlighter",
+     "drawn": "svg-icon lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-orange",
+     "name": "Toggle orange highlight",
+     "icon": "lucide-highlighter",
+     "drawn": "svg-icon lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-yellow",
+     "name": "Toggle yellow highlight",
+     "icon": "lucide-highlighter",
+     "drawn": "svg-icon lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-green",
+     "name": "Toggle green highlight",
+     "icon": "lucide-highlighter",
+     "drawn": "svg-icon lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-blue",
+     "name": "Toggle blue highlight",
+     "icon": "lucide-highlighter",
+     "drawn": "svg-icon lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-highlight-purple",
+     "name": "Toggle purple highlight",
+     "icon": "lucide-highlighter",
+     "drawn": "svg-icon lucide-highlighter"
+    },
+    {
+     "id": "editor:toggle-code",
+     "name": "Toggle code",
+     "icon": "lucide-code-2",
+     "drawn": "svg-icon lucide-code-2"
+    },
+    {
+     "id": "editor:toggle-inline-math",
+     "name": "Toggle inline math",
+     "icon": "lucide-sigma",
+     "drawn": "svg-icon lucide-sigma"
+    },
+    {
+     "id": "editor:toggle-blockquote",
+     "name": "Toggle blockquote",
+     "icon": "lucide-quote",
+     "drawn": "svg-icon lucide-quote"
+    },
+    {
+     "id": "editor:toggle-comments",
+     "name": "Toggle comment",
+     "icon": "lucide-percent",
+     "drawn": "svg-icon lucide-percent"
+    },
+    {
+     "id": "editor:clear-formatting",
+     "name": "Clear formatting",
+     "icon": "lucide-eraser",
+     "drawn": "svg-icon lucide-eraser"
+    },
+    {
+     "id": "editor:toggle-bullet-list",
+     "name": "Toggle bullet list",
+     "icon": "lucide-list",
+     "drawn": "svg-icon lucide-list"
+    },
+    {
+     "id": "editor:toggle-numbered-list",
+     "name": "Toggle numbered list",
+     "icon": "lucide-list-ordered",
+     "drawn": "svg-icon lucide-list-ordered"
+    },
+    {
+     "id": "editor:toggle-checklist-status",
+     "name": "Toggle checkbox status",
+     "icon": "lucide-check-square",
+     "drawn": "svg-icon lucide-check-square"
+    },
+    {
+     "id": "editor:cycle-list-checklist",
+     "name": "Cycle bullet/checkbox",
+     "icon": "lucide-check-square",
+     "drawn": "svg-icon lucide-check-square"
+    },
+    {
+     "id": "editor:insert-callout",
+     "name": "Insert callout",
+     "icon": "lucide-quote",
+     "drawn": "svg-icon lucide-quote"
+    },
+    {
+     "id": "editor:insert-codeblock",
+     "name": "Insert code block",
+     "icon": "lucide-code",
+     "drawn": "svg-icon lucide-code"
+    },
+    {
+     "id": "editor:insert-horizontal-rule",
+     "name": "Insert horizontal rule",
+     "icon": "lucide-minus",
+     "drawn": "svg-icon lucide-minus"
+    },
+    {
+     "id": "editor:insert-mathblock",
+     "name": "Insert math block",
+     "icon": "lucide-sigma-square",
+     "drawn": "svg-icon lucide-sigma-square"
+    },
+    {
+     "id": "editor:insert-table",
+     "name": "Insert table",
+     "icon": "lucide-table",
+     "drawn": "svg-icon lucide-table"
+    },
+    {
+     "id": "editor:insert-footnote",
+     "name": "Insert footnote",
+     "icon": "lucide-file-signature",
+     "drawn": "svg-icon lucide-file-signature"
+    },
+    {
+     "id": "editor:indent-list",
+     "name": "Indent list item",
+     "icon": "lucide-indent",
+     "drawn": "svg-icon lucide-indent"
+    },
+    {
+     "id": "editor:unindent-list",
+     "name": "Unindent list item",
+     "icon": "lucide-outdent",
+     "drawn": "svg-icon lucide-outdent"
+    },
+    {
+     "id": "editor:swap-line-up",
+     "name": "Move line up",
+     "icon": "lucide-corner-right-up",
+     "drawn": "svg-icon lucide-corner-right-up"
+    },
+    {
+     "id": "editor:swap-line-down",
+     "name": "Move line down",
+     "icon": "lucide-corner-right-down",
+     "drawn": "svg-icon lucide-corner-right-down"
+    },
+    {
+     "id": "editor:attach-file",
+     "name": "Insert attachment",
+     "icon": "lucide-paperclip",
+     "drawn": "svg-icon lucide-paperclip"
+    },
+    {
+     "id": "editor:delete-paragraph",
+     "name": "Delete paragraph",
+     "icon": "lucide-scissors",
+     "drawn": "svg-icon lucide-scissors"
+    },
+    {
+     "id": "editor:add-cursor-below",
+     "name": "Add cursor below",
+     "icon": "lucide-mouse-pointer-click",
+     "drawn": "svg-icon lucide-mouse-pointer-click"
+    },
+    {
+     "id": "editor:add-cursor-above",
+     "name": "Add cursor above",
+     "icon": "lucide-mouse-pointer-click",
+     "drawn": "svg-icon lucide-mouse-pointer-click"
+    },
+    {
+     "id": "editor:toggle-spellcheck",
+     "name": "Toggle spellcheck",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "editor:table-row-before",
+     "name": "Table: Add row above",
+     "icon": "lucide-panel-top-close",
+     "drawn": "svg-icon lucide-panel-top-close"
+    },
+    {
+     "id": "editor:table-row-after",
+     "name": "Table: Add row below",
+     "icon": "lucide-panel-bottom-close",
+     "drawn": "svg-icon lucide-panel-bottom-close"
+    },
+    {
+     "id": "editor:table-row-up",
+     "name": "Table: Move row up",
+     "icon": "lucide-arrow-up",
+     "drawn": "svg-icon lucide-arrow-up"
+    },
+    {
+     "id": "editor:table-row-down",
+     "name": "Table: Move row down",
+     "icon": "lucide-arrow-down",
+     "drawn": "svg-icon lucide-arrow-down"
+    },
+    {
+     "id": "editor:table-row-copy",
+     "name": "Table: Duplicate row",
+     "icon": "lucide-copy",
+     "drawn": "svg-icon lucide-copy"
+    },
+    {
+     "id": "editor:table-row-delete",
+     "name": "Table: Delete row",
+     "icon": "lucide-trash-2",
+     "drawn": "svg-icon lucide-trash-2"
+    },
+    {
+     "id": "editor:table-col-before",
+     "name": "Table: Add column to the left",
+     "icon": "lucide-panel-left-close",
+     "drawn": "svg-icon lucide-panel-left-close"
+    },
+    {
+     "id": "editor:table-col-after",
+     "name": "Table: Add column to the right",
+     "icon": "lucide-panel-right-close",
+     "drawn": "svg-icon lucide-panel-right-close"
+    },
+    {
+     "id": "editor:table-col-left",
+     "name": "Table: Move column left",
+     "icon": "lucide-arrow-left",
+     "drawn": "svg-icon lucide-arrow-left"
+    },
+    {
+     "id": "editor:table-col-right",
+     "name": "Table: Move column right",
+     "icon": "lucide-arrow-right",
+     "drawn": "svg-icon lucide-arrow-right"
+    },
+    {
+     "id": "editor:table-col-copy",
+     "name": "Table: Duplicate column",
+     "icon": "lucide-copy",
+     "drawn": "svg-icon lucide-copy"
+    },
+    {
+     "id": "editor:table-col-delete",
+     "name": "Table: Delete column",
+     "icon": "lucide-trash-2",
+     "drawn": "svg-icon lucide-trash-2"
+    },
+    {
+     "id": "editor:table-col-align-left",
+     "name": "Table: Align left",
+     "icon": "lucide-align-left",
+     "drawn": "svg-icon lucide-align-left"
+    },
+    {
+     "id": "editor:table-col-align-center",
+     "name": "Table: Align center",
+     "icon": "lucide-align-center",
+     "drawn": "svg-icon lucide-align-center"
+    },
+    {
+     "id": "editor:table-col-align-right",
+     "name": "Table: Align right",
+     "icon": "lucide-align-right",
+     "drawn": "svg-icon lucide-align-right"
+    },
+    {
+     "id": "editor:context-menu",
+     "name": "Show context menu under cursor",
+     "icon": "lucide-menu",
+     "drawn": "svg-icon lucide-menu"
+    },
+    {
+     "id": "file-explorer:open",
+     "name": "Files: Show file explorer",
+     "icon": "lucide-files",
+     "drawn": "svg-icon lucide-files"
+    },
+    {
+     "id": "file-explorer:reveal-active-file",
+     "name": "Files: Reveal current file in navigation",
+     "icon": "lucide-navigation",
+     "drawn": "svg-icon lucide-navigation"
+    },
+    {
+     "id": "file-explorer:new-folder",
+     "name": "Files: Create new folder",
+     "icon": "lucide-folder-plus",
+     "drawn": "svg-icon lucide-folder-plus"
+    },
+    {
+     "id": "global-search:open",
+     "name": "Search: Search in all files",
+     "icon": "lucide-search",
+     "drawn": "svg-icon lucide-search"
+    },
+    {
+     "id": "switcher:open",
+     "name": "Quick switcher: Open quick switcher",
+     "icon": "lucide-navigation",
+     "drawn": "svg-icon lucide-navigation"
+    },
+    {
+     "id": "graph:open",
+     "name": "Graph view: Open graph view",
+     "icon": "lucide-git-fork",
+     "drawn": "svg-icon lucide-git-fork"
+    },
+    {
+     "id": "graph:open-local",
+     "name": "Graph view: Open local graph",
+     "icon": "lucide-git-fork",
+     "drawn": "svg-icon lucide-git-fork"
+    },
+    {
+     "id": "graph:animate",
+     "name": "Graph view: Start graph timelapse animation",
+     "icon": "lucide-wand",
+     "drawn": "svg-icon lucide-wand"
+    },
+    {
+     "id": "backlink:open",
+     "name": "Backlinks: Show backlinks",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "backlink:open-backlinks",
+     "name": "Backlinks: Open backlinks for the current note",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "backlink:toggle-backlinks-in-document",
+     "name": "Backlinks: Toggle backlinks in document",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "canvas:new-file",
+     "name": "Canvas: Create new canvas",
+     "icon": "lucide-layout-dashboard",
+     "drawn": "svg-icon lucide-layout-dashboard"
+    },
+    {
+     "id": "canvas:export-as-image",
+     "name": "Canvas: Export as image",
+     "icon": "lucide-image",
+     "drawn": "svg-icon lucide-image"
+    },
+    {
+     "id": "canvas:jump-to-group",
+     "name": "Canvas: Jump to group",
+     "icon": "lucide-move",
+     "drawn": "svg-icon lucide-move"
+    },
+    {
+     "id": "canvas:convert-to-file",
+     "name": "Canvas: Convert to file...",
+     "icon": "lucide-file-input",
+     "drawn": "svg-icon lucide-file-input"
+    },
+    {
+     "id": "outgoing-links:open",
+     "name": "Outgoing links: Show outgoing links",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "outgoing-links:open-for-current",
+     "name": "Outgoing links: Open outgoing links for the current file",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "tag-pane:open",
+     "name": "Tags view: Show tags",
+     "icon": "lucide-tag",
+     "drawn": "svg-icon lucide-tag"
+    },
+    {
+     "id": "footnotes:open",
+     "name": "Footnotes view: Show footnotes",
+     "icon": "lucide-file-signature",
+     "drawn": "svg-icon lucide-file-signature"
+    },
+    {
+     "id": "properties:open",
+     "name": "Properties view: Show all properties",
+     "icon": "lucide-archive",
+     "drawn": "svg-icon lucide-archive"
+    },
+    {
+     "id": "properties:open-local",
+     "name": "Properties view: Show file properties",
+     "icon": "lucide-info",
+     "drawn": "svg-icon lucide-info"
+    },
+    {
+     "id": "daily-notes",
+     "name": "Daily notes: Open today's daily note",
+     "icon": "lucide-calendar-days",
+     "drawn": "svg-icon lucide-calendar-days"
+    },
+    {
+     "id": "daily-notes:goto-prev",
+     "name": "Daily notes: Open previous daily note",
+     "icon": "lucide-calendar-minus",
+     "drawn": "svg-icon lucide-calendar-minus"
+    },
+    {
+     "id": "daily-notes:goto-next",
+     "name": "Daily notes: Open next daily note",
+     "icon": "lucide-calendar-plus",
+     "drawn": "svg-icon lucide-calendar-plus"
+    },
+    {
+     "id": "insert-template",
+     "name": "Templates: Insert template",
+     "icon": "lucide-copy",
+     "drawn": "svg-icon lucide-copy"
+    },
+    {
+     "id": "insert-current-date",
+     "name": "Templates: Insert current date",
+     "icon": "lucide-calendar-days",
+     "drawn": "svg-icon lucide-calendar-days"
+    },
+    {
+     "id": "insert-current-time",
+     "name": "Templates: Insert current time",
+     "icon": "lucide-clock",
+     "drawn": "svg-icon lucide-clock"
+    },
+    {
+     "id": "note-composer:merge-file",
+     "name": "Note composer: Merge current file with another file...",
+     "icon": "lucide-git-merge",
+     "drawn": "svg-icon lucide-git-merge"
+    },
+    {
+     "id": "note-composer:split-file",
+     "name": "Note composer: Extract current selection...",
+     "icon": "lucide-scissors",
+     "drawn": "svg-icon lucide-scissors"
+    },
+    {
+     "id": "note-composer:extract-heading",
+     "name": "Note composer: Extract this heading...",
+     "icon": "lucide-scissors",
+     "drawn": "svg-icon lucide-scissors"
+    },
+    {
+     "id": "command-palette:open",
+     "name": "Command palette: Open command palette",
+     "icon": "lucide-terminal-square",
+     "drawn": "svg-icon lucide-terminal-square"
+    },
+    {
+     "id": "bookmarks:open",
+     "name": "Bookmarks: Show bookmarks",
+     "icon": "lucide-bookmark",
+     "drawn": "svg-icon lucide-bookmark"
+    },
+    {
+     "id": "bookmarks:bookmark-current-view",
+     "name": "Bookmarks: Bookmark...",
+     "icon": "lucide-bookmark-plus",
+     "drawn": "svg-icon lucide-bookmark-plus"
+    },
+    {
+     "id": "bookmarks:bookmark-current-search",
+     "name": "Bookmarks: Bookmark current search...",
+     "icon": "lucide-search",
+     "drawn": "svg-icon lucide-search"
+    },
+    {
+     "id": "bookmarks:unbookmark-current-view",
+     "name": "Bookmarks: Remove bookmark for the current file",
+     "icon": "lucide-bookmark-plus",
+     "drawn": "svg-icon lucide-bookmark-plus"
+    },
+    {
+     "id": "bookmarks:bookmark-current-section",
+     "name": "Bookmarks: Bookmark block under cursor...",
+     "icon": "lucide-bookmark-plus",
+     "drawn": "svg-icon lucide-bookmark-plus"
+    },
+    {
+     "id": "bookmarks:bookmark-current-heading",
+     "name": "Bookmarks: Bookmark heading under cursor...",
+     "icon": "lucide-bookmark-plus",
+     "drawn": "svg-icon lucide-bookmark-plus"
+    },
+    {
+     "id": "bookmarks:bookmark-all-tabs",
+     "name": "Bookmarks: Bookmark all tabs...",
+     "icon": "lucide-bookmark-plus",
+     "drawn": "svg-icon lucide-bookmark-plus"
+    },
+    {
+     "id": "zk-prefixer",
+     "name": "Unique note creator: Create new unique note",
+     "icon": "box-glyph",
+     "drawn": "svg-icon box-glyph"
+    },
+    {
+     "id": "insert-unique-link",
+     "name": "Unique note creator: Add unique internal link",
+     "icon": "lucide-link",
+     "drawn": "svg-icon lucide-link"
+    },
+    {
+     "id": "random-note",
+     "name": "Random note: Open random note",
+     "icon": "dice-glyph",
+     "drawn": "svg-icon dice-glyph"
+    },
+    {
+     "id": "outline:open",
+     "name": "Outline: Show outline",
+     "icon": "lucide-list",
+     "drawn": "svg-icon lucide-list"
+    },
+    {
+     "id": "outline:open-for-current",
+     "name": "Outline: Open outline of the current file",
+     "icon": "lucide-list",
+     "drawn": "svg-icon lucide-list"
+    },
+    {
+     "id": "slides:start",
+     "name": "Slides: Start presentation",
+     "icon": "lucide-monitor",
+     "drawn": "svg-icon lucide-monitor"
+    },
+    {
+     "id": "audio-recorder:start",
+     "name": "Audio recorder: Start recording audio",
+     "icon": "lucide-play-circle",
+     "drawn": "svg-icon lucide-play-circle"
+    },
+    {
+     "id": "audio-recorder:stop",
+     "name": "Audio recorder: Stop recording audio",
+     "icon": "lucide-stop-circle",
+     "drawn": "svg-icon lucide-stop-circle"
+    },
+    {
+     "id": "workspaces:load",
+     "name": "Workspaces: Load workspace layout",
+     "icon": "lucide-layout",
+     "drawn": "svg-icon lucide-layout"
+    },
+    {
+     "id": "workspaces:save",
+     "name": "Workspaces: Save layout",
+     "icon": "lucide-save",
+     "drawn": "svg-icon lucide-save"
+    },
+    {
+     "id": "workspaces:save-and-load",
+     "name": "Workspaces: Save and load another layout",
+     "icon": "lucide-layout",
+     "drawn": "svg-icon lucide-layout"
+    },
+    {
+     "id": "workspaces:open-modal",
+     "name": "Workspaces: Manage workspace layouts",
+     "icon": "lucide-layout",
+     "drawn": "svg-icon lucide-layout"
+    },
+    {
+     "id": "file-recovery:open",
+     "name": "File recovery: Open local history",
+     "icon": "lucide-rotate-ccw",
+     "drawn": "svg-icon lucide-rotate-ccw"
+    },
+    {
+     "id": "publish:view-changes",
+     "name": "Publish: Publish changes...",
+     "icon": "lucide-send",
+     "drawn": "svg-icon lucide-send"
+    },
+    {
+     "id": "publish:publish-file",
+     "name": "Publish: Publish current file",
+     "icon": "lucide-send",
+     "drawn": "svg-icon lucide-send"
+    },
+    {
+     "id": "publish:open-in-live-site",
+     "name": "Publish: Open in live site",
+     "icon": "lucide-globe",
+     "drawn": "svg-icon lucide-globe"
+    },
+    {
+     "id": "sync:setup",
+     "name": "Sync: Set up Sync",
+     "icon": "lucide-settings",
+     "drawn": "svg-icon lucide-settings"
+    },
+    {
+     "id": "sync:view-version-history",
+     "name": "Sync: Open version history for the current file",
+     "icon": "lucide-history",
+     "drawn": "svg-icon lucide-history"
+    },
+    {
+     "id": "sync:open-sync-view",
+     "name": "Sync: Show Sync history",
+     "icon": "lucide-rotate-ccw",
+     "drawn": "svg-icon lucide-rotate-ccw"
+    },
+    {
+     "id": "sync:open-sync-log",
+     "name": "Sync: Open activity log",
+     "icon": "lucide-align-left",
+     "drawn": "svg-icon lucide-align-left"
+    },
+    {
+     "id": "bases:new-file",
+     "name": "Bases: Create new base",
+     "icon": "lucide-layout-list",
+     "drawn": "svg-icon lucide-layout-list"
+    },
+    {
+     "id": "bases:insert",
+     "name": "Bases: Insert new base",
+     "icon": "lucide-layout-list",
+     "drawn": "svg-icon lucide-layout-list"
+    },
+    {
+     "id": "bases:copy-table",
+     "name": "Bases: Copy table to clipboard",
+     "icon": "lucide-copy",
+     "drawn": "svg-icon lucide-copy"
+    },
+    {
+     "id": "bases:change-view",
+     "name": "Bases: Switch view...",
+     "icon": "lucide-shapes",
+     "drawn": "svg-icon lucide-shapes"
+    },
+    {
+     "id": "bases:add-view",
+     "name": "Bases: Add view",
+     "icon": "lucide-shapes",
+     "drawn": "svg-icon lucide-shapes"
+    },
+    {
+     "id": "bases:add-item",
+     "name": "Bases: Add item",
+     "icon": "lucide-shapes",
+     "drawn": "svg-icon lucide-shapes"
+    },
+    {
+     "id": "webviewer:open",
+     "name": "Web viewer: Open web viewer",
+     "icon": null,
+     "drawn": "svg-icon question-mark-glyph"
+    },
+    {
+     "id": "webviewer:search",
+     "name": "Web viewer: Search the web",
+     "icon": "search",
+     "drawn": "svg-icon lucide-search"
+    },
+    {
+     "id": "webviewer:open-history",
+     "name": "Web viewer: Show history",
+     "icon": "lucide-clock",
+     "drawn": "svg-icon lucide-clock"
+    },
+    {
+     "id": "webviewer:toggle-reader-mode",
+     "name": "Web viewer: Toggle reader mode",
+     "icon": "glasses",
+     "drawn": "svg-icon lucide-glasses"
+    },
+    {
+     "id": "webviewer:focus-address-bar",
+     "name": "Web viewer: Focus address bar",
+     "icon": "text-cursor-input",
+     "drawn": "svg-icon lucide-text-cursor-input"
+    },
+    {
+     "id": "webviewer:zoom-in",
+     "name": "Web viewer: Zoom in",
+     "icon": "zoom-in",
+     "drawn": "svg-icon lucide-zoom-in"
+    },
+    {
+     "id": "webviewer:zoom-reset",
+     "name": "Web viewer: Reset zoom",
+     "icon": "rotate-cw",
+     "drawn": "svg-icon lucide-rotate-cw"
+    },
+    {
+     "id": "webviewer:zoom-out",
+     "name": "Web viewer: Zoom out",
+     "icon": "zoom-in",
+     "drawn": "svg-icon lucide-zoom-in"
+    },
+    {
+     "id": "webviewer:save-to-vault",
+     "name": "Web viewer: Save to vault",
+     "icon": "lucide-file-down",
+     "drawn": "svg-icon lucide-file-down"
+    }
+   ],
+   "glyphs": {
+    "question-mark-glyph": {
+     "viewBox": "0 0 24 24",
+     "shapes": [
+      "path",
+      "path",
+      "path"
+     ],
+     "sameAs": []
+    },
+    "vault": {
+     "viewBox": "0 0 24 24",
+     "shapes": [
+      "path",
+      "path",
+      "path",
+      "path",
+      "path"
+     ],
+     "sameAs": []
+    },
+    "heading-glyph": {
+     "viewBox": "0 0 24 24",
+     "shapes": [
+      "path",
+      "path",
+      "path",
+      "path",
+      "path",
+      "path",
+      "path"
+     ],
+     "sameAs": []
+    },
+    "dice-glyph": {
+     "viewBox": "0 0 24 24",
+     "shapes": [
+      "path",
+      "path",
+      "path",
+      "path"
+     ],
+     "sameAs": []
+    },
+    "box-glyph": {
+     "viewBox": "0 0 24 24",
+     "shapes": [
+      "path",
+      "path",
+      "path",
+      "path",
+      "path"
+     ],
+     "sameAs": []
+    },
+    "bracket-glyph": {
+     "viewBox": "0 0 24 24",
+     "shapes": [
+      "path",
+      "path"
+     ],
+     "sameAs": []
+    }
+   },
+   "ms": 7322
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - cs-vault.RxJrc6 - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "New tab - cs-vault.RxJrc6 - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T14:36:36.126Z"
+}

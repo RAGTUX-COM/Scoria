@@ -1,0 +1,2191 @@
+{
+ "probe": "side-tab-menu",
+ "startedAt": "2026-12-25T09:19:25.446Z",
+ "steps": {
+  "t00": {
+   "ok": true,
+   "commands": {
+    "file-explorer:open": "Files: Show file explorer",
+    "global-search:open": "Search: Search in all files",
+    "bookmarks:open": "Bookmarks: Show bookmarks",
+    "backlink:open": "Backlinks: Show backlinks",
+    "outgoing-links:open": "Outgoing links: Show outgoing links",
+    "tag-pane:open": "Tags view: Show tags",
+    "properties:open": "Properties view: Show all properties",
+    "outline:open": "Outline: Show outline",
+    "properties:open-local": "Properties view: Show file properties",
+    "footnotes:open": null
+   },
+   "atStart": {
+    "docks": {
+     "left": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 0,
+        "leaves": [
+         "file-explorer",
+         "search",
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "right": {
+      "collapsed": true,
+      "groups": [
+       {
+        "current": 0,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "outline"
+        ]
+       }
+      ]
+     }
+    },
+    "active": "empty",
+    "focus": {
+     "tag": "BODY",
+     "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a",
+     "leaf": null,
+     "row": null,
+     "text": "New tab - vault-side-tab-menu - Obsidian 1.15.1 (function ()",
+     "selection": ""
+    },
+    "shown": [
+     "file-explorer",
+     "backlink"
+    ]
+   },
+   "afterReset": {
+    "docks": {
+     "left": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 0,
+        "leaves": [
+         "file-explorer",
+         "search",
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "right": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 0,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "outline",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     }
+    },
+    "active": "markdown",
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "AlphaBeta and a note[^1].One#tag1 A footnote.",
+     "selection": ""
+    },
+    "shown": [
+     "file-explorer",
+     "backlink"
+    ]
+   },
+   "headers": {
+    "file-explorer": {
+     "cls": "workspace-tab-header tappable is-active",
+     "label": "Files",
+     "html": "<div class=\"workspace-tab-header tappable is-active\" draggable=\"true\" aria-label=\"Files\" data-tooltip-delay=\"300\" data-type=\"file-explorer\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-folder-closed\"></svg></div><div class=\"workspace-tab-header-inner-title\">Files</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "search": {
+     "cls": "workspace-tab-header tappable",
+     "label": "Search",
+     "html": "<div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"Search\" data-tooltip-delay=\"300\" data-type=\"search\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-search\"></svg></div><div class=\"workspace-tab-header-inner-title\">Search</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "bookmarks": {
+     "cls": "workspace-tab-header tappable",
+     "label": "Bookmarks",
+     "html": "<div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"Bookmarks\" data-tooltip-delay=\"300\" data-type=\"bookmarks\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></div><div class=\"workspace-tab-header-inner-title\">Bookmarks</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "backlink": {
+     "cls": "workspace-tab-header tappable is-active",
+     "label": "Backlinks",
+     "html": "<div class=\"workspace-tab-header tappable is-active\" draggable=\"true\" aria-label=\"Backlinks\" data-tooltip-delay=\"300\" data-type=\"backlink\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon links-coming-in\"></svg></div><div class=\"workspace-tab-header-inner-title\">Backlinks</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "outgoing-link": {
+     "cls": "workspace-tab-header tappable",
+     "label": "Outgoing links",
+     "html": "<div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"Outgoing links\" data-tooltip-delay=\"300\" data-type=\"outgoing-link\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon links-going-out\"></svg></div><div class=\"workspace-tab-header-inner-title\">Outgoing links</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "tag": {
+     "cls": "workspace-tab-header tappable",
+     "label": "Tags",
+     "html": "<div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"Tags\" data-tooltip-delay=\"300\" data-type=\"tag\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-tags\"></svg></div><div class=\"workspace-tab-header-inner-title\">Tags</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "all-properties": {
+     "cls": "workspace-tab-header tappable",
+     "label": "All properties",
+     "html": "<div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"All properties\" data-tooltip-delay=\"300\" data-type=\"all-properties\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-archive\"></svg></div><div class=\"workspace-tab-header-inner-title\">All properties</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "outline": {
+     "cls": "workspace-tab-header tappable",
+     "label": "Outline",
+     "html": "<div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"Outline\" data-tooltip-delay=\"300\" data-type=\"outline\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-list\"></svg></div><div class=\"workspace-tab-header-inner-title\">Outline</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "file-properties": {
+     "cls": "workspace-tab-header tappable",
+     "label": "File properties",
+     "html": "<div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"File properties\" data-tooltip-delay=\"300\" data-type=\"file-properties\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-info\"></svg></div><div class=\"workspace-tab-header-inner-title\">File properties</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "footnotes": {
+     "cls": "workspace-tab-header tappable mod-unknown",
+     "label": "footnotes",
+     "html": "<div class=\"workspace-tab-header tappable mod-unknown\" draggable=\"true\" aria-label=\"footnotes\" data-tooltip-delay=\"300\" data-type=\"footnotes\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-ghost\"></svg></div><div class=\"workspace-tab-header-inner-title\">footnotes</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    }
+   },
+   "layoutRight": "{\"id\":\"b6bcb3c9261e8a67\",\"type\":\"split\",\"children\":[{\"id\":\"f375eefc2ce006e4\",\"type\":\"tabs\",\"children\":[{\"id\":\"7ae32496138d8b66\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}},{\"id\":\"63df26568bef745e\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}},{\"id\":\"a119518787810610\",\"type\":\"leaf\",\"state\":{\"type\":\"tag\",\"state\":{\"sortOrder\":\"frequency\",\"useHierarchy\":true,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-tags\",\"title\":\"Tags\"}},{\"id\":\"57c03ac0a2fad4a6\",\"type\":\"leaf\",\"state\":{\"type\":\"all-properties\",\"state\":{\"sortOrder\":\"frequency\",\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-archive\",\"title\":\"All properties\"}},{\"id\":\"8065dbb4f48e0bf8\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}},{\"id\":\"496ac6fcf6a3ea82\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties\"}},{\"id\":\"dd6c21c8bade1563\",\"type\":\"leaf\",\"state\":{\"type\":\"footnotes\",\"state\":{},\"icon\":\"lucide-ghost\",\"title\":\"footnotes\"}}]}],\"direction\":\"horizontal\",\"width\":300}",
+   "layoutLeft": "{\"id\":\"b2054e1960eb5ab7\",\"type\":\"split\",\"children\":[{\"id\":\"fcf8213e9e7230c4\",\"type\":\"tabs\",\"children\":[{\"id\":\"531c6371694f8072\",\"type\":\"leaf\",\"state\":{\"type\":\"file-explorer\",\"state\":{\"sortOrder\":\"alphabetical\",\"autoReveal\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-folder-closed\",\"title\":\"Files\"}},{\"id\":\"f1b8ba320810b30a\",\"type\":\"leaf\",\"state\":{\"type\":\"search\",\"state\":{\"query\":\"\",\"matchingCase\":false,\"explainSearch\":false,\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\"},\"icon\":\"lucide-search\",\"title\":\"Search\"}},{\"id\":\"e8f082b9ea47b3e9\",\"type\":\"leaf\",\"state\":{\"type\":\"bookmarks\",\"state\":{\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-bookmark\",\"title\":\"Bookmarks\"}}]}],\"direction\":\"horizontal\",\"width\":300}",
+   "ms": 1390
+  },
+  "t01": {
+   "ok": true,
+   "file-explorer": {
+    "hidden": [
+     "Close [close lucide-x]"
+    ],
+    "hiddenThen": [
+     "search",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "file-explorer",
+    "active": [
+     "Close [close lucide-x]"
+    ]
+   },
+   "search": {
+    "hidden": [
+     "Close [close lucide-x]"
+    ],
+    "hiddenThen": [
+     "file-explorer",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "search",
+    "active": [
+     "Close [close lucide-x]"
+    ]
+   },
+   "bookmarks": {
+    "hidden": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]"
+    ],
+    "hiddenThen": [
+     "file-explorer",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "bookmarks",
+    "active": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ]
+   },
+   "backlink": {
+    "hidden": null,
+    "hiddenThen": [
+     "bookmarks",
+     "outgoing-link"
+    ],
+    "shown": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "backlink",
+    "active": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ]
+   },
+   "outgoing-link": {
+    "hidden": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]"
+    ],
+    "hiddenThen": [
+     "bookmarks",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "outgoing-link",
+    "active": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ]
+   },
+   "tag": {
+    "hidden": [
+     "Close [close lucide-x]"
+    ],
+    "hiddenThen": [
+     "bookmarks",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "tag",
+    "active": [
+     "Close [close lucide-x]"
+    ]
+   },
+   "all-properties": {
+    "hidden": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]"
+    ],
+    "hiddenThen": [
+     "bookmarks",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "all-properties",
+    "active": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ]
+   },
+   "outline": {
+    "hidden": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]"
+    ],
+    "hiddenThen": [
+     "bookmarks",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "outline",
+    "active": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ]
+   },
+   "file-properties": {
+    "hidden": null,
+    "hiddenThen": [
+     "bookmarks",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "file-properties",
+    "active": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ]
+   },
+   "footnotes": {
+    "hidden": null,
+    "hiddenThen": [
+     "bookmarks",
+     "backlink"
+    ],
+    "shown": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "shownActive": "markdown",
+    "activeLeaf": "footnotes",
+    "active": [
+     "Close [close lucide-x]",
+     "---",
+     "Pin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ]
+   },
+   "ms": 30972
+  },
+  "t02": {
+   "ok": true,
+   "file-explorer": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "file-explorer",
+        "search",
+        "bookmarks"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "search",
+        "bookmarks"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "search",
+     "footnotes"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "file-explorer:open",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 2,
+       "leaves": [
+        "search",
+        "bookmarks",
+        "file-explorer"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     7
+    ],
+    "shownAfter": [
+     "file-explorer",
+     "footnotes"
+    ],
+    "activeAfter": "file-explorer",
+    "root": null,
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "search": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "search",
+        "bookmarks",
+        "file-explorer"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "bookmarks",
+        "file-explorer"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "bookmarks",
+     "footnotes"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "global-search:open",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 2,
+       "leaves": [
+        "bookmarks",
+        "file-explorer",
+        "search"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     7
+    ],
+    "shownAfter": [
+     "search",
+     "footnotes"
+    ],
+    "activeAfter": "search",
+    "root": "search",
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "bookmarks": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "bookmarks",
+        "file-explorer",
+        "search"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "file-explorer",
+        "search"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "file-explorer",
+     "footnotes"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "bookmarks:open",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 2,
+       "leaves": [
+        "file-explorer",
+        "search",
+        "bookmarks"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     7
+    ],
+    "shownAfter": [
+     "bookmarks",
+     "footnotes"
+    ],
+    "activeAfter": "bookmarks",
+    "root": null,
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "backlink": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "bookmarks",
+     "outgoing-link"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "backlink:open",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 6,
+       "leaves": [
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     3
+    ],
+    "shownAfter": [
+     "bookmarks",
+     "backlink"
+    ],
+    "activeAfter": "backlink",
+    "root": null,
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "outgoing-link": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "bookmarks",
+     "tag"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "outgoing-links:open",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 6,
+       "leaves": [
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     3
+    ],
+    "shownAfter": [
+     "bookmarks",
+     "outgoing-link"
+    ],
+    "activeAfter": "outgoing-link",
+    "root": null,
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "tag": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "bookmarks",
+     "all-properties"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "tag-pane:open",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 6,
+       "leaves": [
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     3
+    ],
+    "shownAfter": [
+     "bookmarks",
+     "tag"
+    ],
+    "activeAfter": "tag",
+    "root": null,
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "all-properties": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "all-properties",
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "bookmarks",
+     "outline"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "properties:open",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 6,
+       "leaves": [
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     3
+    ],
+    "shownAfter": [
+     "bookmarks",
+     "all-properties"
+    ],
+    "activeAfter": "all-properties",
+    "root": null,
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "outline": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "outline",
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "bookmarks",
+     "file-properties"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "outline:open",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 6,
+       "leaves": [
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     3
+    ],
+    "shownAfter": [
+     "bookmarks",
+     "outline"
+    ],
+    "activeAfter": "outline",
+    "root": null,
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "file-properties": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "file-properties",
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "bookmarks",
+     "footnotes"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "properties:open-local",
+    "afterCommand": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 6,
+       "leaves": [
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     3
+    ],
+    "shownAfter": [
+     "bookmarks",
+     "file-properties"
+    ],
+    "activeAfter": "file-properties",
+    "root": "file-properties",
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "footnotes": {
+    "before": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "footnotes",
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties"
+       ]
+      }
+     ]
+    },
+    "closed": true,
+    "after": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties"
+       ]
+      }
+     ]
+    },
+    "shown": [
+     "bookmarks",
+     "backlink"
+    ],
+    "active": "markdown",
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a in null",
+    "command": "footnotes:open",
+    "afterCommand": {
+     "collapsed": true,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "backlink",
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "outline",
+        "file-properties"
+       ]
+      }
+     ]
+    },
+    "otherDock": [
+     3
+    ],
+    "shownAfter": [
+     "bookmarks",
+     "backlink"
+    ],
+    "activeAfter": "markdown",
+    "root": null,
+    "rootLeaves": [
+     "markdown"
+    ]
+   },
+   "commandOnExisting": {
+    "docks": {
+     "left": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 2,
+        "leaves": [
+         "file-explorer",
+         "search",
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "right": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 4,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "outline",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     }
+    },
+    "active": "outline",
+    "focus": {
+     "tag": "BODY",
+     "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a",
+     "leaf": null,
+     "row": null,
+     "text": "Alpha - vault-side-tab-menu - Obsidian 1.15.1 (function () {",
+     "selection": ""
+    },
+    "shown": [
+     "bookmarks",
+     "outline"
+    ]
+   },
+   "commandAgain": {
+    "docks": {
+     "left": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 2,
+        "leaves": [
+         "file-explorer",
+         "search",
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "right": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 4,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "outline",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     }
+    },
+    "active": "outline",
+    "focus": {
+     "tag": "BODY",
+     "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a",
+     "leaf": null,
+     "row": null,
+     "text": "Alpha - vault-side-tab-menu - Obsidian 1.15.1 (function () {",
+     "selection": ""
+    },
+    "shown": [
+     "bookmarks",
+     "outline"
+    ]
+   },
+   "ms": 47932
+  },
+  "t03": {
+   "ok": true,
+   "left": [
+    {
+     "closed": "file-explorer",
+     "ok": true,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 1,
+        "leaves": [
+         "search",
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "bookmarks",
+      "outline"
+     ],
+     "active": "markdown"
+    },
+    {
+     "closed": "search",
+     "ok": true,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 0,
+        "leaves": [
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "bookmarks",
+      "outline"
+     ],
+     "active": "markdown"
+    },
+    {
+     "closed": "bookmarks",
+     "ok": true,
+     "dock": {
+      "collapsed": true,
+      "groups": []
+     },
+     "shown": [
+      "outline"
+     ],
+     "active": "markdown"
+    }
+   ],
+   "left emptied": {
+    "collapsed": true,
+    "width": 0,
+    "html": "<div class=\"workspace-split mod-horizontal mod-sidedock mod-primary-split mod-left-split is-sidedock-collapsed\" style=\"width: 0px; display: none;\"><hr class=\"workspace-leaf-resize-handle tappable\" data-ignore-swipe=\"true\" style=\"opacity: 0;\"><div class=\"workspace-sidedock-vault-profile\"><div class=\"workspace-drawer-vault-switcher\" aria-label=\"\" data-tooltip-position=\"top\" data-tooltip-delay=\"1000\"><div class=\"workspace-drawer-vault-switcher-icon\"><svg/></div><div class=\"workspace-drawer-vault-name\">vault-side-tab-menu</div></div><div class=\"workspace-drawer-vault-actions\"><span class=\"clickable-icon\"><svg/></span><span class=\"clickable-icon\"><svg/></span></div></div><div class=\"workspace-sidedock-empty-state\" style=\"\"><p class=\"u-muted\">The sidebar is empty, try dragging a tab here.</p></div></div>",
+    "layout": "{\"id\":\"b2054e1960eb5ab7\",\"type\":\"split\",\"children\":[],\"direction\":\"horizontal\",\"width\":300,\"collapsed\":true}"
+   },
+   "left emptied expanded": {
+    "collapsed": false,
+    "width": 300,
+    "text": "vault-side-tab-menuThe sidebar is empty, try dragging a tab here.",
+    "html": "<div class=\"workspace-split mod-horizontal mod-sidedock mod-primary-split mod-left-split\" style=\"width: 300px;\"><hr class=\"workspace-leaf-resize-handle tappable\" data-ignore-swipe=\"true\" style=\"opacity: 1;\"><div class=\"workspace-sidedock-vault-profile\"><div class=\"workspace-drawer-vault-switcher\" aria-label=\"\" data-tooltip-position=\"top\" data-tooltip-delay=\"1000\"><div class=\"workspace-drawer-vault-switcher-icon\"><svg/></div><div class=\"workspace-drawer-vault-name\">vault-side-tab-menu</div></div><div class=\"workspace-drawer-vault-actions\"><span class=\"clickable-icon\"><svg/></span><span class=\"clickable-icon\"><svg/></span></div></div><div class=\"workspace-sidedock-empty-state\" style=\"\"><p class=\"u-muted\">The sidebar is empty, try dragging a tab here.</p></div></div>"
+   },
+   "left after a command": {
+    "collapsed": false,
+    "groups": [
+     {
+      "current": 0,
+      "leaves": [
+       "search"
+      ]
+     }
+    ]
+   },
+   "left layout after a command": "{\"id\":\"b2054e1960eb5ab7\",\"type\":\"split\",\"children\":[{\"id\":\"ae7c82496cbb7e9f\",\"type\":\"tabs\",\"children\":[{\"id\":\"a8e8b9307b8a461d\",\"type\":\"leaf\",\"state\":{\"type\":\"search\",\"state\":{\"query\":\"\",\"matchingCase\":false,\"explainSearch\":false,\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\"},\"icon\":\"lucide-search\",\"title\":\"Search\"}}]}],\"direction\":\"horizontal\",\"width\":300}",
+   "right": [
+    {
+     "closed": "backlink",
+     "ok": false,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 4,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "outline",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "search",
+      "outline"
+     ],
+     "active": "markdown"
+    },
+    {
+     "closed": "outgoing-link",
+     "ok": false,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 4,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "outline",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "search",
+      "outline"
+     ],
+     "active": "markdown"
+    },
+    {
+     "closed": "tag",
+     "ok": true,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 3,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "all-properties",
+         "outline",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "search",
+      "outline"
+     ],
+     "active": "markdown"
+    },
+    {
+     "closed": "all-properties",
+     "ok": true,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 2,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "outline",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "search",
+      "outline"
+     ],
+     "active": "markdown"
+    },
+    {
+     "closed": "outline",
+     "ok": true,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 2,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "search",
+      "file-properties"
+     ],
+     "active": "markdown"
+    },
+    {
+     "closed": "file-properties",
+     "ok": true,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 2,
+        "leaves": [
+         "backlink",
+         "outgoing-link",
+         "footnotes"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "search",
+      "footnotes"
+     ],
+     "active": "markdown"
+    },
+    {
+     "closed": "footnotes",
+     "ok": true,
+     "dock": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 1,
+        "leaves": [
+         "backlink",
+         "outgoing-link"
+        ]
+       }
+      ]
+     },
+     "shown": [
+      "search",
+      "outgoing-link"
+     ],
+     "active": "markdown"
+    }
+   ],
+   "right emptied": {
+    "collapsed": false,
+    "width": 300,
+    "html": "<div class=\"workspace-split mod-horizontal mod-sidedock mod-secondary-split mod-right-split\" style=\"width: 300px;\"><hr class=\"workspace-leaf-resize-handle tappable\" data-ignore-swipe=\"true\" style=\"opacity: 1;\"><div class=\"workspace-sidedock-empty-state\" style=\"display: none;\"><p class=\"u-muted\">The sidebar is empty, try dragging a tab here.</p></div><div class=\"workspace-tabs mod-top mod-top-right-space\" style=\"\"><hr class=\"workspace-leaf-resize-handle tappable\" data-ignore-swipe=\"true\"><div class=\"workspace-tab-header-container\"><div class=\"workspace-tab-header-container-inner\" style=\"--animation-dur: 250ms;\"><div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"Backlinks\" data-tooltip-delay=\"300\" data-type=\"backlink\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg/></div><div class=\"workspace-tab-header-inner-title\">Backlinks</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg/></div></div></div><div class=\"workspace-tab-header tappable is-active\" draggable=\"true\" aria-label=\"Outgoing links\" data-tooltip-delay=\"300\" data-type=\"outgoing-link\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg/></div><div class=\"workspace-tab-header-inner-title\">Outgoing links</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><",
+    "layout": "{\"id\":\"b6bcb3c9261e8a67\",\"type\":\"split\",\"children\":[{\"id\":\"f375eefc2ce006e4\",\"type\":\"tabs\",\"children\":[{\"id\":\"ef0ca1bdbe8fbe6a\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}},{\"id\":\"0ee6170588fc6b1d\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}}],\"currentTab\":1}],\"direction\":\"horizontal\",\"width\":300}"
+   },
+   "right emptied expanded": {
+    "collapsed": false,
+    "width": 300,
+    "text": "The sidebar is empty, try dragging a tab here.BacklinksOutgoing linksBacklinksLinked mentions1Beta1[[Alpha]]Unlinked mentionsOutgoing linksLinks1BetaUnlinked mentions",
+    "html": "<div class=\"workspace-split mod-horizontal mod-sidedock mod-secondary-split mod-right-split\" style=\"width: 300px;\"><hr class=\"workspace-leaf-resize-handle tappable\" data-ignore-swipe=\"true\" style=\"opacity: 1;\"><div class=\"workspace-sidedock-empty-state\" style=\"display: none;\"><p class=\"u-muted\">The sidebar is empty, try dragging a tab here.</p></div><div class=\"workspace-tabs mod-top mod-top-right-space\" style=\"\"><hr class=\"workspace-leaf-resize-handle tappable\" data-ignore-swipe=\"true\"><div class=\"workspace-tab-header-container\"><div class=\"workspace-tab-header-container-inner\" style=\"--animation-dur: 250ms;\"><div class=\"workspace-tab-header tappable\" draggable=\"true\" aria-label=\"Backlinks\" data-tooltip-delay=\"300\" data-type=\"backlink\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg/></div><div class=\"workspace-tab-header-inner-title\">Backlinks</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg/></div></div></div><div class=\"workspace-tab-header tappable is-active\" draggable=\"true\" aria-label=\"Outgoing links\" data-tooltip-delay=\"300\" data-type=\"outgoing-link\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg/></div><div class=\"workspace-tab-header-inner-title\">Outgoing links</div><div class=\"workspace-tab-header-status-container\"></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><"
+   },
+   "right after a command": {
+    "collapsed": false,
+    "groups": [
+     {
+      "current": 1,
+      "leaves": [
+       "backlink",
+       "outgoing-link"
+      ]
+     }
+    ]
+   },
+   "right layout after a command": "{\"id\":\"b6bcb3c9261e8a67\",\"type\":\"split\",\"children\":[{\"id\":\"f375eefc2ce006e4\",\"type\":\"tabs\",\"children\":[{\"id\":\"ef0ca1bdbe8fbe6a\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}},{\"id\":\"0ee6170588fc6b1d\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}}],\"currentTab\":1}],\"direction\":\"horizontal\",\"width\":300}",
+   "ms": 21297
+  },
+  "t04": {
+   "ok": true,
+   "backlink": {
+    "leafBefore": "{\"id\":\"ef0ca1bdbe8fbe6a\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}",
+    "picked": true,
+    "leaf": "{\"id\":\"ef0ca1bdbe8fbe6a\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-coming-in\",\"title\":\"Backlinks for Alpha\"}}",
+    "header": {
+     "cls": "workspace-tab-header tappable is-active",
+     "label": "Backlinks for Alpha",
+     "html": "<div class=\"workspace-tab-header tappable is-active\" draggable=\"true\" aria-label=\"Backlinks for Alpha\" data-tooltip-delay=\"300\" data-type=\"backlink\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon links-coming-in\"></svg></div><div class=\"workspace-tab-header-inner-title\">Backlinks for Alpha</div><div class=\"workspace-tab-header-status-container\"><div class=\"workspace-tab-header-status-icon mod-pinned\" aria-label=\"Unpin\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-pin\"></svg></div></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\" style=\"display: none;\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "viewHeader": {
+     "display": "none",
+     "html": "<div class=\"view-header\"><div class=\"view-header-left\"><div class=\"view-header-nav-buttons\"><button class=\"clickable-icon\" aria-disabled=\"true\" aria-label=\"Navigate back\"><svg/></button><button class=\"clickable-icon\" aria-disabled=\"true\" aria-label=\"Navigate forward\"><svg/></button></div></div><div class=\"view-header-title-container mod-at-start mod-fade mod-at-end\"><div class=\"view-header-title-parent\"></div><div class=\"view-header-title\">Backlinks</div></div><div class=\"view-actions mod-raised\"><button class=\"clickable-icon view-action mod-bookmark\" aria-label=\"Bookmark\"><svg/></button><butt"
+    },
+    "menu": [
+     "Close [close lucide-x]",
+     "---",
+     "Unpin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "fileBefore": "Alpha.md",
+    "fileAfter": "Alpha.md",
+    "rootAfter": [
+     {
+      "type": "markdown",
+      "file": "Beta.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "pinIcon": {
+     "x": 1141,
+     "y": 19.5,
+     "w": 18,
+     "label": "Unpin"
+    },
+    "activeBeforeW": "markdown",
+    "afterModW": {
+     "leaf": "{\"id\":\"ef0ca1bdbe8fbe6a\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}",
+     "docks": {
+      "left": {
+       "collapsed": false,
+       "groups": [
+        {
+         "current": 0,
+         "leaves": [
+          "search",
+          "file-explorer",
+          "bookmarks"
+         ]
+        }
+       ]
+      },
+      "right": {
+       "collapsed": false,
+       "groups": [
+        {
+         "current": 0,
+         "leaves": [
+          "backlink",
+          "outgoing-link",
+          "tag",
+          "all-properties",
+          "outline",
+          "file-properties",
+          "footnotes"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    "repin": true,
+    "closePinned": true,
+    "afterClosePinned": {
+     "left": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 0,
+        "leaves": [
+         "search",
+         "file-explorer",
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "right": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 0,
+        "leaves": [
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "outline",
+         "file-properties",
+         "footnotes"
+        ]
+       }
+      ]
+     }
+    },
+    "unpin": false,
+    "leafUnpinned": "{\"id\":\"a446236bfb1c3b55\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}"
+   },
+   "outline": {
+    "leafBefore": "{\"id\":\"7fe9607ca10e8c50\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}",
+    "picked": true,
+    "leaf": "{\"id\":\"7fe9607ca10e8c50\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"}}",
+    "header": {
+     "cls": "workspace-tab-header tappable is-active",
+     "label": "Outline of Alpha",
+     "html": "<div class=\"workspace-tab-header tappable is-active\" draggable=\"true\" aria-label=\"Outline of Alpha\" data-tooltip-delay=\"300\" data-type=\"outline\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-list\"></svg></div><div class=\"workspace-tab-header-inner-title\">Outline of Alpha</div><div class=\"workspace-tab-header-status-container\"><div class=\"workspace-tab-header-status-icon mod-pinned\" aria-label=\"Unpin\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-pin\"></svg></div></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\" style=\"display: none;\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "viewHeader": {
+     "display": "none",
+     "html": "<div class=\"view-header\"><div class=\"view-header-left\"><div class=\"view-header-nav-buttons\"><button class=\"clickable-icon\" aria-disabled=\"true\" aria-label=\"Navigate back\"><svg/></button><button class=\"clickable-icon\" aria-disabled=\"true\" aria-label=\"Navigate forward\"><svg/></button></div></div><div class=\"view-header-title-container mod-at-start mod-fade mod-at-end\"><div class=\"view-header-title-parent\"></div><div class=\"view-header-title\">Outline</div></div><div class=\"view-actions mod-raised\"><button class=\"clickable-icon view-action mod-bookmark\" aria-label=\"Bookmark\"><svg/></button><button"
+    },
+    "menu": [
+     "Close [close lucide-x]",
+     "---",
+     "Unpin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "fileBefore": "Alpha.md",
+    "fileAfter": "Alpha.md",
+    "rootAfter": [
+     {
+      "type": "markdown",
+      "file": "Beta.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "pinIcon": {
+     "x": 1178,
+     "y": 19.5,
+     "w": 18,
+     "label": "Unpin"
+    },
+    "activeBeforeW": "markdown",
+    "afterModW": {
+     "leaf": "{\"id\":\"7fe9607ca10e8c50\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}",
+     "docks": {
+      "left": {
+       "collapsed": false,
+       "groups": [
+        {
+         "current": 0,
+         "leaves": [
+          "search",
+          "file-explorer",
+          "bookmarks"
+         ]
+        }
+       ]
+      },
+      "right": {
+       "collapsed": false,
+       "groups": [
+        {
+         "current": 3,
+         "leaves": [
+          "outgoing-link",
+          "tag",
+          "all-properties",
+          "outline",
+          "file-properties",
+          "footnotes",
+          "backlink"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    "repin": true,
+    "closePinned": true,
+    "afterClosePinned": {
+     "left": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 0,
+        "leaves": [
+         "search",
+         "file-explorer",
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "right": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 3,
+        "leaves": [
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "file-properties",
+         "footnotes",
+         "backlink"
+        ]
+       }
+      ]
+     }
+    },
+    "unpin": true,
+    "leafUnpinned": "{\"id\":\"6ead51c8bba74142\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}",
+    "afterIconClick": "{\"id\":\"6ead51c8bba74142\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"}}"
+   },
+   "bookmarks": {
+    "leafBefore": "{\"id\":\"7e2aa46476dd1ac1\",\"type\":\"leaf\",\"state\":{\"type\":\"bookmarks\",\"state\":{\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-bookmark\",\"title\":\"Bookmarks\"}}",
+    "picked": true,
+    "leaf": "{\"id\":\"7e2aa46476dd1ac1\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"bookmarks\",\"state\":{\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-bookmark\",\"title\":\"Bookmarks\"}}",
+    "header": {
+     "cls": "workspace-tab-header tappable is-active",
+     "label": "Bookmarks",
+     "html": "<div class=\"workspace-tab-header tappable is-active\" draggable=\"true\" aria-label=\"Bookmarks\" data-tooltip-delay=\"300\" data-type=\"bookmarks\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></div><div class=\"workspace-tab-header-inner-title\">Bookmarks</div><div class=\"workspace-tab-header-status-container\"><div class=\"workspace-tab-header-status-icon mod-pinned\" aria-label=\"Unpin\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-pin\"></svg></div></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\" style=\"display: none;\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+    },
+    "viewHeader": {
+     "display": "none",
+     "html": "<div class=\"view-header\"><div class=\"view-header-left\"><div class=\"view-header-nav-buttons\"><button class=\"clickable-icon\" aria-disabled=\"true\" aria-label=\"Navigate back\"><svg/></button><button class=\"clickable-icon\" aria-disabled=\"true\" aria-label=\"Navigate forward\"><svg/></button></div></div><div class=\"view-header-title-container mod-at-start mod-fade mod-at-end\"><div class=\"view-header-title-parent\"></div><div class=\"view-header-title\">Bookmarks</div></div><div class=\"view-actions mod-raised\"><button class=\"clickable-icon view-action mod-bookmark\" aria-label=\"Bookmark\"><svg/></button><butt"
+    },
+    "menu": [
+     "Close [close lucide-x]",
+     "---",
+     "Unpin [pane lucide-pin]",
+     "Link with tab... [pane lucide-link]",
+     "---",
+     "Move to new window [open lucide-picture-in-picture]",
+     "Split right (disabled) [open lucide-separator-vertical]",
+     "Split down [open lucide-separator-horizontal]"
+    ],
+    "fileBefore": null,
+    "fileAfter": null,
+    "rootAfter": [
+     {
+      "type": "markdown",
+      "file": "Beta.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "pinIcon": {
+     "x": 147,
+     "y": 19.5,
+     "w": 18,
+     "label": "Unpin"
+    },
+    "activeBeforeW": "markdown",
+    "afterModW": {
+     "leaf": "{\"id\":\"7e2aa46476dd1ac1\",\"type\":\"leaf\",\"state\":{\"type\":\"bookmarks\",\"state\":{\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-bookmark\",\"title\":\"Bookmarks\"}}",
+     "docks": {
+      "left": {
+       "collapsed": false,
+       "groups": [
+        {
+         "current": 2,
+         "leaves": [
+          "search",
+          "file-explorer",
+          "bookmarks"
+         ]
+        }
+       ]
+      },
+      "right": {
+       "collapsed": false,
+       "groups": [
+        {
+         "current": 3,
+         "leaves": [
+          "outgoing-link",
+          "tag",
+          "all-properties",
+          "file-properties",
+          "footnotes",
+          "backlink",
+          "outline"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    "repin": true,
+    "closePinned": true,
+    "afterClosePinned": {
+     "left": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 1,
+        "leaves": [
+         "search",
+         "file-explorer"
+        ]
+       }
+      ]
+     },
+     "right": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 3,
+        "leaves": [
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "file-properties",
+         "footnotes",
+         "backlink",
+         "outline"
+        ]
+       }
+      ]
+     }
+    },
+    "unpin": true,
+    "leafUnpinned": "{\"id\":\"1628a47805099917\",\"type\":\"leaf\",\"state\":{\"type\":\"bookmarks\",\"state\":{\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-bookmark\",\"title\":\"Bookmarks\"}}",
+    "afterIconClick": "{\"id\":\"1628a47805099917\",\"type\":\"leaf\",\"state\":{\"type\":\"bookmarks\",\"state\":{\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-bookmark\",\"title\":\"Bookmarks\"}}"
+   },
+   "file-explorer": {
+    "leafBefore": "{\"id\":\"94278ede1f9b554f\",\"type\":\"leaf\",\"state\":{\"type\":\"file-explorer\",\"state\":{\"sortOrder\":\"alphabetical\",\"autoReveal\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-folder-closed\",\"title\":\"Files\"}}",
+    "picked": false
+   },
+   "modWUnpinned": {
+    "docks": {
+     "left": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 1,
+        "leaves": [
+         "search",
+         "file-explorer",
+         "bookmarks"
+        ]
+       }
+      ]
+     },
+     "right": {
+      "collapsed": false,
+      "groups": [
+       {
+        "current": 5,
+        "leaves": [
+         "outgoing-link",
+         "tag",
+         "all-properties",
+         "file-properties",
+         "footnotes",
+         "backlink"
+        ]
+       }
+      ]
+     }
+    },
+    "active": "backlink",
+    "focus": {
+     "tag": "BODY",
+     "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a",
+     "leaf": null,
+     "row": null,
+     "text": "Alpha - vault-side-tab-menu - Obsidian 1.15.1 (function () {",
+     "selection": ""
+    },
+    "shown": [
+     "file-explorer",
+     "backlink"
+    ]
+   },
+   "ms": 139712
+  },
+  "t05": {
+   "ok": true,
+   "before": {
+    "collapsed": false,
+    "groups": [
+     {
+      "current": 5,
+      "leaves": [
+       "outgoing-link",
+       "tag",
+       "all-properties",
+       "file-properties",
+       "footnotes",
+       "backlink",
+       "outline"
+      ]
+     }
+    ]
+   },
+   "splitRight": true,
+   "afterSplitRight": {
+    "collapsed": false,
+    "groups": [
+     {
+      "current": 5,
+      "leaves": [
+       "outgoing-link",
+       "tag",
+       "all-properties",
+       "file-properties",
+       "footnotes",
+       "backlink",
+       "outline"
+      ]
+     }
+    ]
+   },
+   "splitDown": true,
+   "after": {
+    "collapsed": false,
+    "groups": [
+     {
+      "current": 5,
+      "leaves": [
+       "outgoing-link",
+       "tag",
+       "all-properties",
+       "file-properties",
+       "footnotes",
+       "backlink",
+       "outline"
+      ]
+     },
+     {
+      "current": 0,
+      "leaves": [
+       "backlink"
+      ]
+     }
+    ]
+   },
+   "active": "backlink",
+   "layout": "{\"id\":\"b6bcb3c9261e8a67\",\"type\":\"split\",\"children\":[{\"id\":\"f375eefc2ce006e4\",\"type\":\"tabs\",\"children\":[{\"id\":\"0ee6170588fc6b1d\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}},{\"id\":\"b8c5af4d26e18b12\",\"type\":\"leaf\",\"state\":{\"type\":\"tag\",\"state\":{\"sortOrder\":\"frequency\",\"useHierarchy\":true,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-tags\",\"title\":\"Tags\"}},{\"id\":\"0f3acfdc00afb749\",\"type\":\"leaf\",\"state\":{\"type\":\"all-properties\",\"state\":{\"sortOrder\":\"frequency\",\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-archive\",\"title\":\"All properties\"}},{\"id\":\"f6177b4098075baf\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties\"}},{\"id\":\"1bcf4062acaa916b\",\"type\":\"leaf\",\"state\":{\"type\":\"footnotes\",\"state\":{},\"icon\":\"lucide-ghost\",\"title\":\"footnotes\"}},{\"id\":\"a446236bfb1c3b55\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}},{\"id\":\"63c3be98a60c950e\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}],\"currentTab\":5},{\"id\":\"7a37dcd5473e78f4\",\"type\":\"tabs\",\"children\":[{\"id\":\"246f8afd232bf57a\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}]}],\"direction\":\"horizontal\",\"width\":300}",
+   "boxes": [
+    {
+     "box": {
+      "x": 1100,
+      "y": 0,
+      "w": 300,
+      "h": 475
+     },
+     "cls": "workspace-tabs mod-top mod-top-right-space",
+     "headers": [
+      "outgoing-link",
+      "tag",
+      "all-properties",
+      "file-properties",
+      "footnotes",
+      "backlink",
+      "outline"
+     ]
+    },
+    {
+     "box": {
+      "x": 1100,
+      "y": 475,
+      "w": 300,
+      "h": 475
+     },
+     "cls": "workspace-tabs mod-active",
+     "headers": [
+      "backlink"
+     ]
+    }
+   ],
+   "menuOfNew": [
+    "Close [close lucide-x]"
+   ],
+   "closedNew": true,
+   "afterClose": {
+    "collapsed": false,
+    "groups": [
+     {
+      "current": 5,
+      "leaves": [
+       "outgoing-link",
+       "tag",
+       "all-properties",
+       "file-properties",
+       "footnotes",
+       "backlink",
+       "outline"
+      ]
+     }
+    ]
+   },
+   "layoutAfterClose": "{\"id\":\"b6bcb3c9261e8a67\",\"type\":\"split\",\"children\":[{\"id\":\"f375eefc2ce006e4\",\"type\":\"tabs\",\"children\":[{\"id\":\"0ee6170588fc6b1d\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}},{\"id\":\"b8c5af4d26e18b12\",\"type\":\"leaf\",\"state\":{\"type\":\"tag\",\"state\":{\"sortOrder\":\"frequency\",\"useHierarchy\":true,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-tags\",\"title\":\"Tags\"}},{\"id\":\"0f3acfdc00afb749\",\"type\":\"leaf\",\"state\":{\"type\":\"all-properties\",\"state\":{\"sortOrder\":\"frequency\",\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-archive\",\"title\":\"All properties\"}},{\"id\":\"f6177b4098075baf\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties\"}},{\"id\":\"1bcf4062acaa916b\",\"type\":\"leaf\",\"state\":{\"type\":\"footnotes\",\"state\":{},\"icon\":\"lucide-ghost\",\"title\":\"footnotes\"}},{\"id\":\"a446236bfb1c3b55\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}},{\"id\":\"63c3be98a60c950e\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}],\"currentTab\":5}],\"direction\":\"horizontal\",\"width\":300}",
+   "leftSplitDown": false,
+   "leftAfter": {
+    "collapsed": false,
+    "groups": [
+     {
+      "current": 0,
+      "leaves": [
+       "search",
+       "file-explorer",
+       "bookmarks"
+      ]
+     }
+    ]
+   },
+   "ms": 44689
+  },
+  "t06": {
+   "ok": true,
+   "picked": true,
+   "newWindows": 1,
+   "docks": {
+    "left": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "search",
+        "file-explorer",
+        "bookmarks"
+       ]
+      }
+     ]
+    },
+    "right": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 5,
+       "leaves": [
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "file-properties",
+        "footnotes",
+        "backlink"
+       ]
+      }
+     ]
+    }
+   },
+   "active": "markdown",
+   "floating": "{\"id\":\"8c26e643fa0699dd\",\"type\":\"floating\",\"children\":[{\"id\":\"852e564f68229110\",\"type\":\"window\",\"children\":[{\"id\":\"f76a979e29c83062\",\"type\":\"tabs\",\"children\":[{\"id\":\"63c3be98a60c950e\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}]}],\"direction\":\"vertical\",\"x\":10,\"y\":10,\"width\":534,\"height\":1000,\"maximize\":false,\"zoom\":0}]}",
+   "popout": {
+    "title": "Outline - vault-side-tab-menu - Obsidian 1.15.1",
+    "headers": [
+     "outline"
+    ],
+    "text": "OutlineAlphaOne",
+    "viewHeader": "flex"
+   },
+   "afterCommand": {
+    "collapsed": false,
+    "groups": [
+     {
+      "current": 5,
+      "leaves": [
+       "outgoing-link",
+       "tag",
+       "all-properties",
+       "file-properties",
+       "footnotes",
+       "backlink"
+      ]
+     }
+    ]
+   },
+   "afterWindowClosed": {
+    "left": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 0,
+       "leaves": [
+        "search",
+        "file-explorer",
+        "bookmarks"
+       ]
+      }
+     ]
+    },
+    "right": {
+     "collapsed": false,
+     "groups": [
+      {
+       "current": 5,
+       "leaves": [
+        "outgoing-link",
+        "tag",
+        "all-properties",
+        "file-properties",
+        "footnotes",
+        "backlink"
+       ]
+      }
+     ]
+    }
+   },
+   "ms": 18302
+  },
+  "t07": {
+   "ok": true,
+   "picked": true,
+   "overlay": {
+    "x": 344,
+    "y": 40,
+    "w": 756,
+    "h": 910
+   },
+   "leaf": "{\"id\":\"173dec7bf3d5b812\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"},\"group\":\"28e4dfa209843a9e\"}",
+   "header": {
+    "cls": "workspace-tab-header tappable is-active",
+    "label": "Outline of Alpha",
+    "html": "<div class=\"workspace-tab-header tappable is-active\" draggable=\"true\" aria-label=\"Outline of Alpha\" data-tooltip-delay=\"300\" data-type=\"outline\"><div class=\"workspace-tab-header-inner\"><div class=\"workspace-tab-header-inner-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-list\"></svg></div><div class=\"workspace-tab-header-inner-title\">Outline of Alpha</div><div class=\"workspace-tab-header-status-container\"><div class=\"workspace-tab-header-status-icon mod-linked\" aria-label=\"Unlink tab\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-link\"></svg></div></div><div class=\"workspace-tab-header-inner-close-button\" aria-label=\"Close\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-x\"></svg></div></div></div>"
+   },
+   "menu": [
+    "Close [close lucide-x]",
+    "---",
+    "Pin [pane lucide-pin]",
+    "Unlink tab [pane lucide-link]",
+    "---",
+    "Move to new window [open lucide-picture-in-picture]",
+    "Split right (disabled) [open lucide-separator-vertical]",
+    "Split down [open lucide-separator-horizontal]"
+   ],
+   "rootGroup": [
+    "28e4dfa209843a9e"
+   ],
+   "follows": {
+    "outline": "Alpha.md",
+    "backlink": "Beta.md",
+    "active": "Beta.md"
+   },
+   "unlinked": true,
+   "leafAfter": "{\"id\":\"173dec7bf3d5b812\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Beta.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}",
+   "ms": 47780
+  },
+  "t08": {
+   "ok": true,
+   "left": "{\"id\":\"b2054e1960eb5ab7\",\"type\":\"split\",\"children\":[{\"id\":\"ae7c82496cbb7e9f\",\"type\":\"tabs\",\"children\":[{\"id\":\"94278ede1f9b554f\",\"type\":\"leaf\",\"state\":{\"type\":\"file-explorer\",\"state\":{\"sortOrder\":\"alphabetical\",\"autoReveal\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-folder-closed\",\"title\":\"Files\"}},{\"id\":\"1628a47805099917\",\"type\":\"leaf\",\"state\":{\"type\":\"bookmarks\",\"state\":{\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-bookmark\",\"title\":\"Bookmarks\"}}]}],\"direction\":\"horizontal\",\"width\":300}",
+   "right": "{\"id\":\"b6bcb3c9261e8a67\",\"type\":\"split\",\"children\":[{\"id\":\"f375eefc2ce006e4\",\"type\":\"tabs\",\"children\":[{\"id\":\"0ee6170588fc6b1d\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}},{\"id\":\"b8c5af4d26e18b12\",\"type\":\"leaf\",\"state\":{\"type\":\"tag\",\"state\":{\"sortOrder\":\"frequency\",\"useHierarchy\":true,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-tags\",\"title\":\"Tags\"}},{\"id\":\"0f3acfdc00afb749\",\"type\":\"leaf\",\"state\":{\"type\":\"all-properties\",\"state\":{\"sortOrder\":\"frequency\",\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-archive\",\"title\":\"All properties\"}},{\"id\":\"f6177b4098075baf\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties\"}},{\"id\":\"1bcf4062acaa916b\",\"type\":\"leaf\",\"state\":{\"type\":\"footnotes\",\"state\":{},\"icon\":\"lucide-ghost\",\"title\":\"footnotes\"}},{\"id\":\"a446236bfb1c3b55\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}},{\"id\":\"173dec7bf3d5b812\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"}}],\"currentTab\":6}],\"direction\":\"horizontal\",\"width\":300}",
+   "keys": [
+    "main",
+    "left",
+    "right",
+    "left-ribbon",
+    "active",
+    "lastOpenFiles"
+   ],
+   "ms": 34313
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - vault-side-tab-menu - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Alpha - vault-side-tab-menu - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T09:25:53.107Z"
+}

@@ -1,0 +1,17 @@
+// a comment
+int count = 0;
+float x = 1.5;
+PVector pos;
+void setup() {
+  size(640, 360);
+  pos = new PVector(width / 2, height / 2);
+}
+void draw() {
+  background(#336699);
+  /* block */
+  if (mousePressed && count < 100) {
+    ellipse(pos.x, pos.y, 20, 20);
+    count++;
+  }
+  println("frame " + frameCount);
+}

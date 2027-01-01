@@ -1,0 +1,14 @@
+"a comment"
+| count name |
+count := 0.
+name := 'World'.
+1 to: 10 do: [:i | count := count + i].
+Transcript show: 'Hello ', name; cr.
+count > 40
+    ifTrue: [Transcript show: 'big']
+    ifFalse: [^ nil].
+#(1 2 $a #sym 3.5) do: [:each | each printNl].
+Object subclass: #Greeter
+    instanceVariableNames: 'name'
+    classVariableNames: ''
+    package: 'Demo'.

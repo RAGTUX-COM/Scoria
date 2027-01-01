@@ -1,0 +1,14 @@
+CHARSET="ANSI";
+AXIS-VERSION="2010";
+LANGUAGE="en";
+CREATION-DATE="20240101 10:00";
+DECIMALS=1;
+MATRIX="POP01";
+TITLE="Population by region and year";
+STUB="region";
+HEADING="year";
+VALUES("region")="North","South";
+VALUES("year")="2022","2023";
+DATA=
+1203.5 1250.0
+"." 980.2;

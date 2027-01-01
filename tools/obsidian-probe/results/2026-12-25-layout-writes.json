@@ -1,0 +1,1653 @@
+{
+ "layoutWrites": {
+  "fixtures": {
+   "startedAt": "2026-12-25T19:25:41.065Z",
+   "signal": "SIGTERM",
+   "steps": {},
+   "order": []
+  },
+  "run": {
+   "startedAt": "2026-12-25T19:25:42.375Z",
+   "signal": "SIGTERM",
+   "steps": {
+    "s01-open-note-in-new-tab-ctrl-click": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "clicked": true,
+      "tabs": [
+       "Alpha",
+       "Beta"
+      ]
+     },
+     "actionTookMs": 435,
+     "written": true,
+     "delayMs": 1026,
+     "delayFromActionEndMs": 591,
+     "writes": [
+      {
+       "atMs": 1026,
+       "staleMtime": false,
+       "seenAtMs": 1045,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 5481
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.0.children.1: absent -> {\"id\":\"7af0ac5371c3bdc1\",\"type\":\"leaf\",\"state\":{\"type\":\"mark",
+      "main.children.0.currentTab: absent -> 1",
+      "right.children.0.children.0.state.state.file: \"Alpha.md\" -> \"Beta.md\"",
+      "right.children.0.children.1.state.state.file: \"Alpha.md\" -> \"Beta.md\"",
+      "right.children.0.children.4.state.state.file: \"Alpha.md\" -> \"Beta.md\"",
+      "active: \"6f45eb30e2403759\" -> \"7af0ac5371c3bdc1\"",
+      "lastOpenFiles.0: absent -> \"Alpha.md\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s02-close-tab-by-its-x": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "clicked": true,
+      "before": [
+       "Alpha",
+       "Beta",
+       "Gamma",
+       "Delta",
+       "Long"
+      ],
+      "after": [
+       "Alpha",
+       "Beta",
+       "Gamma",
+       "Long"
+      ]
+     },
+     "actionTookMs": 340,
+     "written": true,
+     "delayMs": 1034,
+     "delayFromActionEndMs": 694,
+     "writes": [
+      {
+       "atMs": 1034,
+       "staleMtime": false,
+       "seenAtMs": 1037,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6289
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.0.children.3.id: \"33e9c4ca6e311a8f\" -> \"b6153aca862ca17a\"",
+      "main.children.0.children.3.state.state.file: \"Delta.md\" -> \"Long.md\"",
+      "main.children.0.children.3.state.title: \"Delta\" -> \"Long\"",
+      "main.children.0.children.4: {\"id\":\"b6153aca862ca17a\",\"type\":\"leaf\",\"state\":{\"type\":\"mark -> absent",
+      "right.children.0.children.0.state.state.file: \"Delta.md\" -> \"Long.md\"",
+      "right.children.0.children.1.state.state.file: \"Delta.md\" -> \"Long.md\"",
+      "right.children.0.children.4.state.state.file: \"Delta.md\" -> \"Long.md\"",
+      "active: \"33e9c4ca6e311a8f\" -> \"b6153aca862ca17a\"",
+      "lastOpenFiles.0: \"Long.md\" -> \"Delta.md\"",
+      "lastOpenFiles.1: \"Delta.md\" -> \"Long.md\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s03-move-tab-real-drag": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "times": [
+       1798226768003
+      ],
+      "how": "dragAndDrop",
+      "started": true,
+      "dragError": null,
+      "before": [
+       "Alpha",
+       "Beta",
+       "Gamma",
+       "Long"
+      ],
+      "after": [
+       "Beta",
+       "Gamma",
+       "Long",
+       "Alpha"
+      ],
+      "moved": true
+     },
+     "actionTookMs": 988,
+     "written": true,
+     "delayMs": 1684,
+     "delayFromActionEndMs": 696,
+     "writes": [
+      {
+       "atMs": 1684,
+       "staleMtime": false,
+       "seenAtMs": 1693,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6289
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.0.children.0.id: \"6f45eb30e2403759\" -> \"7af0ac5371c3bdc1\"",
+      "main.children.0.children.0.state.state.file: \"Alpha.md\" -> \"Beta.md\"",
+      "main.children.0.children.0.state.title: \"Alpha\" -> \"Beta\"",
+      "main.children.0.children.1.id: \"7af0ac5371c3bdc1\" -> \"c80729455de1d610\"",
+      "main.children.0.children.1.state.state.file: \"Beta.md\" -> \"Gamma.md\"",
+      "main.children.0.children.1.state.title: \"Beta\" -> \"Gamma\"",
+      "main.children.0.children.2.id: \"c80729455de1d610\" -> \"b6153aca862ca17a\"",
+      "main.children.0.children.2.state.state.file: \"Gamma.md\" -> \"Long.md\"",
+      "main.children.0.children.2.state.title: \"Gamma\" -> \"Long\"",
+      "main.children.0.children.3.id: \"b6153aca862ca17a\" -> \"6f45eb30e2403759\"",
+      "main.children.0.children.3.state.state.file: \"Long.md\" -> \"Alpha.md\"",
+      "main.children.0.children.3.state.title: \"Long\" -> \"Alpha\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     },
+     "changesAtMs": [
+      687
+     ],
+     "writesAfterLastChangeMs": [
+      997
+     ]
+    },
+    "s04-switch-tab-by-header-click": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "before": "Long.md",
+      "after": "Gamma.md"
+     },
+     "actionTookMs": 213,
+     "written": true,
+     "delayMs": 1009,
+     "delayFromActionEndMs": 796,
+     "writes": [
+      {
+       "atMs": 1009,
+       "staleMtime": false,
+       "seenAtMs": 1025,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6292
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.0.currentTab: 3 -> 1",
+      "right.children.0.children.0.state.state.file: \"Long.md\" -> \"Gamma.md\"",
+      "right.children.0.children.1.state.state.file: \"Long.md\" -> \"Gamma.md\"",
+      "right.children.0.children.4.state.state.file: \"Long.md\" -> \"Gamma.md\"",
+      "active: \"b6153aca862ca17a\" -> \"c80729455de1d610\"",
+      "lastOpenFiles.0: \"Delta.md\" -> \"Long.md\"",
+      "lastOpenFiles.1: \"Long.md\" -> \"Delta.md\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s05a-wheel-in-live-preview": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "scrollTopBefore": 0,
+      "scrollTopAfter": 1978
+     },
+     "actionTookMs": 514,
+     "written": false,
+     "delayMs": null,
+     "delayFromActionEndMs": null,
+     "writes": [],
+     "writeCount": 0,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {}
+    },
+    "s06a-click-elsewhere-in-text": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "before": {
+       "line": 0,
+       "ch": 0
+      },
+      "after": {
+       "line": 96,
+       "ch": 18
+      }
+     },
+     "actionTookMs": 219,
+     "written": false,
+     "delayMs": null,
+     "delayFromActionEndMs": null,
+     "writes": [],
+     "writeCount": 0,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {}
+    },
+    "s06b-arrow-keys": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "before": {
+       "line": 96,
+       "ch": 18
+      },
+      "after": {
+       "line": 100,
+       "ch": 20
+      }
+     },
+     "actionTookMs": 324,
+     "written": false,
+     "delayMs": null,
+     "delayFromActionEndMs": null,
+     "writes": [],
+     "writeCount": 0,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {}
+    },
+    "s07-type-text": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "noteHoldsTyping": true,
+      "noteRewritten": true
+     },
+     "actionTookMs": 3457,
+     "written": false,
+     "delayMs": null,
+     "delayFromActionEndMs": null,
+     "writes": [],
+     "writeCount": 0,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {}
+    },
+    "s14-fold-heading": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "foldMarksBefore": 0,
+      "foldMarksAfter": 3
+     },
+     "actionTookMs": 315,
+     "written": false,
+     "delayMs": null,
+     "delayFromActionEndMs": null,
+     "writes": [],
+     "writeCount": 0,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {}
+    },
+    "s12a-to-reading-view": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "mode": "preview"
+     },
+     "actionTookMs": 306,
+     "written": true,
+     "delayMs": 1004,
+     "delayFromActionEndMs": 698,
+     "writes": [
+      {
+       "atMs": 1004,
+       "staleMtime": false,
+       "seenAtMs": 1022,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6290
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.0.children.2.state.state.mode: \"source\" -> \"preview\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s05b-wheel-in-reading-view": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "scrollTopBefore": 1646,
+      "scrollTopAfter": 3646
+     },
+     "actionTookMs": 532,
+     "written": false,
+     "delayMs": null,
+     "delayFromActionEndMs": null,
+     "writes": [],
+     "writeCount": 0,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {}
+    },
+    "s12b-back-to-live-preview": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "mode": "source"
+     },
+     "actionTookMs": 326,
+     "written": true,
+     "delayMs": 1025,
+     "delayFromActionEndMs": 699,
+     "writes": [
+      {
+       "atMs": 1025,
+       "staleMtime": false,
+       "seenAtMs": 1051,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6289
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.0.children.2.state.state.mode: \"preview\" -> \"source\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s08-resize-left-sidebar-by-handle": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "times": [
+       1798226864612
+      ],
+      "handle": {
+       "cx": 342.5,
+       "cy": 500,
+       "w": 3,
+       "h": 1000
+      },
+      "widthBefore": 300,
+      "widthAfter": 390.5,
+      "dragMs": 671
+     },
+     "actionTookMs": 874,
+     "written": true,
+     "delayMs": 1668,
+     "delayFromActionEndMs": 794,
+     "writes": [
+      {
+       "atMs": 1668,
+       "staleMtime": false,
+       "seenAtMs": 1671,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6291
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "left.width: 300 -> 390.5"
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     },
+     "changesAtMs": [
+      673
+     ],
+     "writesAfterLastChangeMs": [
+      995
+     ]
+    },
+    "s09a-collapse-left-sidebar": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "collapsedBefore": {
+       "left": false,
+       "right": true
+      },
+      "collapsedAfter": {
+       "left": true,
+       "right": true
+      }
+     },
+     "actionTookMs": 305,
+     "written": true,
+     "delayMs": 1004,
+     "delayFromActionEndMs": 699,
+     "writes": [
+      {
+       "atMs": 1004,
+       "staleMtime": false,
+       "seenAtMs": 1011,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6314
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "left.collapsed: absent -> true"
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s09b-expand-left-sidebar": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "collapsedBefore": {
+       "left": true,
+       "right": true
+      },
+      "collapsedAfter": {
+       "left": false,
+       "right": true
+      }
+     },
+     "actionTookMs": 305,
+     "written": true,
+     "delayMs": 1003,
+     "delayFromActionEndMs": 698,
+     "writes": [
+      {
+       "atMs": 1003,
+       "staleMtime": false,
+       "seenAtMs": 1008,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6291
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "left.collapsed: true -> absent"
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s09c-toggle-right-sidebar-1": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "collapsedBefore": {
+       "left": false,
+       "right": true
+      },
+      "collapsedAfter": {
+       "left": false,
+       "right": false
+      }
+     },
+     "actionTookMs": 308,
+     "written": true,
+     "delayMs": 1004,
+     "delayFromActionEndMs": 696,
+     "writes": [
+      {
+       "atMs": 1004,
+       "staleMtime": false,
+       "seenAtMs": 1022,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6268
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "right.collapsed: true -> absent"
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s09d-toggle-right-sidebar-2": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "collapsedBefore": {
+       "left": false,
+       "right": false
+      },
+      "collapsedAfter": {
+       "left": false,
+       "right": true
+      }
+     },
+     "actionTookMs": 304,
+     "written": true,
+     "delayMs": 1003,
+     "delayFromActionEndMs": 699,
+     "writes": [
+      {
+       "atMs": 1003,
+       "staleMtime": false,
+       "seenAtMs": 1011,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6291
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "right.collapsed: absent -> true"
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s10a-pin-tab": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "before": false,
+      "after": true
+     },
+     "actionTookMs": 204,
+     "written": true,
+     "delayMs": 1003,
+     "delayFromActionEndMs": 799,
+     "writes": [
+      {
+       "atMs": 1003,
+       "staleMtime": false,
+       "seenAtMs": 1007,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6349
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.0.children.2.state.pinned: absent -> true",
+      "main.children.0.children.2.pinned: absent -> true"
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s10b-unpin-tab": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "before": true,
+      "after": false
+     },
+     "actionTookMs": 203,
+     "written": true,
+     "delayMs": 1004,
+     "delayFromActionEndMs": 801,
+     "writes": [
+      {
+       "atMs": 1004,
+       "staleMtime": false,
+       "seenAtMs": 1015,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6291
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.0.children.2.pinned: true -> absent",
+      "main.children.0.children.2.state.pinned: true -> absent"
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s13a-left-sidebar-tab-to-search": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "clicked": true,
+      "before": "file-explorer",
+      "after": "search"
+     },
+     "actionTookMs": 340,
+     "written": true,
+     "delayMs": 1018,
+     "delayFromActionEndMs": 678,
+     "writes": [
+      {
+       "atMs": 1018,
+       "staleMtime": false,
+       "seenAtMs": 1026,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6316
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "left.children.0.currentTab: absent -> 1",
+      "active: \"b6153aca862ca17a\" -> \"10ed704912bed021\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s13b-left-sidebar-tab-to-files": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "clicked": true,
+      "before": "search",
+      "after": "file-explorer"
+     },
+     "actionTookMs": 310,
+     "written": true,
+     "delayMs": 1009,
+     "delayFromActionEndMs": 699,
+     "writes": [
+      {
+       "atMs": 1009,
+       "staleMtime": false,
+       "seenAtMs": 1014,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6291
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "left.children.0.currentTab: 1 -> absent",
+      "active: \"10ed704912bed021\" -> \"0436a21fc2c803d8\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s11-split-right": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "groupsBefore": 1,
+      "groupsAfter": 2
+     },
+     "actionTookMs": 311,
+     "written": true,
+     "delayMs": 1009,
+     "delayFromActionEndMs": 698,
+     "writes": [
+      {
+       "atMs": 1009,
+       "staleMtime": false,
+       "seenAtMs": 1024,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6769
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.1: absent -> {\"id\":\"118fc0988d2632ec\",\"type\":\"tabs\",\"children\":[{\"id\":\"9e",
+      "active: \"0436a21fc2c803d8\" -> \"9e9adff4cf9be707\""
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     }
+    },
+    "s15a-three-changes-300ms-apart": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "times": [
+       1798226957775,
+       1798226958076,
+       1798226958377
+      ],
+      "pinnedAtEnd": true
+     },
+     "actionTookMs": 604,
+     "written": true,
+     "delayMs": 1002,
+     "delayFromActionEndMs": 398,
+     "writes": [
+      {
+       "atMs": 1002,
+       "staleMtime": false,
+       "seenAtMs": 1009,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6827
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": true,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [
+      "main.children.1.children.0.state.pinned: absent -> true",
+      "main.children.1.children.0.pinned: absent -> true"
+     ],
+     "dirEvents": {
+      "change workspace.json": 2
+     },
+     "changesAtMs": [
+      0,
+      301,
+      602
+     ],
+     "writesAfterLastChangeMs": [
+      400
+     ]
+    },
+    "s15b-eight-changes-500ms-apart": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "times": [
+       1798226967385,
+       1798226967883,
+       1798226968385,
+       1798226968886,
+       1798226969386,
+       1798226969887,
+       1798226970387,
+       1798226970887
+      ],
+      "pinnedAtEnd": true
+     },
+     "actionTookMs": 3506,
+     "written": true,
+     "delayMs": 1003,
+     "delayFromActionEndMs": -2503,
+     "writes": [
+      {
+       "atMs": 1003,
+       "staleMtime": false,
+       "seenAtMs": 1012,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6769
+      },
+      {
+       "atMs": 2505,
+       "staleMtime": false,
+       "seenAtMs": 2522,
+       "sameBytes": true,
+       "inoChanged": false,
+       "size": 6769
+      },
+      {
+       "atMs": 3505,
+       "staleMtime": false,
+       "seenAtMs": 3524,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6827
+      }
+     ],
+     "writeCount": 3,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {
+      "change workspace.json": 6
+     },
+     "changesAtMs": [
+      0,
+      498,
+      1000,
+      1501,
+      2001,
+      2502,
+      3002,
+      3502
+     ],
+     "writesAfterLastChangeMs": [
+      -2499,
+      -997,
+      3
+     ]
+    },
+    "s15c-four-changes-1500ms-apart": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "times": [
+       1798226979910,
+       1798226981411,
+       1798226982911,
+       1798226984411
+      ],
+      "pinnedAtEnd": true
+     },
+     "actionTookMs": 4505,
+     "written": true,
+     "delayMs": 1001,
+     "delayFromActionEndMs": -3504,
+     "writes": [
+      {
+       "atMs": 1001,
+       "staleMtime": false,
+       "seenAtMs": 1008,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6769
+      },
+      {
+       "atMs": 2502,
+       "staleMtime": false,
+       "seenAtMs": 2515,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6827
+      },
+      {
+       "atMs": 4004,
+       "staleMtime": false,
+       "seenAtMs": 4023,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6769
+      },
+      {
+       "atMs": 5503,
+       "staleMtime": false,
+       "seenAtMs": 5503,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 0
+      },
+      {
+       "atMs": 5504,
+       "staleMtime": false,
+       "seenAtMs": 5528,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 6827
+      }
+     ],
+     "writeCount": 5,
+     "sawEmptyFile": true,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {
+      "change workspace.json": 8
+     },
+     "changesAtMs": [
+      1,
+      1502,
+      3002,
+      4502
+     ],
+     "writesAfterLastChangeMs": [
+      -3501,
+      -2000,
+      -498,
+      1001,
+      1002
+     ]
+    },
+    "s15d-two-changes-100ms-apart-net-nothing": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "times": [
+       1798226993416,
+       1798226993517
+      ],
+      "pinnedAtEnd": true
+     },
+     "actionTookMs": 104,
+     "written": true,
+     "delayMs": 1001,
+     "delayFromActionEndMs": 897,
+     "writes": [
+      {
+       "atMs": 1001,
+       "staleMtime": false,
+       "seenAtMs": 1021,
+       "sameBytes": true,
+       "inoChanged": false,
+       "size": 6827
+      }
+     ],
+     "writeCount": 1,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {
+      "change workspace.json": 2
+     },
+     "changesAtMs": [
+      0,
+      101
+     ],
+     "writesAfterLastChangeMs": [
+      900
+     ]
+    },
+    "s16-idle-10s-with-blinking-cursor": {
+     "ok": true,
+     "quietBefore": true,
+     "info": {
+      "activeElement": "cm-content cm-lineWrapping",
+      "cursorLayer": true,
+      "hasFocus": true
+     },
+     "actionTookMs": 10002,
+     "written": false,
+     "delayMs": null,
+     "delayFromActionEndMs": null,
+     "writes": [],
+     "writeCount": 0,
+     "sawEmptyFile": false,
+     "missingPolls": [],
+     "bytesChanged": false,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "changedPaths": [],
+     "dirEvents": {}
+    },
+    "s17-signal": {
+     "ok": true,
+     "signal": "SIGTERM",
+     "pid": 951171,
+     "pidCmdline": "/nix/store/02h3fcpwdwkypiap0kmmg4c6hsjrnc5c-electron-unwrapped-43.1.0/libexec/electron/electron --user-data-dir=<scratch>/obs-data/r3 --remote-debugging-port=9347 --ozone-platform=x11 /nix/store/qz34jdribfp128f6x5idnhhc0xq2c7lc-obsidian-1.13.7/share/obsidian/app.asar",
+     "quietBefore": true,
+     "noteBefore": "# Term\n\nA line of Term.\nAnother line of Term.\n",
+     "workspaceNamedTermBefore": false,
+     "editorIsTerm": "Term.md",
+     "noteHeldTypingBeforeSignal": false,
+     "workspaceNamedTermBeforeSignal": false,
+     "msFromTabOpenToSignal": 670,
+     "msFromFirstKeyToSignal": 632,
+     "msFromLastKeyToSignal": 501,
+     "exited": true,
+     "msToExit": 101,
+     "noteAfter": "# Term\n\nA line of Term.\nAnother line of Term.\nTYPED-BEFORE-TERM",
+     "noteHoldsTyping": true,
+     "workspaceNamesTerm": true,
+     "workspaceMainFiles": [
+      "Beta.md",
+      "Gamma.md",
+      "Long.md",
+      "Alpha.md",
+      "Long.md",
+      "Term.md"
+     ],
+     "workspaceBytesChanged": true,
+     "workspaceWrites": [
+      {
+       "atMsFromSignal": 24,
+       "atMsFromTabOpen": 694,
+       "seenAtMsFromSignal": 32,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 7224
+      }
+     ],
+     "noteMtimeMsFromSignal": 26,
+     "inode": {
+      "before": 75509286,
+      "after": 75509286
+     },
+     "workspaceParses": true,
+     "dirEvents": {
+      "change workspace.json": 2
+     },
+     "obsidianDirAfter": [
+      "app.json",
+      "appearance.json",
+      "core-plugins.json",
+      "workspace.json"
+     ]
+    }
+   },
+   "order": [
+    "s01-open-note-in-new-tab-ctrl-click",
+    "s02-close-tab-by-its-x",
+    "s03-move-tab-real-drag",
+    "s04-switch-tab-by-header-click",
+    "s05a-wheel-in-live-preview",
+    "s06a-click-elsewhere-in-text",
+    "s06b-arrow-keys",
+    "s07-type-text",
+    "s14-fold-heading",
+    "s12a-to-reading-view",
+    "s05b-wheel-in-reading-view",
+    "s12b-back-to-live-preview",
+    "s08-resize-left-sidebar-by-handle",
+    "s09a-collapse-left-sidebar",
+    "s09b-expand-left-sidebar",
+    "s09c-toggle-right-sidebar-1",
+    "s09d-toggle-right-sidebar-2",
+    "s10a-pin-tab",
+    "s10b-unpin-tab",
+    "s13a-left-sidebar-tab-to-search",
+    "s13b-left-sidebar-tab-to-files",
+    "s11-split-right",
+    "s15a-three-changes-300ms-apart",
+    "s15b-eight-changes-500ms-apart",
+    "s15c-four-changes-1500ms-apart",
+    "s15d-two-changes-100ms-apart-net-nothing",
+    "s16-idle-10s-with-blinking-cursor",
+    "s17-signal"
+   ],
+   "version": "New tab - vault-r3 - Obsidian 1.15.1",
+   "vault": "<scratch>/vault-r3",
+   "tabsAtStart": [
+    {
+     "type": "markdown",
+     "file": "Alpha.md",
+     "pinned": false,
+     "mode": "source",
+     "active": true
+    }
+   ],
+   "workspaceAtStart": {
+    "mtimeMs": 1798226743161.0322,
+    "ino": 75509286,
+    "size": 5069,
+    "sha": "ea557798953194b1"
+   },
+   "longMode": {
+    "mode": "source",
+    "source": false
+   },
+   "versionAtEnd": "Long - vault-r3 - Obsidian 1.15.1",
+   "missingPollCount": 29,
+   "missingPolls": [
+    {
+     "at": "2026-12-25T19:25:42.453Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.478Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.504Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.528Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.554Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.578Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.603Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.629Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.653Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.678Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.704Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.729Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.754Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.779Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.805Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.829Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.854Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.880Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.904Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.929Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.954Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:42.979Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:43.005Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:43.030Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:43.055Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:43.080Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:43.105Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:43.130Z",
+     "code": "ENOENT"
+    },
+    {
+     "at": "2026-12-25T19:25:43.155Z",
+     "code": "ENOENT"
+    }
+   ]
+  },
+  "after-restart": {
+   "startedAt": "2026-12-25T19:30:21.867Z",
+   "signal": "SIGTERM",
+   "steps": {},
+   "order": [],
+   "version": "Term - vault-r3 - Obsidian 1.15.1",
+   "vault": "<scratch>/vault-r3",
+   "tabs": [
+    {
+     "type": "markdown",
+     "file": null,
+     "pinned": false,
+     "mode": null,
+     "active": false
+    },
+    {
+     "type": "markdown",
+     "file": null,
+     "pinned": false,
+     "mode": null,
+     "active": false
+    },
+    {
+     "type": "markdown",
+     "file": "Long.md",
+     "pinned": false,
+     "mode": "source",
+     "active": false
+    },
+    {
+     "type": "markdown",
+     "file": null,
+     "pinned": false,
+     "mode": null,
+     "active": false
+    },
+    {
+     "type": "markdown",
+     "file": null,
+     "pinned": true,
+     "mode": null,
+     "active": false
+    },
+    {
+     "type": "markdown",
+     "file": "Term.md",
+     "pinned": false,
+     "mode": "source",
+     "active": true
+    }
+   ],
+   "termNoteOnDisk": "# Term\n\nA line of Term.\nAnother line of Term.\nTYPED-BEFORE-TERM",
+   "termNoteHoldsTyping": true,
+   "workspaceMainFilesAtRelaunch": [
+    "Beta.md",
+    "Gamma.md",
+    "Long.md",
+    "Alpha.md",
+    "Long.md",
+    "Term.md"
+   ],
+   "restoredTerm": true,
+   "versionAtEnd": "Term - vault-r3 - Obsidian 1.15.1"
+  },
+  "fixtures-SIGHUP": {
+   "startedAt": "2026-12-25T19:24:28.957Z",
+   "signal": "SIGHUP",
+   "steps": {},
+   "order": []
+  },
+  "run-SIGHUP": {
+   "startedAt": "2026-12-25T19:24:30.156Z",
+   "signal": "SIGHUP",
+   "steps": {
+    "s17-signal": {
+     "ok": true,
+     "signal": "SIGHUP",
+     "pid": 942168,
+     "pidCmdline": "/nix/store/02h3fcpwdwkypiap0kmmg4c6hsjrnc5c-electron-unwrapped-43.1.0/libexec/electron/electron --user-data-dir=<scratch>/obs-data/hup --remote-debugging-port=9347 --ozone-platform=x11 /nix/store/qz34jdribfp128f6x5idnhhc0xq2c7lc-obsidian-1.13.7/share/obsidian/app.asar",
+     "quietBefore": true,
+     "noteBefore": "# Term\n\nA line of Term.\nAnother line of Term.\n",
+     "workspaceNamedTermBefore": false,
+     "editorIsTerm": "Term.md",
+     "noteHeldTypingBeforeSignal": false,
+     "workspaceNamedTermBeforeSignal": false,
+     "msFromTabOpenToSignal": 689,
+     "msFromFirstKeyToSignal": 649,
+     "msFromLastKeyToSignal": 500,
+     "exited": true,
+     "msToExit": 100,
+     "noteAfter": "# Term\n\nA line of Term.\nAnother line of Term.\nTYPED-BEFORE-TERM",
+     "noteHoldsTyping": true,
+     "workspaceNamesTerm": true,
+     "workspaceMainFiles": [
+      "Alpha.md",
+      "Term.md"
+     ],
+     "workspaceBytesChanged": true,
+     "workspaceWrites": [
+      {
+       "atMsFromSignal": 18,
+       "atMsFromTabOpen": 707,
+       "seenAtMsFromSignal": 21,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 5481
+      }
+     ],
+     "noteMtimeMsFromSignal": 20,
+     "inode": {
+      "before": 75508919,
+      "after": 75508919
+     },
+     "workspaceParses": true,
+     "dirEvents": {
+      "change workspace.json": 2
+     },
+     "obsidianDirAfter": [
+      "app.json",
+      "appearance.json",
+      "core-plugins.json",
+      "workspace.json"
+     ]
+    }
+   },
+   "order": [
+    "s17-signal"
+   ],
+   "version": "New tab - vault-hup - Obsidian 1.15.1",
+   "vault": "<scratch>/vault-hup",
+   "tabsAtStart": [
+    {
+     "type": "markdown",
+     "file": "Alpha.md",
+     "pinned": false,
+     "mode": "source",
+     "active": true
+    }
+   ],
+   "workspaceAtStart": {
+    "mtimeMs": 1798226670845.3857,
+    "ino": 75508919,
+    "size": 5069,
+    "sha": "6dcd61e16a89ee91"
+   },
+   "versionAtEnd": "Alpha - vault-hup - Obsidian 1.15.1",
+   "missingPollCount": 25
+  },
+  "after-restart-SIGHUP": {
+   "startedAt": "2026-12-25T19:24:39.856Z",
+   "signal": "SIGHUP",
+   "steps": {},
+   "order": [],
+   "version": "Term - vault-hup - Obsidian 1.15.1",
+   "vault": "<scratch>/vault-hup",
+   "tabs": [
+    {
+     "type": "markdown",
+     "file": null,
+     "pinned": false,
+     "mode": null,
+     "active": false
+    },
+    {
+     "type": "markdown",
+     "file": "Term.md",
+     "pinned": false,
+     "mode": "source",
+     "active": true
+    }
+   ],
+   "termNoteOnDisk": "# Term\n\nA line of Term.\nAnother line of Term.\nTYPED-BEFORE-TERM",
+   "termNoteHoldsTyping": true,
+   "workspaceMainFilesAtRelaunch": [
+    "Alpha.md",
+    "Term.md"
+   ],
+   "restoredTerm": true,
+   "versionAtEnd": "Term - vault-hup - Obsidian 1.15.1"
+  },
+  "fixtures-SIGINT": {
+   "startedAt": "2026-12-25T19:24:47.420Z",
+   "signal": "SIGINT",
+   "steps": {},
+   "order": []
+  },
+  "run-SIGINT": {
+   "startedAt": "2026-12-25T19:24:48.673Z",
+   "signal": "SIGINT",
+   "steps": {
+    "s17-signal": {
+     "ok": true,
+     "signal": "SIGINT",
+     "pid": 944922,
+     "pidCmdline": "/nix/store/02h3fcpwdwkypiap0kmmg4c6hsjrnc5c-electron-unwrapped-43.1.0/libexec/electron/electron --user-data-dir=<scratch>/obs-data/int --remote-debugging-port=9347 --ozone-platform=x11 /nix/store/qz34jdribfp128f6x5idnhhc0xq2c7lc-obsidian-1.13.7/share/obsidian/app.asar",
+     "quietBefore": true,
+     "noteBefore": "# Term\n\nA line of Term.\nAnother line of Term.\n",
+     "workspaceNamedTermBefore": false,
+     "editorIsTerm": "Term.md",
+     "noteHeldTypingBeforeSignal": false,
+     "workspaceNamedTermBeforeSignal": false,
+     "msFromTabOpenToSignal": 676,
+     "msFromFirstKeyToSignal": 637,
+     "msFromLastKeyToSignal": 500,
+     "exited": true,
+     "msToExit": 100,
+     "noteAfter": "# Term\n\nA line of Term.\nAnother line of Term.\nTYPED-BEFORE-TERM",
+     "noteHoldsTyping": true,
+     "workspaceNamesTerm": true,
+     "workspaceMainFiles": [
+      "Alpha.md",
+      "Term.md"
+     ],
+     "workspaceBytesChanged": true,
+     "workspaceWrites": [
+      {
+       "atMsFromSignal": 18,
+       "atMsFromTabOpen": 694,
+       "seenAtMsFromSignal": 26,
+       "sameBytes": false,
+       "inoChanged": false,
+       "size": 5481
+      }
+     ],
+     "noteMtimeMsFromSignal": 19,
+     "inode": {
+      "before": 75509050,
+      "after": 75509050
+     },
+     "workspaceParses": true,
+     "dirEvents": {
+      "change workspace.json": 2
+     },
+     "obsidianDirAfter": [
+      "app.json",
+      "appearance.json",
+      "core-plugins.json",
+      "workspace.json"
+     ]
+    }
+   },
+   "order": [
+    "s17-signal"
+   ],
+   "version": "New tab - vault-int - Obsidian 1.15.1",
+   "vault": "<scratch>/vault-int",
+   "tabsAtStart": [
+    {
+     "type": "markdown",
+     "file": "Alpha.md",
+     "pinned": false,
+     "mode": "source",
+     "active": true
+    }
+   ],
+   "workspaceAtStart": {
+    "mtimeMs": 1798226689262.8052,
+    "ino": 75509050,
+    "size": 5069,
+    "sha": "935034a13aef369a"
+   },
+   "versionAtEnd": "Alpha - vault-int - Obsidian 1.15.1",
+   "missingPollCount": 21
+  },
+  "after-restart-SIGINT": {
+   "startedAt": "2026-12-25T19:24:58.347Z",
+   "signal": "SIGINT",
+   "steps": {},
+   "order": [],
+   "version": "Term - vault-int - Obsidian 1.15.1",
+   "vault": "<scratch>/vault-int",
+   "tabs": [
+    {
+     "type": "markdown",
+     "file": null,
+     "pinned": false,
+     "mode": null,
+     "active": false
+    },
+    {
+     "type": "markdown",
+     "file": "Term.md",
+     "pinned": false,
+     "mode": "source",
+     "active": true
+    }
+   ],
+   "termNoteOnDisk": "# Term\n\nA line of Term.\nAnother line of Term.\nTYPED-BEFORE-TERM",
+   "termNoteHoldsTyping": true,
+   "workspaceMainFilesAtRelaunch": [
+    "Alpha.md",
+    "Term.md"
+   ],
+   "restoredTerm": true,
+   "versionAtEnd": "Term - vault-int - Obsidian 1.15.1"
+  }
+ }
+}

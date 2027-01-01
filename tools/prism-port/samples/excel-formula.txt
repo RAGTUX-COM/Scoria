@@ -1,0 +1,1 @@
+=IF(SUM(A1:A10)>100, "Big", VLOOKUP($B$2, Sheet2!A:C, 3, FALSE)) + 'My Sheet'!C3 * 1.5E3 & TRUE

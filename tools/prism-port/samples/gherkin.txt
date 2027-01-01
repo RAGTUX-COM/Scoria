@@ -1,0 +1,24 @@
+# language: en
+@smoke @login
+Feature: Login
+  As a user I want to log in
+
+  Background:
+    Given the app is running
+
+  Scenario Outline: Logging in
+    Given a user named "<name>"
+    When they enter the password <password>
+    Then they see the dashboard
+    But not the admin panel
+
+    Examples:
+      | name  | password |
+      | alice | secret   |
+      | bob   | hunter2  |
+
+  Scenario: A docstring
+    Given the text
+      """
+      some text
+      """

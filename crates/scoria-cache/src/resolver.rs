@@ -23,8 +23,11 @@ use std::collections::{BTreeSet, HashMap};
 pub struct LinkResolver {
     /// Original-case vault-relative paths.
     files: BTreeSet<String>,
-    /// Lowercased path -> original path.
-    by_lower: HashMap<String, String>,
+    /// Lowercased path -> the original paths, the last made the one a link
+    /// finds. More than one only while files differ in case alone, as for
+    /// a moment in a case-only rename another program makes: the one left
+    /// when the other goes is found again.
+    by_lower: HashMap<String, Vec<String>>,
     /// Lowercased basename (without extension) -> original paths.
     by_basename: HashMap<String, Vec<String>>,
 }
@@ -33,7 +36,7 @@ fn normalize(path: &str) -> String {
     path.replace('\\', "/").trim_matches('/').to_string()
 }
 
-fn basename_no_ext(path: &str) -> &str {
+pub(crate) fn basename_no_ext(path: &str) -> &str {
     let name = path.rsplit('/').next().unwrap_or(path);
     match name.rsplit_once('.') {
         Some((stem, _)) if !stem.is_empty() => stem,
@@ -78,30 +81,43 @@ impl LinkResolver {
         r
     }
 
-    pub fn insert(&mut self, path: &str) {
+    /// Makes `path` known; says whether it was not already.
+    pub fn insert(&mut self, path: &str) -> bool {
         let path = normalize(path);
         if !self.files.insert(path.clone()) {
-            return;
+            return false;
         }
-        self.by_lower.insert(path.to_lowercase(), path.clone());
+        self.by_lower
+            .entry(path.to_lowercase())
+            .or_default()
+            .push(path.clone());
         self.by_basename
             .entry(basename_no_ext(&path).to_lowercase())
             .or_default()
             .push(path);
+        true
     }
 
-    pub fn remove(&mut self, path: &str) {
+    /// Forgets `path`; says whether it was known.
+    pub fn remove(&mut self, path: &str) -> bool {
         let path = normalize(path);
         if !self.files.remove(&path) {
-            return;
+            return false;
         }
-        self.by_lower.remove(&path.to_lowercase());
+        let lower = path.to_lowercase();
+        if let Some(v) = self.by_lower.get_mut(&lower) {
+            v.retain(|p| p != &path);
+            if v.is_empty() {
+                self.by_lower.remove(&lower);
+            }
+        }
         if let Some(v) = self
             .by_basename
             .get_mut(&basename_no_ext(&path).to_lowercase())
         {
             v.retain(|p| p != &path);
         }
+        true
     }
 
     pub fn len(&self) -> usize {
@@ -115,6 +131,7 @@ impl LinkResolver {
     fn exact(&self, candidate: &str) -> Option<&str> {
         self.by_lower
             .get(&candidate.to_lowercase())
+            .and_then(|v| v.last())
             .map(String::as_str)
     }
 
@@ -129,7 +146,12 @@ impl LinkResolver {
 
     /// Resolves the body of a wikilink (alias and subpath allowed) from `source_path`.
     pub fn resolve(&self, linktext: &str, source_path: &str) -> Option<&str> {
-        let target = scoria_markdown::parse_linktext(linktext).path;
+        self.resolve_path(scoria_markdown::parse_linktext(linktext).path, source_path)
+    }
+
+    /// [`LinkResolver::resolve`] for a link's path, already taken out of
+    /// its link text.
+    pub(crate) fn resolve_path(&self, target: &str, source_path: &str) -> Option<&str> {
         if target.is_empty() {
             return self.exact(&normalize(source_path));
         }
@@ -281,6 +303,22 @@ mod tests {
             Some("Projects/Note.canvas")
         );
         assert_eq!(r.resolve("Missing", "x.md"), None);
+    }
+
+    #[test]
+    fn a_case_only_rename_seen_as_an_add_then_a_remove_still_resolves() {
+        // How the watcher hands over another program's `note.md` ->
+        // `Note.md`: sorted, the new path comes first.
+        let mut r = LinkResolver::new(["note.md", "Sub/x.md"]);
+        assert!(r.insert("Note.md"));
+        assert_eq!(r.resolve("/Note", "Sub/x.md"), Some("Note.md"));
+        assert!(r.remove("note.md"));
+        assert_eq!(r.resolve("/Note", "Sub/x.md"), Some("Note.md"));
+        assert_eq!(r.resolve("Note", "Sub/x.md"), Some("Note.md"));
+        assert_eq!(r.resolve("../note", "Sub/x.md"), Some("Note.md"));
+        assert_eq!(r.resolve("#H", "Note.md"), Some("Note.md"));
+        assert!(r.remove("Note.md"));
+        assert_eq!(r.resolve("/Note", "Sub/x.md"), None);
     }
 
     #[test]

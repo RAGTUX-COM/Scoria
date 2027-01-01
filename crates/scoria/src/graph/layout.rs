@@ -6,6 +6,8 @@
 //! and their default strengths follow `graph.json`: `centerStrength`,
 //! `repelStrength`, `linkStrength`, `linkDistance`.
 
+use std::sync::{Arc, Mutex};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Forces {
     pub center: f32,
@@ -39,8 +41,8 @@ pub struct Body {
 #[derive(Debug, Clone)]
 pub struct Layout {
     pub bodies: Vec<Body>,
-    /// Pairs of body indexes.
-    pub edges: Vec<(u32, u32)>,
+    /// Pairs of body indexes, shared so a copy of the layout is cheap.
+    pub edges: Arc<Vec<(u32, u32)>>,
     pub forces: Forces,
     /// Simulated annealing temperature; the layout stops when it cools.
     pub alpha: f32,
@@ -54,7 +56,7 @@ const THETA: f32 = 0.9;
 
 impl Layout {
     /// Places `n` nodes on a spiral so the first steps are not degenerate.
-    pub fn new(n: usize, edges: Vec<(u32, u32)>, forces: Forces) -> Layout {
+    pub fn new(n: usize, edges: impl Into<Arc<Vec<(u32, u32)>>>, forces: Forces) -> Layout {
         let mut bodies = Vec::with_capacity(n);
         for i in 0..n {
             let angle = i as f32 * 2.399_963; // golden angle
@@ -70,7 +72,7 @@ impl Layout {
         }
         Layout {
             bodies,
-            edges,
+            edges: edges.into(),
             forces,
             alpha: 1.0,
             iterations: 0,
@@ -104,7 +106,7 @@ impl Layout {
             tree.apply(b.x, b.y, i, f.repel * 1500.0, &mut fx[i], &mut fy[i]);
         }
         // Attraction along edges.
-        for &(a, b) in &self.edges {
+        for &(a, b) in self.edges.iter() {
             let (a, b) = (a as usize, b as usize);
             if a == b || a >= n || b >= n {
                 continue;
@@ -144,6 +146,79 @@ impl Layout {
         self.iterations += 1;
     }
 
+    /// Runs `steps` simulation steps on the layout behind `shared` without
+    /// holding its lock while they run, and returns whether it has settled.
+    ///
+    /// The lock is taken twice, briefly: to copy the bodies out
+    /// ([`Layout::detach`]), and to put the moved ones back
+    /// ([`Layout::merge`]). A step at 15,000 nodes takes tens of
+    /// milliseconds, and the UI thread locks the same layout to paint, hit
+    /// test and frame it, so stepping under the lock stalled every frame for
+    /// as long as the step ran.
+    pub fn step_shared(shared: &Mutex<Layout>, steps: usize) -> bool {
+        let Some(mut detached) = shared.lock().unwrap_or_else(|e| e.into_inner()).detach() else {
+            return true;
+        };
+        detached.step(steps);
+        shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .merge(detached)
+    }
+
+    /// A copy of the layout to step away from it; `None` once it has
+    /// settled, or with no bodies.
+    pub fn detach(&self) -> Option<Detached> {
+        if self.is_settled() || self.bodies.is_empty() {
+            return None;
+        }
+        Some(Detached {
+            work: Layout {
+                bodies: self.bodies.clone(),
+                edges: self.edges.clone(),
+                forces: self.forces,
+                alpha: self.alpha,
+                iterations: self.iterations,
+            },
+            at: self.bodies.iter().map(|b| (b.x, b.y)).collect(),
+            alpha: self.alpha,
+            forces: self.forces,
+        })
+    }
+
+    /// Takes back the positions a [`Detached`] copy stepped to, and returns
+    /// whether the layout has settled.
+    ///
+    /// Whatever the UI thread did to the layout in the meantime wins: a body
+    /// pinned now (being dragged) keeps its place, and so does one the UI
+    /// moved since the copy, which is a drag that began and ended inside
+    /// the steps; a reheat or a new set of forces is not cooled away.
+    pub fn merge(&mut self, detached: Detached) -> bool {
+        let Detached {
+            work,
+            at,
+            alpha,
+            forces,
+        } = detached;
+        if self.bodies.len() != work.bodies.len() {
+            return self.is_settled();
+        }
+        for ((now, moved), was) in self.bodies.iter_mut().zip(&work.bodies).zip(at) {
+            if now.pinned || (now.x, now.y) != was {
+                continue;
+            }
+            now.x = moved.x;
+            now.y = moved.y;
+            now.vx = moved.vx;
+            now.vy = moved.vy;
+        }
+        if self.alpha == alpha && self.forces == forces {
+            self.alpha = work.alpha;
+        }
+        self.iterations = work.iterations;
+        self.is_settled()
+    }
+
     /// Bounding box of all bodies: `(min_x, min_y, max_x, max_y)`.
     pub fn bounds(&self) -> (f32, f32, f32, f32) {
         let mut out = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
@@ -157,6 +232,25 @@ impl Layout {
             (0.0, 0.0, 0.0, 0.0)
         } else {
             out
+        }
+    }
+}
+
+/// A copy of a [`Layout`] being stepped apart from it, with what the
+/// layout was when it was taken, for [`Layout::merge`].
+pub struct Detached {
+    work: Layout,
+    /// Each body's position when the copy was taken.
+    at: Vec<(f32, f32)>,
+    alpha: f32,
+    forces: Forces,
+}
+
+impl Detached {
+    /// `steps` simulation steps of the copy.
+    pub fn step(&mut self, steps: usize) {
+        for _ in 0..steps {
+            self.work.step();
         }
     }
 }
@@ -361,6 +455,108 @@ mod tests {
             .all(|b| b.x.is_finite() && b.y.is_finite()));
         assert_eq!((layout.bodies[2].x, layout.bodies[2].y), (px, py));
         assert!(dist(&layout.bodies[0], &layout.bodies[1]) > 1.0);
+    }
+
+    #[test]
+    fn stepping_a_shared_layout_matches_stepping_it_in_place() {
+        let edges = vec![(0, 1), (1, 2), (2, 0), (3, 0)];
+        let mut alone = Layout::new(4, edges.clone(), Forces::default());
+        let shared = Mutex::new(Layout::new(4, edges, Forces::default()));
+        for _ in 0..50 {
+            alone.step();
+            alone.step();
+            Layout::step_shared(&shared, 2);
+        }
+        let shared = shared.into_inner().unwrap();
+        assert_eq!(shared.bodies, alone.bodies);
+        assert_eq!(shared.alpha, alone.alpha);
+        assert_eq!(shared.iterations, alone.iterations);
+        // Settled, it does nothing and says so.
+        let shared = Mutex::new(shared);
+        while !Layout::step_shared(&shared, 2) {}
+        let before = shared.lock().unwrap().bodies.clone();
+        assert!(Layout::step_shared(&shared, 2));
+        assert_eq!(shared.lock().unwrap().bodies, before);
+    }
+
+    #[test]
+    fn a_dragged_body_stays_put_and_a_reheat_restarts_a_shared_layout() {
+        // The view drags a node by pinning it and moving it in the shared
+        // layout; the steps run beside it must leave it where it was put.
+        let shared = Mutex::new(Layout::new(3, vec![(0, 1), (1, 2)], Forces::default()));
+        {
+            let mut l = shared.lock().unwrap();
+            l.bodies[1].pinned = true;
+            l.bodies[1].x = 500.0;
+            l.bodies[1].y = -500.0;
+        }
+        Layout::step_shared(&shared, 2);
+        {
+            let l = shared.lock().unwrap();
+            assert_eq!((l.bodies[1].x, l.bodies[1].y), (500.0, -500.0));
+            assert!(l.bodies[0].x != 0.0 || l.bodies[0].y != 0.0);
+        }
+        shared.lock().unwrap().alpha = 0.001;
+        assert!(Layout::step_shared(&shared, 2));
+        shared.lock().unwrap().reheat();
+        assert!(!Layout::step_shared(&shared, 2));
+    }
+
+    /// A three-body layout, a copy of it taken, the copy stepped: what the
+    /// UI does between that and the merge is the test.
+    fn mid_step() -> (Layout, Detached) {
+        let layout = Layout::new(3, vec![(0, 1), (1, 2)], Forces::default());
+        let mut detached = layout.detach().unwrap();
+        detached.step(2);
+        (layout, detached)
+    }
+
+    #[test]
+    fn a_reheat_during_a_step_is_not_cooled_away() {
+        let mut layout = Layout::new(3, vec![(0, 1), (1, 2)], Forces::default());
+        layout.alpha = 0.1;
+        let mut detached = layout.detach().unwrap();
+        detached.step(2);
+        layout.reheat();
+        layout.merge(detached);
+        assert_eq!(layout.alpha, 0.3);
+    }
+
+    #[test]
+    fn a_forces_change_during_a_step_keeps_its_heat() {
+        let (mut layout, detached) = mid_step();
+        layout.forces.repel = 20.0;
+        layout.merge(detached);
+        assert_eq!(layout.alpha, 1.0);
+        // Without one, the steps' cooling is taken.
+        let (mut layout, detached) = mid_step();
+        layout.merge(detached);
+        assert!(layout.alpha < 1.0);
+    }
+
+    #[test]
+    fn a_body_pinned_during_a_step_stays_where_it_was() {
+        let (mut layout, detached) = mid_step();
+        let before = (layout.bodies[1].x, layout.bodies[1].y);
+        layout.bodies[1].pinned = true;
+        layout.merge(detached);
+        assert_eq!((layout.bodies[1].x, layout.bodies[1].y), before);
+        // The others moved.
+        let start = &Layout::new(3, Vec::new(), Forces::default()).bodies[2];
+        assert_ne!((layout.bodies[2].x, layout.bodies[2].y), (start.x, start.y));
+    }
+
+    #[test]
+    fn a_drag_inside_one_step_keeps_its_drop_point() {
+        // Pinned, moved and let go again, all while the copy was stepping:
+        // the body is not pinned at either end, and still keeps its place.
+        let (mut layout, detached) = mid_step();
+        layout.bodies[1].pinned = true;
+        layout.bodies[1].x = 9999.0;
+        layout.bodies[1].y = 9999.0;
+        layout.bodies[1].pinned = false;
+        layout.merge(detached);
+        assert_eq!((layout.bodies[1].x, layout.bodies[1].y), (9999.0, 9999.0));
     }
 
     #[test]

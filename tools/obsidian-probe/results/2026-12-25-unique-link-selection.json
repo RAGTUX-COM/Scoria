@@ -1,0 +1,1299 @@
+{
+ "probe": "unique-link-selection",
+ "startedAt": "2026-12-25T14:41:05.237Z",
+ "steps": {
+  "u01-plain": {
+   "ok": true,
+   "before": "a plain b\n",
+   "selection": "plain",
+   "ran": true,
+   "text": "a [[202612250841 plain]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 22
+     }
+    }
+   ],
+   "selected": "202612250841 plain",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> plain]] b\n",
+   "selectedShape": "<name> plain",
+   "disk": "a [[<name> plain]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3676
+  },
+  "u01-closing": {
+   "ok": true,
+   "before": "a x]]y b\n",
+   "selection": "x]]y",
+   "ran": true,
+   "text": "a [[202612250841 x]]y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 21
+     }
+    }
+   ],
+   "selected": "202612250841 x]]y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x]]y]] b\n",
+   "selectedShape": "<name> x]]y",
+   "disk": "a [[<name> x]]y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3620
+  },
+  "u01-opening": {
+   "ok": true,
+   "before": "a x[[y b\n",
+   "selection": "x[[y",
+   "ran": true,
+   "text": "a [[202612250841 x[[y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 21
+     }
+    }
+   ],
+   "selected": "202612250841 x[[y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x[[y]] b\n",
+   "selectedShape": "<name> x[[y",
+   "disk": "a [[<name> x[[y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3621
+  },
+  "u01-pipe": {
+   "ok": true,
+   "before": "a x|y b\n",
+   "selection": "x|y",
+   "ran": true,
+   "text": "a [[202612250841 x|y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250841 x|y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x|y]] b\n",
+   "selectedShape": "<name> x|y",
+   "disk": "a [[<name> x|y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3617
+  },
+  "u01-hash": {
+   "ok": true,
+   "before": "a x#y b\n",
+   "selection": "x#y",
+   "ran": true,
+   "text": "a [[202612250841 x#y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250841 x#y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x#y]] b\n",
+   "selectedShape": "<name> x#y",
+   "disk": "a [[<name> x#y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3614
+  },
+  "u01-caret": {
+   "ok": true,
+   "before": "a x^y b\n",
+   "selection": "x^y",
+   "ran": true,
+   "text": "a [[202612250841 x^y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250841 x^y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x^y]] b\n",
+   "selectedShape": "<name> x^y",
+   "disk": "a [[<name> x^y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3617
+  },
+  "u01-hashCaret": {
+   "ok": true,
+   "before": "a x#^y b\n",
+   "selection": "x#^y",
+   "ran": true,
+   "text": "a [[202612250841 x#^y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 21
+     }
+    }
+   ],
+   "selected": "202612250841 x#^y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x#^y]] b\n",
+   "selectedShape": "<name> x#^y",
+   "disk": "a [[<name> x#^y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3618
+  },
+  "u01-every": {
+   "ok": true,
+   "before": "a x|y#z]]w^v b\n",
+   "selection": "x|y#z]]w^v ",
+   "ran": true,
+   "text": "a [[202612250841 x|y#z]]w^v ]]b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 28
+     }
+    }
+   ],
+   "selected": "202612250841 x|y#z]]w^v ",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x|y#z]]w^v ]]b\n",
+   "selectedShape": "<name> x|y#z]]w^v ",
+   "disk": "a [[<name> x|y#z]]w^v ]]b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3618
+  },
+  "u01-wikilink": {
+   "ok": true,
+   "before": "a [[Target]] b\n",
+   "selection": "[[Target]]",
+   "ran": true,
+   "text": "a [[202612250841 [[Target]]]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 27
+     }
+    }
+   ],
+   "selected": "202612250841 [[Target]]",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> [[Target]]]] b\n",
+   "selectedShape": "<name> [[Target]]",
+   "disk": "a [[<name> [[Target]]]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3618
+  },
+  "u01-wikilinkAlias": {
+   "ok": true,
+   "before": "a [[Target|shown]] b\n",
+   "selection": "[[Target|shown]]",
+   "ran": true,
+   "text": "a [[202612250841 [[Target|shown]]]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 33
+     }
+    }
+   ],
+   "selected": "202612250841 [[Target|shown]]",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> [[Target|shown]]]] b\n",
+   "selectedShape": "<name> [[Target|shown]]",
+   "disk": "a [[<name> [[Target|shown]]]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3616
+  },
+  "u01-square": {
+   "ok": true,
+   "before": "a [x] b\n",
+   "selection": "[x]",
+   "ran": true,
+   "text": "a [[202612250841 [x]]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250841 [x]",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> [x]]] b\n",
+   "selectedShape": "<name> [x]",
+   "disk": "a [[<name> [x]]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3614
+  },
+  "u01-twoLines": {
+   "ok": true,
+   "before": "one\ntwo\nthree\n",
+   "selection": "one\ntwo",
+   "ran": true,
+   "text": "[[202612250841 one\ntwo]]\nthree\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 2
+     },
+     "head": {
+      "line": 1,
+      "ch": 3
+     }
+    }
+   ],
+   "selected": "202612250841 one\ntwo",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "[[<name> one\ntwo]]\nthree\n",
+   "selectedShape": "<name> one\ntwo",
+   "disk": "[[<name> one\ntwo]]\nthree\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3616
+  },
+  "u01-threeLines": {
+   "ok": true,
+   "before": "one\ntwo\nthree\n",
+   "selection": "ne\ntwo\nth",
+   "ran": true,
+   "text": "o[[202612250841 ne\ntwo\nth]]ree\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 3
+     },
+     "head": {
+      "line": 2,
+      "ch": 2
+     }
+    }
+   ],
+   "selected": "202612250841 ne\ntwo\nth",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "o[[<name> ne\ntwo\nth]]ree\n",
+   "selectedShape": "<name> ne\ntwo\nth",
+   "disk": "o[[<name> ne\ntwo\nth]]ree\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3616
+  },
+  "u01-lineAndBreak": {
+   "ok": true,
+   "before": "one\ntwo\nthree\n",
+   "selection": "one\n",
+   "ran": true,
+   "text": "[[202612250841 one\n]]two\nthree\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 2
+     },
+     "head": {
+      "line": 1,
+      "ch": 0
+     }
+    }
+   ],
+   "selected": "202612250841 one\n",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "[[<name> one\n]]two\nthree\n",
+   "selectedShape": "<name> one\n",
+   "disk": "[[<name> one\n]]two\nthree\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3615
+  },
+  "u01-blankLineBetween": {
+   "ok": true,
+   "before": "one\n\ntwo\n",
+   "selection": "one\n\ntwo",
+   "ran": true,
+   "text": "[[202612250841 one\n\ntwo]]\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 2
+     },
+     "head": {
+      "line": 2,
+      "ch": 3
+     }
+    }
+   ],
+   "selected": "202612250841 one\n\ntwo",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "[[<name> one\n\ntwo]]\n",
+   "selectedShape": "<name> one\n\ntwo",
+   "disk": "[[<name> one\n\ntwo]]\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3617
+  },
+  "u01-leadingSpace": {
+   "ok": true,
+   "before": "a  pad b\n",
+   "selection": "  pad",
+   "ran": true,
+   "text": "a[[202612250842   pad]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 3
+     },
+     "head": {
+      "line": 0,
+      "ch": 21
+     }
+    }
+   ],
+   "selected": "202612250842   pad",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a[[<name>   pad]] b\n",
+   "selectedShape": "<name>   pad",
+   "disk": "a[[<name>   pad]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3613
+  },
+  "u01-trailingSpace": {
+   "ok": true,
+   "before": "a pad  b\n",
+   "selection": "pad  ",
+   "ran": true,
+   "text": "a [[202612250842 pad  ]]b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 22
+     }
+    }
+   ],
+   "selected": "202612250842 pad  ",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> pad  ]]b\n",
+   "selectedShape": "<name> pad  ",
+   "disk": "a [[<name> pad  ]]b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3617
+  },
+  "u01-bothSpaces": {
+   "ok": true,
+   "before": "a   pad   b\n",
+   "selection": "   pad   ",
+   "ran": true,
+   "text": "a[[202612250842    pad   ]]b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 3
+     },
+     "head": {
+      "line": 0,
+      "ch": 25
+     }
+    }
+   ],
+   "selected": "202612250842    pad   ",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a[[<name>    pad   ]]b\n",
+   "selectedShape": "<name>    pad   ",
+   "disk": "a[[<name>    pad   ]]b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3618
+  },
+  "u01-onlySpaces": {
+   "ok": true,
+   "before": "a    b\n",
+   "selection": "    ",
+   "ran": true,
+   "text": "a[[202612250842     ]]b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 3
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250842     ",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a[[<name>     ]]b\n",
+   "selectedShape": "<name>     ",
+   "disk": "a[[<name>     ]]b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3617
+  },
+  "u01-tab": {
+   "ok": true,
+   "before": "a x\ty b\n",
+   "selection": "x\ty",
+   "ran": true,
+   "text": "a [[202612250842 x\ty]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250842 x\ty",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x\ty]] b\n",
+   "selectedShape": "<name> x\ty",
+   "disk": "a [[<name> x\ty]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3615
+  },
+  "u01-slash": {
+   "ok": true,
+   "before": "a x/y b\n",
+   "selection": "x/y",
+   "ran": true,
+   "text": "a [[202612250842 x/y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250842 x/y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x/y]] b\n",
+   "selectedShape": "<name> x/y",
+   "disk": "a [[<name> x/y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3617
+  },
+  "u01-backslash": {
+   "ok": true,
+   "before": "a x\\y b\n",
+   "selection": "x\\y",
+   "ran": true,
+   "text": "a [[202612250842 x\\y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250842 x\\y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x\\y]] b\n",
+   "selectedShape": "<name> x\\y",
+   "disk": "a [[<name> x\\y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3614
+  },
+  "u01-colon": {
+   "ok": true,
+   "before": "a x:y b\n",
+   "selection": "x:y",
+   "ran": true,
+   "text": "a [[202612250842 x:y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 20
+     }
+    }
+   ],
+   "selected": "202612250842 x:y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x:y]] b\n",
+   "selectedShape": "<name> x:y",
+   "disk": "a [[<name> x:y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3614
+  },
+  "u01-starQuestion": {
+   "ok": true,
+   "before": "a x*y?z b\n",
+   "selection": "x*y?z",
+   "ran": true,
+   "text": "a [[202612250842 x*y?z]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 22
+     }
+    }
+   ],
+   "selected": "202612250842 x*y?z",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x*y?z]] b\n",
+   "selectedShape": "<name> x*y?z",
+   "disk": "a [[<name> x*y?z]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3628
+  },
+  "u01-quoteAngles": {
+   "ok": true,
+   "before": "a x\"y<z>w b\n",
+   "selection": "x\"y<z>w",
+   "ran": true,
+   "text": "a [[202612250842 x\"y<z>w]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 24
+     }
+    }
+   ],
+   "selected": "202612250842 x\"y<z>w",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x\"y<z>w]] b\n",
+   "selectedShape": "<name> x\"y<z>w",
+   "disk": "a [[<name> x\"y<z>w]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3617
+  },
+  "u01-dotFirst": {
+   "ok": true,
+   "before": "a .x b\n",
+   "selection": ".x",
+   "ran": true,
+   "text": "a [[202612250842 .x]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 4
+     },
+     "head": {
+      "line": 0,
+      "ch": 19
+     }
+    }
+   ],
+   "selected": "202612250842 .x",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> .x]] b\n",
+   "selectedShape": "<name> .x",
+   "disk": "a [[<name> .x]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3615
+  },
+  "u01-backward": {
+   "ok": true,
+   "before": "a x|y b\n",
+   "selection": "x|y",
+   "ran": true,
+   "text": "a [[202612250842 x|y]] b\n",
+   "selections": [
+    {
+     "anchor": {
+      "line": 0,
+      "ch": 20
+     },
+     "head": {
+      "line": 0,
+      "ch": 4
+     }
+    }
+   ],
+   "selected": "202612250842 x|y",
+   "notices": [],
+   "active": "Link.md",
+   "shape": "a [[<name> x|y]] b\n",
+   "selectedShape": "<name> x|y",
+   "disk": "a [[<name> x|y]] b\n",
+   "files": [
+    "Home.md",
+    "Link.md"
+   ],
+   "ms": 3627
+  },
+  "c01-split-plain": {
+   "ok": true,
+   "ran": true,
+   "typed": "Plain name",
+   "prompt": {
+    "value": "Plain name",
+    "rows": [
+     "Plain nameEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[Plain name]]\nafter\n",
+    "Plain name.md": "TAKEN TEXT"
+   },
+   "source": "before\n[[Plain name]]\nafter\n",
+   "ms": 6154
+  },
+  "c01-split-closing": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx]]y",
+   "prompt": {
+    "value": "cx]]y",
+    "rows": [
+     "cx]]yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx]]y.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx]]y]]\nafter\n"
+   },
+   "source": "before\n[[cx]]y]]\nafter\n",
+   "ms": 6150
+  },
+  "c01-split-opening": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx[[y",
+   "prompt": {
+    "value": "cx[[y",
+    "rows": [
+     "cx[[yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx[[y.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx[[y]]\nafter\n"
+   },
+   "source": "before\n[[cx[[y]]\nafter\n",
+   "ms": 6052
+  },
+  "c01-split-pipe": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx|y",
+   "prompt": {
+    "value": "cx|y",
+    "rows": [
+     "cx|yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx|y.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx|y]]\nafter\n"
+   },
+   "source": "before\n[[cx|y]]\nafter\n",
+   "ms": 6010
+  },
+  "c01-split-hash": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx#y",
+   "prompt": {
+    "value": "cx#y",
+    "rows": [
+     "cx#yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx#y.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx#y]]\nafter\n"
+   },
+   "source": "before\n[[cx#y]]\nafter\n",
+   "ms": 6001
+  },
+  "c01-split-caret": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx^y",
+   "prompt": {
+    "value": "cx^y",
+    "rows": [
+     "cx^yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx^y.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx^y]]\nafter\n"
+   },
+   "source": "before\n[[cx^y]]\nafter\n",
+   "ms": 5990
+  },
+  "c01-split-every": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx|y#z]]w^v",
+   "prompt": {
+    "value": "cx|y#z]]w^v",
+    "rows": [
+     "cx|y#z]]w^vEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx|y#z]]w^v.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx|y#z]]w^v]]\nafter\n"
+   },
+   "source": "before\n[[cx|y#z]]w^v]]\nafter\n",
+   "ms": 6113
+  },
+  "c01-split-spaces": {
+   "ok": true,
+   "ran": true,
+   "typed": "  padded  ",
+   "prompt": {
+    "value": "  padded  ",
+    "rows": [
+     "padded Enter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[padded]]\nafter\n",
+    "padded.md": "TAKEN TEXT"
+   },
+   "source": "before\n[[padded]]\nafter\n",
+   "ms": 6108
+  },
+  "c01-split-star": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx*y",
+   "prompt": {
+    "value": "cx*y",
+    "rows": [
+     "cx*yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx*y.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx*y]]\nafter\n"
+   },
+   "source": "before\n[[cx*y]]\nafter\n",
+   "ms": 6000
+  },
+  "c01-split-question": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx?y",
+   "prompt": {
+    "value": "cx?y",
+    "rows": [
+     "cx?yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx?y.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx?y]]\nafter\n"
+   },
+   "source": "before\n[[cx?y]]\nafter\n",
+   "ms": 5997
+  },
+  "c01-split-quote": {
+   "ok": true,
+   "ran": true,
+   "typed": "cx\"y",
+   "prompt": {
+    "value": "cx\"y",
+    "rows": [
+     "cx\"yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    "cx\"y.md": "TAKEN TEXT",
+    "Home.md": "Home.\n",
+    "Link.md": "before\n[[cx\"y]]\nafter\n"
+   },
+   "source": "before\n[[cx\"y]]\nafter\n",
+   "ms": 5990
+  },
+  "c01-split-dot": {
+   "ok": true,
+   "ran": true,
+   "typed": ".hidden",
+   "prompt": {
+    "value": ".hidden",
+    "rows": [
+     ".hiddenEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "Link.md": "before\nTAKEN TEXT\nafter\n"
+   },
+   "source": "before\nTAKEN TEXT\nafter\n",
+   "ms": 6047
+  },
+  "c01-heading-plain": {
+   "ok": true,
+   "heading": "Plain head",
+   "ran": true,
+   "prompt": {
+    "value": "Plain head",
+    "rows": [
+     "Plain headEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "Link.md": "intro\n[[Plain head]]\n## Next\nafter\n",
+    "Plain head.md": "## Plain head\nsection body"
+   },
+   "source": "intro\n[[Plain head]]\n## Next\nafter\n",
+   "ms": 5535
+  },
+  "c01-heading-closing": {
+   "ok": true,
+   "heading": "hx]]y",
+   "ran": true,
+   "prompt": {
+    "value": "hx]]y",
+    "rows": [
+     "hx]]yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx]]y.md": "## hx]]y\nsection body",
+    "Link.md": "intro\n[[hx]]y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx]]y]]\n## Next\nafter\n",
+   "ms": 5526
+  },
+  "c01-heading-opening": {
+   "ok": true,
+   "heading": "hx[[y",
+   "ran": true,
+   "prompt": {
+    "value": "hx[[y",
+    "rows": [
+     "hx[[yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx[[y.md": "## hx[[y\nsection body",
+    "Link.md": "intro\n[[hx[[y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx[[y]]\n## Next\nafter\n",
+   "ms": 5524
+  },
+  "c01-heading-pipe": {
+   "ok": true,
+   "heading": "hx|y",
+   "ran": true,
+   "prompt": {
+    "value": "hx|y",
+    "rows": [
+     "hx|yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx|y.md": "## hx|y\nsection body",
+    "Link.md": "intro\n[[hx|y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx|y]]\n## Next\nafter\n",
+   "ms": 5522
+  },
+  "c01-heading-hash": {
+   "ok": true,
+   "heading": "hx#y",
+   "ran": true,
+   "prompt": {
+    "value": "hx#y",
+    "rows": [
+     "hx#yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx#y.md": "## hx#y\nsection body",
+    "Link.md": "intro\n[[hx#y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx#y]]\n## Next\nafter\n",
+   "ms": 5526
+  },
+  "c01-heading-caret": {
+   "ok": true,
+   "heading": "hx^y",
+   "ran": true,
+   "prompt": {
+    "value": "hx^y",
+    "rows": [
+     "hx^yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx^y.md": "## hx^y\nsection body",
+    "Link.md": "intro\n[[hx^y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx^y]]\n## Next\nafter\n",
+   "ms": 5524
+  },
+  "c01-heading-every": {
+   "ok": true,
+   "heading": "hx|y#z]]w^v",
+   "ran": true,
+   "prompt": {
+    "value": "hx|y#z]]w^v",
+    "rows": [
+     "hx|y#z]]w^vEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx|y#z]]w^v.md": "## hx|y#z]]w^v\nsection body",
+    "Link.md": "intro\n[[hx|y#z]]w^v]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx|y#z]]w^v]]\n## Next\nafter\n",
+   "ms": 5524
+  },
+  "c01-heading-star": {
+   "ok": true,
+   "heading": "hx*y",
+   "ran": true,
+   "prompt": {
+    "value": "hx*y",
+    "rows": [
+     "hx*yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx*y.md": "## hx*y\nsection body",
+    "Link.md": "intro\n[[hx*y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx*y]]\n## Next\nafter\n",
+   "ms": 5538
+  },
+  "c01-heading-question": {
+   "ok": true,
+   "heading": "hx?y",
+   "ran": true,
+   "prompt": {
+    "value": "hx?y",
+    "rows": [
+     "hx?yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx?y.md": "## hx?y\nsection body",
+    "Link.md": "intro\n[[hx?y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx?y]]\n## Next\nafter\n",
+   "ms": 5530
+  },
+  "c01-heading-link": {
+   "ok": true,
+   "heading": "hx [[Home]] y",
+   "ran": true,
+   "prompt": {
+    "value": "hx [[Home]] y",
+    "rows": [
+     "hx [[Home]] yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx [[Home]] y.md": "## hx [[Home]] y\nsection body",
+    "Link.md": "intro\n[[hx [[Home]] y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx [[Home]] y]]\n## Next\nafter\n",
+   "ms": 5530
+  },
+  "c01-heading-alias": {
+   "ok": true,
+   "heading": "hx [[Home|shown]] y",
+   "ran": true,
+   "prompt": {
+    "value": "hx [[Home|shown]] y",
+    "rows": [
+     "hx [[Home|shown]] yEnter to create"
+    ]
+   },
+   "promptAfter": null,
+   "notices": [],
+   "tree": {
+    ".hidden.md": "",
+    "Home.md": "Home.\n",
+    "hx [[Home|shown]] y.md": "## hx [[Home|shown]] y\nsection body",
+    "Link.md": "intro\n[[hx [[Home|shown]] y]]\n## Next\nafter\n"
+   },
+   "source": "intro\n[[hx [[Home|shown]] y]]\n## Next\nafter\n",
+   "ms": 5527
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - cs-vault.5iWrQj - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Link - cs-vault.5iWrQj - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T14:44:58.402Z"
+}

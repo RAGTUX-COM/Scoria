@@ -117,7 +117,7 @@ pub(super) struct Stacks {
     widths: Rc<RefCell<HashMap<u64, f32>>>,
     /// The reading views drawing the panes of tabs that are not active, by
     /// group and path.
-    previews: HashMap<(u64, String), Entity<ReadingView>>,
+    pub(super) previews: HashMap<(u64, String), Entity<ReadingView>>,
 }
 
 impl Stacks {

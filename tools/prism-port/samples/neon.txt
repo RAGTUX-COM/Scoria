@@ -1,0 +1,12 @@
+# a comment
+parameters:
+    database:
+        host: localhost
+        port: 3306
+        enabled: true
+        ratio: 1.5
+services:
+    - App\Model\UserManager(@database, 'literal')
+    router: App\RouterFactory::createRouter
+list: [a, b, "quoted", null]
+date: 2024-01-15

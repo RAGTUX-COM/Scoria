@@ -1,5 +1,5 @@
 //! Exports that draw without gpui: `workspace:export-pdf` and
-//! `canvas:export-as-image`.
+//! `canvas:export-as-image`, and the graph view's Copy screenshot ([`graph`]).
 //!
 //! [`doc`] is what the app hands over — a note's blocks, built from the
 //! reading view's model, and the colours to paint them in. [`layout`]
@@ -11,6 +11,7 @@
 pub mod canvas;
 pub mod doc;
 pub mod fonts;
+pub mod graph;
 pub mod layout;
 pub mod pdf;
 mod raster;
@@ -21,6 +22,7 @@ pub use canvas::{
 };
 pub use doc::{Align, Block, Color, Inline, ListItem, Marker, Palette, SpanStyle};
 pub use fonts::{Face, FontFiles, Fonts};
+pub use graph::{graph_png, render_graph, GraphShot};
 pub use pdf::{export_pdf, paginate, Margin, PageSize, PdfSettings};
 
 #[cfg(test)]

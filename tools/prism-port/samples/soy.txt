@@ -1,0 +1,28 @@
+{namespace examples.simple}
+
+/**
+ * Says hello to a person.
+ * @param name The name of the person.
+ */
+{template .helloName}
+  // A line comment
+  <div class="greeting" id="{$id}">
+  {if not $name}
+    Hello world!
+  {elseif $name == 'Bob' and $count > 2.5}
+    Hello Bob, again {$count + 1}!
+  {else}
+    Hello {$name|escapeHtml}!
+  {/if}
+  </div>
+  {foreach $person in $people}
+    <p>{$person.name}: {isFirst($person) ? 'first' : 'next'}</p>
+  {ifempty}
+    <p>Nobody</p>
+  {/foreach}
+  {call .helloName}{param name: 'Al' /}{/call}
+  {literal}<script>var x = {a: 1};</script>{/literal}
+  {msg desc="Says hi"}Hi{/msg}{sp}{nil}{\n}
+  {let $x: [1, 2, 3] /}{$x[0]} {null} {true} {0x1F}
+  /* A block comment */
+{/template}

@@ -1,0 +1,3836 @@
+{
+ "probe": "workspace-events",
+ "startedAt": "2026-12-25T08:43:42.503Z",
+ "steps": {
+  "s00": {
+   "ok": true,
+   "loaded": 1,
+   "enabled": [
+    "probe-ws"
+   ],
+   "leaves": [
+    {
+     "type": "markdown",
+     "file": "A.md",
+     "mode": "live",
+     "active": true
+    }
+   ],
+   "ms": 635
+  },
+  "s01": {
+   "ok": true,
+   "otherFileSameTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      },
+      "n": 5,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "B.md",
+      "n": 6,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 7,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown B.md)",
+     "file-open(B.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "sameFileAgain": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      },
+      "n": 8,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(file-explorer [sidebar])"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "file-explorer"
+    }
+   },
+   "linkSameTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      },
+      "n": 12,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "B.md",
+      "n": 13,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 14,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown B.md)",
+     "file-open(B.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "canvasSameTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "canvas",
+       "file": "Board.canvas",
+       "root": true
+      },
+      "n": 15,
+      "activeFile": "Board.canvas",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "canvas",
+       "file": "Board.canvas",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "Board.canvas",
+      "n": 16,
+      "activeFile": "Board.canvas",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "canvas",
+       "file": "Board.canvas",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "canvas",
+       "file": "Board.canvas",
+       "root": true
+      },
+      "n": 17,
+      "activeFile": "Board.canvas",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "canvas",
+       "file": "Board.canvas",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 18,
+      "activeFile": "Board.canvas",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "canvas",
+       "file": "Board.canvas",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(canvas Board.canvas)",
+     "file-open(Board.canvas)",
+     "active-leaf-change(canvas Board.canvas)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": "Board.canvas",
+     "activeLeaf": "canvas"
+    }
+   },
+   "noteAfterCanvas": {
+    "before": {
+     "leaves": [
+      {
+       "type": "canvas",
+       "file": "Board.canvas",
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": "Board.canvas",
+     "activeLeaf": "canvas"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "canvas",
+       "file": "Board.canvas",
+       "root": true
+      },
+      "n": 19,
+      "activeFile": "Board.canvas",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "canvas",
+       "file": "Board.canvas",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 20,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 21,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 22,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 23,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(canvas Board.canvas)",
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)",
+     "active-leaf-change(markdown A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "ms": 8346
+  },
+  "s02": {
+   "ok": true,
+   "newTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      },
+      "n": 24,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "B.md",
+      "n": 25,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      },
+      "n": 26,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 27,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown B.md)",
+     "file-open(B.md)",
+     "active-leaf-change(markdown B.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "clickFirstTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 28,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 29,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "clickSecondTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      },
+      "n": 30,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "B.md",
+      "n": 31,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "75185e925a00407c",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown B.md)",
+     "file-open(B.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "newTabByCtrlClick": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "e9f409bb2b47c379",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      },
+      "n": 35,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "e9f409bb2b47c379",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "C.md",
+      "n": 36,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "e9f409bb2b47c379",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 37,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "e9f409bb2b47c379",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "e9f409bb2b47c379",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      },
+      "n": 38,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "e9f409bb2b47c379",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 39,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "e9f409bb2b47c379",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown C.md)",
+     "file-open(C.md)",
+     "layout-change",
+     "active-leaf-change(markdown C.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "C.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "C.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "sameFileNewTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "ed7a770c80c20356",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 43,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "ed7a770c80c20356",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 44,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "ed7a770c80c20356",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "ed7a770c80c20356",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 45,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "ed7a770c80c20356",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 46,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "ed7a770c80c20356",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)",
+     "layout-change",
+     "active-leaf-change(markdown A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "sameFileClickFirstTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 47,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "sameFileClickSecondTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "ed7a770c80c20356",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 48,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "ed7a770c80c20356",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "ms": 11959
+  },
+  "s03": {
+   "ok": true,
+   "graphSameTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "graph",
+       "file": null,
+       "root": true
+      },
+      "n": 51,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": null,
+      "n": 52,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 53,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(graph)",
+     "file-open(null)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "graph",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "graph"
+    }
+   },
+   "graphNewTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "e83e971912e6d3a9",
+       "type": "graph",
+       "file": null,
+       "root": true
+      },
+      "n": 57,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "e83e971912e6d3a9",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": null,
+      "n": 58,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "e83e971912e6d3a9",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 59,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "e83e971912e6d3a9",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(graph)",
+     "file-open(null)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "graph",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "graph"
+    }
+   },
+   "noteTabFromGraph": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "graph",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "graph"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 60,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 61,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "graph",
+       "file": null,
+       "mode": null,
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "graphTabFromNote": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "graph",
+       "file": null,
+       "mode": null,
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "e83e971912e6d3a9",
+       "type": "graph",
+       "file": null,
+       "root": true
+      },
+      "n": 62,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "e83e971912e6d3a9",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": null,
+      "n": 63,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "e83e971912e6d3a9",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(graph)",
+     "file-open(null)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "graph",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "graph"
+    }
+   },
+   "emptyTabOpened": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "empty",
+       "file": null,
+       "root": true
+      },
+      "n": 67,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": null,
+      "n": 68,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 69,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(empty)",
+     "file-open(null)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    }
+   },
+   "noteTabFromEmpty": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 70,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 71,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "emptyTabFromNote": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "empty",
+       "file": null,
+       "root": true
+      },
+      "n": 72,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": null,
+      "n": 73,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(empty)",
+     "file-open(null)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    }
+   },
+   "fileIntoEmptyTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      },
+      "n": 74,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      },
+      "n": 75,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "C.md",
+      "n": 76,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      },
+      "n": 77,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 78,
+      "activeFile": "C.md",
+      "activeLeaf": {
+       "id": "9e7ee155b7d4df99",
+       "type": "markdown",
+       "file": "C.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(file-explorer [sidebar])",
+     "active-leaf-change(markdown C.md)",
+     "file-open(C.md)",
+     "active-leaf-change(markdown C.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "C.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "C.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "ms": 14159
+  },
+  "s04": {
+   "ok": true,
+   "closeActiveOfTwo": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 87,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 88,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 89,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a21e81ee114686dc",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "closeInactiveOfTwo": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "layout-change",
+      "n": 95,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "18baaa7fa288eb58",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "closeActiveOfTwoSameFile": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "18baaa7fa288eb58",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 103,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "18baaa7fa288eb58",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 104,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "18baaa7fa288eb58",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "closeLast": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "b36612e5484b8223",
+       "type": "empty",
+       "file": null,
+       "root": true
+      },
+      "n": 105,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "b36612e5484b8223",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": null,
+      "n": 106,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "b36612e5484b8223",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 107,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "b36612e5484b8223",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(empty)",
+     "file-open(null)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    }
+   },
+   "closeEmptyLast": {
+    "before": {
+     "leaves": [
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "empty",
+       "file": null,
+       "root": true
+      },
+      "n": 108,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 109,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(empty)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    }
+   },
+   "fileAfterLastClosed": {
+    "before": {
+     "leaves": [
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 110,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 111,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 112,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 113,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)",
+     "active-leaf-change(markdown A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "ms": 11654
+  },
+  "s05": {
+   "ok": true,
+   "renameOpen": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "rename",
+      "file": "A2.md",
+      "old": "A.md",
+      "n": 114,
+      "activeFile": "A2.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A2.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 115,
+      "activeFile": "A2.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A2.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "rename(A.md -> A2.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A2.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A2.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "renameOpenBack": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A2.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A2.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "rename",
+      "file": "A.md",
+      "old": "A2.md",
+      "n": 116,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 117,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "rename(A2.md -> A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "renameOther": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "rename",
+      "file": "D2.md",
+      "old": "D.md",
+      "n": 118,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "rename(D.md -> D2.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "deleteOpenAlone": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "D.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "D.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "delete",
+      "file": "D.md",
+      "n": 123,
+      "activeFile": "D.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "D.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 124,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 125,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 126,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 127,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "delete(D.md)",
+     "layout-change",
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "deleteOpenWithOtherTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "D.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "D.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "delete",
+      "file": "D.md",
+      "n": 133,
+      "activeFile": "D.md",
+      "activeLeaf": {
+       "id": "f10e65cccf3d8a97",
+       "type": "markdown",
+       "file": "D.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 134,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 135,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 136,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "delete(D.md)",
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "deleteOpenInInactiveTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "D.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "delete",
+      "file": "D.md",
+      "n": 144,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 145,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "delete(D.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "ms": 12247
+  },
+  "s06": {
+   "ok": true,
+   "splitSameFile": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": null,
+       "root": true
+      },
+      "n": 146,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 147,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 148,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 149,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown)",
+     "layout-change",
+     "active-leaf-change(markdown A.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "clickFirstPane": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 150,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "clickSecondPane": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 151,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "otherFileInSecondPane": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      },
+      "n": 152,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "B.md",
+      "n": 153,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 154,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "c797599ecc8dfb4b",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown B.md)",
+     "file-open(B.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "clickFirstPaneOtherFile": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 155,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 156,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)",
+     "file-open(A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "ms": 7855
+  },
+  "s07": {
+   "ok": true,
+   "explorerMadeActive": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      },
+      "n": 158,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(file-explorer [sidebar])"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "file-explorer"
+    }
+   },
+   "noteClickedAfterSidebar": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "file-explorer"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 159,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "explorerClicked": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      },
+      "n": 160,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(file-explorer [sidebar])"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "file-explorer"
+    }
+   },
+   "noteClickedAfterExplorerClick": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "file-explorer"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 161,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown A.md)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "activeNoteClicked": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [],
+    "order": [],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "readingView": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "layout-change",
+      "n": 162,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "preview",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "editingView": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "preview",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "layout-change",
+      "n": 163,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "newNote": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "did": true,
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "367062add6f10514",
+       "type": "markdown",
+       "file": "Untitled.md",
+       "root": true
+      },
+      "n": 164,
+      "activeFile": "Untitled.md",
+      "activeLeaf": {
+       "id": "367062add6f10514",
+       "type": "markdown",
+       "file": "Untitled.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "Untitled.md",
+      "n": 165,
+      "activeFile": "Untitled.md",
+      "activeLeaf": {
+       "id": "367062add6f10514",
+       "type": "markdown",
+       "file": "Untitled.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 166,
+      "activeFile": "Untitled.md",
+      "activeLeaf": {
+       "id": "367062add6f10514",
+       "type": "markdown",
+       "file": "Untitled.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "367062add6f10514",
+       "type": "markdown",
+       "file": "Untitled.md",
+       "root": true
+      },
+      "n": 167,
+      "activeFile": "Untitled.md",
+      "activeLeaf": {
+       "id": "367062add6f10514",
+       "type": "markdown",
+       "file": "Untitled.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 168,
+      "activeFile": "Untitled.md",
+      "activeLeaf": {
+       "id": "367062add6f10514",
+       "type": "markdown",
+       "file": "Untitled.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "active-leaf-change(markdown Untitled.md)",
+     "file-open(Untitled.md)",
+     "layout-change",
+     "active-leaf-change(markdown Untitled.md)",
+     "layout-change"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "Untitled.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "ms": 12071
+  },
+  "s08": {
+   "ok": true,
+   "oneNote": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "events": [
+     {
+      "event": "layout-change",
+      "n": 1,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 2,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 3,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "(layout-ready)",
+      "n": 4,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "+ layout-change",
+     "+ active-leaf-change(markdown A.md)",
+     "+ file-open(A.md)",
+     "+ (layout-ready)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "twoTabsSecondActive": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    },
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "20420f55ef573d10",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      },
+      "n": 1,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "20420f55ef573d10",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "B.md",
+      "n": 2,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "20420f55ef573d10",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 3,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "20420f55ef573d10",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     },
+     {
+      "event": "(layout-ready)",
+      "n": 4,
+      "activeFile": "B.md",
+      "activeLeaf": {
+       "id": "20420f55ef573d10",
+       "type": "markdown",
+       "file": "B.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "+ active-leaf-change(markdown B.md)",
+     "+ file-open(B.md)",
+     "+ layout-change",
+     "+ (layout-ready)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": null,
+       "mode": null,
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "activeFile": "B.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "twoTabsFirstActive": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": "B.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    },
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      },
+      "n": 1,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 2,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 3,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     },
+     {
+      "event": "(layout-ready)",
+      "n": 4,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "a94981c959d813d8",
+       "type": "markdown",
+       "file": "A.md",
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "+ active-leaf-change(markdown A.md)",
+     "+ file-open(A.md)",
+     "+ layout-change",
+     "+ (layout-ready)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": true
+      },
+      {
+       "type": "markdown",
+       "file": null,
+       "mode": null,
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "markdown"
+    }
+   },
+   "emptyTab": {
+    "before": {
+     "leaves": [
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    },
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "c780913a0962d310",
+       "type": "empty",
+       "file": null,
+       "root": true
+      },
+      "n": 1,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "c780913a0962d310",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 2,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "c780913a0962d310",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "(layout-ready)",
+      "n": 3,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "c780913a0962d310",
+       "type": "empty",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "+ active-leaf-change(empty)",
+     "+ layout-change",
+     "+ (layout-ready)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "empty"
+    }
+   },
+   "graphActive": {
+    "before": {
+     "leaves": [
+      {
+       "type": "graph",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "graph"
+    },
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "c780913a0962d310",
+       "type": "graph",
+       "file": null,
+       "root": true
+      },
+      "n": 1,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "c780913a0962d310",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 2,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "c780913a0962d310",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     },
+     {
+      "event": "(layout-ready)",
+      "n": 3,
+      "activeFile": null,
+      "activeLeaf": {
+       "id": "c780913a0962d310",
+       "type": "graph",
+       "file": null,
+       "root": true
+      }
+     }
+    ],
+    "order": [
+     "+ active-leaf-change(graph)",
+     "+ layout-change",
+     "+ (layout-ready)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "graph",
+       "file": null,
+       "mode": null,
+       "active": true
+      }
+     ],
+     "activeFile": null,
+     "activeLeaf": "graph"
+    }
+   },
+   "sidebarActive": {
+    "before": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "file-explorer"
+    },
+    "events": [
+     {
+      "event": "active-leaf-change",
+      "leaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      },
+      "n": 1,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      }
+     },
+     {
+      "event": "file-open",
+      "file": "A.md",
+      "n": 2,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      }
+     },
+     {
+      "event": "layout-change",
+      "n": 3,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      }
+     },
+     {
+      "event": "(layout-ready)",
+      "n": 4,
+      "activeFile": "A.md",
+      "activeLeaf": {
+       "id": "4eec4913621b3ed1",
+       "type": "file-explorer",
+       "file": null,
+       "root": false
+      }
+     }
+    ],
+    "order": [
+     "+ active-leaf-change(file-explorer [sidebar])",
+     "+ file-open(A.md)",
+     "+ layout-change",
+     "+ (layout-ready)"
+    ],
+    "after": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "A.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "activeFile": "A.md",
+     "activeLeaf": "file-explorer"
+    }
+   },
+   "ms": 39688
+  }
+ },
+ "trust": "Trust author and enable plugins",
+ "windowAtStart": {
+  "title": "New tab - vault - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "A - vault - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T08:45:44.891Z"
+}

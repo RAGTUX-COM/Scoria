@@ -3,6 +3,7 @@ grim after each step, and writes $SCORIA_REC_WORK/frames/<clip>/NNN.png plus dur
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ctl import Ctl
+import platform_rec as plat
 
 ROOT = os.environ.get("SCORIA_REC_WORK", os.path.dirname(os.path.abspath(__file__)))
 
@@ -12,8 +13,9 @@ class Rec:
         self.dir = os.path.join(ROOT, "frames", clip)
         import shutil; shutil.rmtree(self.dir, ignore_errors=True); os.makedirs(self.dir)
         self.frames = []
-        # Pointer coordinates are window-local; under sway gpui's origin sits DX, DY from the
-        # frame's (calibrated by clicking explorer rows), so every pointer op adds the offset.
+        plat.front(self.c)
+        # Pointer coordinates are window-local; the clips' are DX, DY off them (calibrated by
+        # clicking explorer rows, the same under sway and on macOS), so every pointer op adds it.
         self.dx, self.dy = -24, -24
 
     # --- driving -----------------------------------------------------
@@ -54,11 +56,16 @@ class Rec:
     def frame(self, dur=1.0, name=None):
         n = len(self.frames)
         path = os.path.join(self.dir, f"{n:03d}.png")
-        # grim captures the headless sway output: the wallpaper, the window and its own shadow.
-        env = dict(os.environ, WAYLAND_DISPLAY=open(os.path.join(ROOT, "wl-display.txt")).read().strip())
-        subprocess.run(["grim", "-o", "HEADLESS-1", path], check=True, env=env)
+        if plat.MAC:
+            plat.front(self.c)
+            # scap captures the wallpaper and Scoria's windows, with their frame and shadow.
+            plat.shot(path)
+        else:
+            # grim captures the headless sway output: the wallpaper, the window and its own shadow.
+            env = dict(os.environ, WAYLAND_DISPLAY=open(os.path.join(ROOT, "wl-display.txt")).read().strip())
+            subprocess.run(["grim", "-o", "HEADLESS-1", path], check=True, env=env)
         size = subprocess.run(["magick", "identify", "-format", "%wx%h", path], capture_output=True, text=True).stdout
-        assert size == "3072x2048", f"unexpected capture {size}: not the headless output"
+        assert size == "3072x2048", f"unexpected capture {size}: not the 2x output"
         self.frames.append({"file": os.path.basename(path), "dur": dur, "name": name})
         return path
     def still(self, name):

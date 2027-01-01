@@ -1,0 +1,471 @@
+{
+ "probe": "protocol-handlers",
+ "startedAt": "2026-12-25T10:31:16.960Z",
+ "steps": {
+  "s00": {
+   "ok": true,
+   "enabled": [
+    "probe-proto-a",
+    "probe-proto-b"
+   ],
+   "registered": [
+    {
+     "plugin": "a",
+     "action": "probe-a-only",
+     "returned": "undefined"
+    },
+    {
+     "plugin": "a",
+     "action": "probe-link",
+     "returned": "undefined"
+    },
+    {
+     "plugin": "a",
+     "action": "open",
+     "threw": "Error: Action \"open\" is already registered as a handler."
+    },
+    {
+     "plugin": "b",
+     "action": "probe-link",
+     "threw": "Error: Action \"probe-link\" is already registered as a handler."
+    },
+    {
+     "plugin": "b",
+     "action": "probe-b-only",
+     "returned": "undefined"
+    }
+   ],
+   "protocolHandlersType": "undefined",
+   "protocolHandlersKeys": null,
+   "obsAct": "function",
+   "ms": 633
+  },
+  "s01": {
+   "ok": true,
+   "plain": {
+    "uri": "obsidian://probe-a-only?x=1&y=two%20words",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-a-only",
+      "params": {
+       "x": "1",
+       "y": "two words",
+       "action": "probe-a-only"
+      },
+      "keys": [
+       "x",
+       "y",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "repeatedKey": {
+    "uri": "obsidian://probe-a-only?k=1&k=2&K=3",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-a-only",
+      "params": {
+       "k": "2",
+       "K": "3",
+       "action": "probe-a-only"
+      },
+      "keys": [
+       "k",
+       "K",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "keyWithoutValue": {
+    "uri": "obsidian://probe-a-only?flag&empty=&plus=a+b&pct=%E2%9C%93",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-a-only",
+      "params": {
+       "flag": "true",
+       "empty": "",
+       "plus": "a+b",
+       "pct": "✓",
+       "action": "probe-a-only"
+      },
+      "keys": [
+       "flag",
+       "empty",
+       "plus",
+       "pct",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "noParams": {
+    "uri": "obsidian://probe-a-only",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-a-only",
+      "params": {
+       "action": "probe-a-only"
+      },
+      "keys": [
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "upperCaseAction": {
+    "uri": "obsidian://Probe-A-Only?x=1",
+    "secondLaunch": 0,
+    "calls": [],
+    "calledPlugins": [],
+    "notices": [
+     "Unrecognized URI action: Probe-A-Only"
+    ],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "vaultParam": {
+    "uri": "obsidian://probe-a-only?vault=vault&x=1",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-a-only",
+      "params": {
+       "x": "1",
+       "action": "probe-a-only"
+      },
+      "keys": [
+       "x",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "ms": 11016
+  },
+  "s02": {
+   "ok": true,
+   "both": {
+    "uri": "obsidian://probe-link?n=1",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-link",
+      "params": {
+       "n": "1",
+       "action": "probe-link"
+      },
+      "keys": [
+       "n",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "bothAgain": {
+    "uri": "obsidian://probe-link?n=2",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-link",
+      "params": {
+       "n": "2",
+       "action": "probe-link"
+      },
+      "keys": [
+       "n",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "bOnly": {
+    "uri": "obsidian://probe-b-only?n=3",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "b",
+      "registeredAs": "probe-b-only",
+      "params": {
+       "n": "3",
+       "action": "probe-b-only"
+      },
+      "keys": [
+       "n",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "b"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "keys": null,
+   "ms": 5619
+  },
+  "s03": {
+   "ok": true,
+   "keysBOff": null,
+   "bDisabled": {
+    "uri": "obsidian://probe-link?n=3",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-link",
+      "params": {
+       "n": "3",
+       "action": "probe-link"
+      },
+      "keys": [
+       "n",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "keysBOnAgain": null,
+   "bEnabledAgain": {
+    "uri": "obsidian://probe-link?n=4",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-link",
+      "params": {
+       "n": "4",
+       "action": "probe-link"
+      },
+      "keys": [
+       "n",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "keysAOff": null,
+   "aDisabled": {
+    "uri": "obsidian://probe-link?n=5",
+    "secondLaunch": 0,
+    "calls": [],
+    "calledPlugins": [],
+    "notices": [
+     "Unrecognized URI action: probe-link"
+    ],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "aDisabledItsOwn": {
+    "uri": "obsidian://probe-a-only?n=6",
+    "secondLaunch": 0,
+    "calls": [],
+    "calledPlugins": [],
+    "notices": [
+     "Unrecognized URI action: probe-a-only"
+    ],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "keysAOnAgain": null,
+   "aEnabledAgain": {
+    "uri": "obsidian://probe-link?n=7",
+    "secondLaunch": 0,
+    "calls": [
+     {
+      "plugin": "a",
+      "registeredAs": "probe-link",
+      "params": {
+       "n": "7",
+       "action": "probe-link"
+      },
+      "keys": [
+       "n",
+       "action"
+      ]
+     }
+    ],
+    "calledPlugins": [
+     "a"
+    ],
+    "notices": [],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "registered": [
+    {
+     "plugin": "a",
+     "action": "probe-a-only",
+     "returned": "undefined"
+    },
+    {
+     "plugin": "a",
+     "action": "probe-link",
+     "returned": "undefined"
+    },
+    {
+     "plugin": "a",
+     "action": "open",
+     "threw": "Error: Action \"open\" is already registered as a handler."
+    },
+    {
+     "plugin": "b",
+     "action": "probe-link",
+     "threw": "Error: Action \"probe-link\" is already registered as a handler."
+    },
+    {
+     "plugin": "b",
+     "action": "probe-b-only",
+     "returned": "undefined"
+    },
+    {
+     "plugin": "b",
+     "action": "probe-link",
+     "threw": "Error: Action \"probe-link\" is already registered as a handler."
+    },
+    {
+     "plugin": "b",
+     "action": "probe-b-only",
+     "returned": "undefined"
+    },
+    {
+     "plugin": "a",
+     "action": "probe-a-only",
+     "returned": "undefined"
+    },
+    {
+     "plugin": "a",
+     "action": "probe-link",
+     "returned": "undefined"
+    },
+    {
+     "plugin": "a",
+     "action": "open",
+     "threw": "Error: Action \"open\" is already registered as a handler."
+    }
+   ],
+   "ms": 12426
+  },
+  "s04": {
+   "ok": true,
+   "openRegisteredByA": {
+    "uri": "obsidian://open?file=B",
+    "secondLaunch": 0,
+    "calls": [],
+    "calledPlugins": [],
+    "notices": [
+     "Opened file “B.md”"
+    ],
+    "modals": [],
+    "activeFile": "B.md"
+   },
+   "openAfterADisabled": {
+    "uri": "obsidian://open?file=B",
+    "secondLaunch": 0,
+    "calls": [],
+    "calledPlugins": [],
+    "notices": [
+     "Opened file “B.md”"
+    ],
+    "modals": [],
+    "activeFile": "B.md"
+   },
+   "ms": 6516
+  },
+  "s05": {
+   "ok": true,
+   "nobody": {
+    "uri": "obsidian://probe-nobody?x=1",
+    "secondLaunch": 0,
+    "calls": [],
+    "calledPlugins": [],
+    "notices": [
+     "Unrecognized URI action: probe-nobody"
+    ],
+    "modals": [],
+    "activeFile": "A.md"
+   },
+   "ms": 2450
+  },
+  "s06": {
+   "ok": true,
+   "calls": "no answer in 8 s",
+   "after": "no answer in 8 s",
+   "ms": 22008
+  }
+ },
+ "trust": "Trust author and enable plugins",
+ "windowAtStart": {
+  "title": "New tab - vault - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ }
+}

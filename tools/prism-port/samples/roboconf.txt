@@ -1,0 +1,18 @@
+# a comment
+import common.graph;
+facet deployable {
+	installer: script;
+}
+Tomcat {
+	alias: Apache Tomcat;
+	installer: puppet;
+	exports: ip, port = 8080;
+	imports: MySQL.port, MySQL.ip (optional);
+	children: War;
+}
+instance of VM {
+	name: vm1;
+	instance of Tomcat {
+		name: tomcat1;
+	}
+}

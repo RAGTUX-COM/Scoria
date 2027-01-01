@@ -351,6 +351,12 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The view of the active tab, when that is a local graph's.
+    pub(super) fn active_local_graph_view(&self) -> Option<Entity<GraphView>> {
+        let key = view_key(self.tabs.get(self.active_tab)?)?;
+        Some(self.local_graph_tabs.get(&key)?.0.clone())
+    }
+
     /// What a group shows when its tab is a local graph's.
     pub(super) fn local_graph_tab_element(&self, tab: &Tab) -> Option<gpui::AnyElement> {
         let key = view_key(tab)?;

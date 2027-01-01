@@ -1019,6 +1019,36 @@ fn crlf_and_bom_sources() {
     assert_eq!(content[1].span.of(src), "[[L]]");
 }
 
+/// A byte order mark is invisible: line 1 after it parses as line 1, with
+/// the spans still offsets into the text the mark is part of.
+#[test]
+fn a_bom_before_line_one_is_not_text() {
+    let src = "\u{feff}# Heading\n\ntext\n";
+    let doc = parse(src);
+    let BlockKind::Heading {
+        level: 1, content, ..
+    } = &doc.blocks[0].kind
+    else {
+        panic!("{:?}", doc.blocks[0].kind)
+    };
+    assert_eq!(doc.blocks[0].span.start, 3);
+    assert_eq!(content[0].span.of(src), "Heading");
+    for (src, first) in [
+        ("\u{feff}#tag and text\n", "#tag and text"),
+        ("\u{feff}- item\n", "- item"),
+        ("\u{feff}> [!note] T\n", "> [!note] T"),
+        ("\u{feff}```\ncode\n```\n", "```\ncode\n```"),
+        ("\u{feff}plain\n", "plain"),
+    ] {
+        let doc = parse(src);
+        assert_eq!(doc.blocks[0].span.of(src), first, "{src:?}");
+    }
+    let BlockKind::Paragraph { content } = &parse("\u{feff}#tag x").blocks[0].kind else {
+        panic!()
+    };
+    assert!(matches!(content[0].kind, InlineKind::Tag(_)), "{content:?}");
+}
+
 /// Every CommonMark spec input, plus tricky multibyte and edge inputs, must
 /// parse and render under the Obsidian options without panicking.
 #[test]

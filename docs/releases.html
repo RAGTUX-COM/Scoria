@@ -1,10 +1,10 @@
 ---
 title: Releases
 layout: page
-description: Every Scoria release, newest first, with what changed and where the downloads live. 0.8.1 is current: a Windows crash fix for 0.8.0, which brought Git and plugins.
+description: Every Scoria release, newest first, with what changed and where the downloads live. 0.9.0 is current: safer saves, and plugins and Git that ask before they run in a vault.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">Current: v0.8.1 · 13 December 2026 · MIT</span>
+  <span class="badge pre">Current: v0.9.0 · 27 December 2026 · MIT</span>
   <h1>Releases</h1>
   <p class="lede">
     A <code>v*</code> tag builds the <code>scoria</code> binary on both forges and publishes one
@@ -22,6 +22,137 @@ description: Every Scoria release, newest first, with what changed and where the
     Those addresses are versionless on purpose: they resolve to whatever the newest release is,
     so a link to them never goes stale. Each release also carries the same three archives named
     for their tag, which is what you want in a downloads folder you will come back to.
+  </p>
+</section>
+
+<section class="band">
+  <h2>0.9.0 — your edits kept, and a vault that asks first</h2>
+  <p class="lede">
+    Released 27 December 2026. Most of this release is about not losing work: when a save fails,
+    when another program writes the same file, when the app is stopped. One change needs you:
+    community plugins and Git stay off in each vault until you allow them on this machine.
+  </p>
+  <div class="grid">
+    <div class="card">
+      <span class="k">Read this first</span>
+      <h3>Plugins and Git wait for your yes</h3>
+      <p>Community plugins and Git are now off in every vault, including vaults where they ran
+      before, until you allow them for that vault on this machine. For plugins, use
+      <em>Exit Restricted mode</em> in Settings, under Community plugins. For Git, run
+      <em>Git: Allow Git in this vault...</em> from the command palette; a vault set to sync on a
+      timer does not sync until you do. Both can run programs that a vault names, and a vault
+      you received could start them by itself. A vault you move or copy asks again.</p>
+    </div>
+    <div class="card">
+      <span class="k">Git</span>
+      <h3>Repositories inside the vault are left out</h3>
+      <p>A folder in the vault that has a <code>.git</code> of its own is no longer part of a
+      commit, and the notice names it; commit a submodule's changes from a terminal. Git 2.27 or
+      later is needed. When a pull ends in a merge conflict, the notice names the files and says
+      how to finish or undo the merge.</p>
+    </div>
+    <div class="card">
+      <span class="k">Your edits</span>
+      <h3>Saved sooner, and kept when something goes wrong</h3>
+      <p>A file is saved two seconds after the first unsaved change, and before a delete or a
+      quit. A save that fails is kept and tried again. When another program changes a note you
+      are editing, the two are merged where they touch different lines; an edit that cannot be
+      saved gets a notice and a copy. Text still open in a property or a table cell is written
+      when you leave it.</p>
+    </div>
+    <div class="card">
+      <span class="k">Beside other programs</span>
+      <h3>Settings files merged, not written over</h3>
+      <p>A settings file that Obsidian or a sync tool changed is merged with Scoria's own change,
+      and is replaced whole, so a crash cannot leave half of one. A new or renamed file never
+      takes the place of one that has just appeared. A note changed on disk is reloaded in every
+      pane that shows it. Deleted files go to the system trash on macOS and Windows too.</p>
+    </div>
+    <div class="card">
+      <span class="k">Large vaults</span>
+      <h3>Less waiting at ten thousand notes</h3>
+      <p>The graph and the quick switcher do their heavy work in the background, so the window
+      keeps answering. A new or renamed file has only the links it can affect resolved again. A
+      burst of outside changes could freeze the window for good; that is fixed.</p>
+    </div>
+    <div class="card">
+      <span class="k">Editor</span>
+      <h3>Vim, tables, properties and input methods</h3>
+      <p>Vim has visual block mode, marks, the jump list and macros, and <code>.</code> repeats
+      visual changes. Table cells follow their links and have a right-click menu that sorts.
+      Properties suggest names and values, and can be edited in reading view. Text composed with
+      an input method goes into the field you are in, and a new note opens with its title ready
+      to type.</p>
+    </div>
+    <div class="card">
+      <span class="k">Reading and drawing</span>
+      <h3>More of a note drawn as Obsidian draws it</h3>
+      <p>Code is highlighted in 184 languages. Notes embed in headings, table cells and callout
+      titles. Links work, and text can be selected, in right-to-left paragraphs. Export to PDF
+      prints Mermaid's dashed lines and callout icons.</p>
+    </div>
+    <div class="card">
+      <span class="k">Accessibility</span>
+      <h3>Names and roles for screen readers</h3>
+      <p>The ribbon, tabs, file and outline trees, suggestion lists, dialogs, notices and
+      Settings now tell assistive technology what they are. Much of Settings can be used from
+      the keyboard; a few of its pages cannot yet.</p>
+    </div>
+    <div class="card">
+      <span class="k">Plugins, still an experiment</span>
+      <h3>Settings tabs, menus, events and links</h3>
+      <p>A Scoria plugin can describe a settings tab, add rows to the file and editor menus, open
+      a suggest modal, hear of changes to the vault and the workspace, and answer
+      <code>obsidian://</code> links after asking you. Its code blocks are drawn in Live Preview
+      too. The interface will still change.</p>
+    </div>
+  </div>
+  <p class="dim small" style="margin-top:18px">
+    <a href="https://github.com/RAGTUX-COM/Scoria/releases/tag/v0.9.0">The commit-level notes for 0.9.0 →</a>
+  </p>
+</section>
+
+<section class="band">
+  <h2>0.8.2 — highlights and headings, as Obsidian reads them</h2>
+  <p class="lede">
+    Released 23 December 2026. Ten days of fixes to how a note is read and drawn, most of them
+    reported by people comparing Scoria with Obsidian 1.15.1 line by line. Nothing new to learn:
+    the same notes now look more like they do there.
+  </p>
+  <div class="grid">
+    <div class="card">
+      <span class="k">Notes</span>
+      <h3>A highlight ends where Obsidian ends it</h3>
+      <p>A run of four or more <code>=</code> stays text instead of becoming an empty highlight,
+      so <code>====</code> keeps its characters. Once <code>==</code> opens a highlight, the
+      first <code>==</code> that can close it does, even inside a code span, a link, a
+      wikilink or math, as in Obsidian.</p>
+    </div>
+    <div class="card">
+      <span class="k">Editor</span>
+      <h3>Headings at heading size in Source mode</h3>
+      <p>A heading line in Source mode is drawn at its heading's size, as it is in Live
+      Preview, so typing <code>#</code> grows the line and moves the ones below it. The text
+      stays as written.</p>
+    </div>
+    <div class="card">
+      <span class="k">Code blocks</span>
+      <h3>The language name Obsidian shows</h3>
+      <p>The name in a code block's corner is Obsidian's for that fence word: a
+      <code>bash</code>, <code>sh</code> or <code>zsh</code> block reads <em>Shell</em>, and a
+      word Obsidian has no name for is shown as typed. Only the first word after the fence is
+      read.</p>
+    </div>
+    <div class="card">
+      <span class="k">Underneath</span>
+      <h3>Newer libraries for audio, PDF and file watching</h3>
+      <p>The libraries that decode audio (symphonia 0.6), draw PDFs (hayro 0.10), read PNGs
+      (png 0.18) and watch the vault's folder (notify 9) moved up a version. Nothing about
+      them should look different; say so if it does.</p>
+    </div>
+  </div>
+  <p class="dim small" style="margin-top:18px">
+    <a href="https://github.com/RAGTUX-COM/Scoria/releases/tag/v0.8.2">The commit-level notes for 0.8.2 →</a>
   </p>
 </section>
 

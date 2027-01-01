@@ -1,0 +1,94 @@
+{
+ "probe": "new-note-view",
+ "startedAt": "2026-12-25T04:14:51.547Z",
+ "steps": {
+  "s03": {
+   "ok": true,
+   "source": {
+    "existing": [
+     {
+      "type": "markdown",
+      "file": "Plan.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Plan.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "thenNew": [
+     {
+      "type": "markdown",
+      "file": "Plan.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Plan.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Untitled.md",
+      "mode": "live",
+      "active": true
+     }
+    ]
+   },
+   "preview": {
+    "existing": [
+     {
+      "type": "markdown",
+      "file": "Plan.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Plan.md",
+      "mode": "preview",
+      "active": true
+     }
+    ],
+    "thenNew": [
+     {
+      "type": "markdown",
+      "file": "Plan.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Plan.md",
+      "mode": "preview",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Untitled.md",
+      "mode": "live",
+      "active": true
+     }
+    ]
+   },
+   "ms": 9786
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.UYXe - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Untitled - v.UYXe - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T04:15:02.590Z"
+}

@@ -102,6 +102,48 @@ fn an_empty_target_takes_the_text_unpadded() {
     );
 }
 
+/// A byte order mark is the file's, not its text's: the target's stays
+/// first whichever side the source joins, and the source's is not carried
+/// into the middle of the merged note.
+#[test]
+fn a_merge_keeps_the_targets_bom_first_and_drops_the_sources() {
+    for (target, source, place, after) in [
+        (
+            "\u{feff}# Dst\n",
+            "src\n",
+            Placement::Prepend,
+            "\u{feff}src\n\n# Dst\n",
+        ),
+        (
+            "\u{feff}# Dst\n",
+            "src\n",
+            Placement::Append,
+            "\u{feff}# Dst\n\nsrc\n",
+        ),
+        (
+            "# Dst\n",
+            "\u{feff}# Src\n",
+            Placement::Prepend,
+            "# Src\n\n# Dst\n",
+        ),
+        (
+            "# Dst\n",
+            "\u{feff}# Src\n",
+            Placement::Append,
+            "# Dst\n\n# Src\n",
+        ),
+        (
+            "\u{feff}---\nd: 1\n---\ndst\n",
+            "\u{feff}---\ns: 2\n---\nsrc\n",
+            Placement::Prepend,
+            "\u{feff}---\nd: 1\ns: 2\n---\nsrc\n\ndst\n",
+        ),
+    ] {
+        let merged = merge_notes(target, source, place, &identity);
+        assert_eq!(merged, after, "{source:?} into {target:?}, {place:?}");
+    }
+}
+
 fn stamp() -> Stamp {
     Stamp {
         year: 2026,

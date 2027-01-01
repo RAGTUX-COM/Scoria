@@ -1,0 +1,1895 @@
+{
+ "probe": "uri-unique-choose-vault",
+ "startedAt": "2026-12-25T18:32:04.086Z",
+ "steps": {
+  "u00": {
+   "ok": true,
+   "zk": {
+    "enabled": true,
+    "handlers": null
+   },
+   "obsAct": {
+    "type": "function",
+    "src": "function () { [native code] }"
+   },
+   "vaultId": "82415cdf3c5b1261",
+   "options": {},
+   "ms": 604
+  },
+  "u01": {
+   "ok": true,
+   "plain": {
+    "uri": "obsidian://unique",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251205.md": {
+      "before": null,
+      "after": ""
+     }
+    },
+    "activeFile": "202612251205.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251205.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": null,
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251205 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "sameMinute": {
+    "uri": "obsidian://unique",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251206.md": {
+      "before": null,
+      "after": ""
+     }
+    },
+    "activeFile": "202612251206.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251206.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": null,
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251206 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "vaultByName": {
+    "uri": "obsidian://unique?vault=vaultB",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251207.md": {
+      "before": null,
+      "after": ""
+     }
+    },
+    "activeFile": "202612251207.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251207.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": null,
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251207 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "vaultById": {
+    "uri": "obsidian://unique?vault=cdcddf12174be659",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251208.md": {
+      "before": null,
+      "after": ""
+     }
+    },
+    "activeFile": "202612251208.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251208.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": null,
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251208 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "actionUpperCase": {
+    "uri": "obsidian://UNIQUE",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [
+     "Unrecognized URI action: UNIQUE"
+    ],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "fromReadingView": {
+    "uri": "obsidian://unique",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251209.md": {
+      "before": null,
+      "after": ""
+     }
+    },
+    "activeFile": "202612251209.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251209.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": null,
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251209 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "ms": 24160
+  },
+  "u02": {
+   "ok": true,
+   "content": {
+    "uri": "obsidian://unique?content=Hello%0Aworld",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251210.md": {
+      "before": null,
+      "after": "Hello\nworld"
+     }
+    },
+    "activeFile": "202612251210.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251210.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "Hello\nworld",
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251210 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "clipboard": {
+    "uri": "obsidian://unique?clipboard",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251211.md": {
+      "before": null,
+      "after": "FROM CLIPBOARD"
+     }
+    },
+    "activeFile": "202612251211.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251211.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "FROM CLIPBOARD",
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251211 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "clipboardTrue": {
+    "uri": "obsidian://unique?clipboard=true",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251212.md": {
+      "before": null,
+      "after": "FROM CLIPBOARD"
+     }
+    },
+    "activeFile": "202612251212.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251212.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "FROM CLIPBOARD",
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251212 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "clipboardAndContent": {
+    "uri": "obsidian://unique?clipboard&content=TYPED",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251213.md": {
+      "before": null,
+      "after": "FROM CLIPBOARD"
+     }
+    },
+    "activeFile": "202612251213.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251213.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "FROM CLIPBOARD",
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251213 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "silentContent": {
+    "uri": "obsidian://unique?content=SILENT&silent",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251214.md": {
+      "before": null,
+      "after": "SILENT"
+     }
+    },
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "silentTrue": {
+    "uri": "obsidian://unique?content=SILENT2&silent=true",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251215.md": {
+      "before": null,
+      "after": "SILENT2"
+     }
+    },
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "emptyContent": {
+    "uri": "obsidian://unique?content=",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251216.md": {
+      "before": null,
+      "after": ""
+     }
+    },
+    "activeFile": "202612251216.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251216.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": null,
+    "targets": [
+     {
+      "id": "8CEA9C7355C49993C07B5B9996B9EE2F",
+      "title": "202612251216 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "ms": 28637
+  },
+  "u03": {
+   "ok": true,
+   "append": {
+    "uri": "obsidian://unique?content=APP&append",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251216.md": {
+      "before": null,
+      "after": "APP"
+     }
+    },
+    "activeFile": "202612251216.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251216.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "APP",
+    "targets": [
+     {
+      "id": "49B9F27BA48971BD7C69258E38D478D8",
+      "title": "202612251216 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "prepend": {
+    "uri": "obsidian://unique?content=PRE&prepend",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251217.md": {
+      "before": null,
+      "after": "PRE"
+     }
+    },
+    "activeFile": "202612251217.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251217.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "PRE",
+    "targets": [
+     {
+      "id": "49B9F27BA48971BD7C69258E38D478D8",
+      "title": "202612251217 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "overwrite": {
+    "uri": "obsidian://unique?content=OVER&overwrite",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251218.md": {
+      "before": null,
+      "after": "OVER"
+     }
+    },
+    "activeFile": "202612251218.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251218.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "OVER",
+    "targets": [
+     {
+      "id": "49B9F27BA48971BD7C69258E38D478D8",
+      "title": "202612251218 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "name": {
+    "uri": "obsidian://unique?name=Named&content=N",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251219.md": {
+      "before": null,
+      "after": "N"
+     }
+    },
+    "activeFile": "202612251219.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251219.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "N",
+    "targets": [
+     {
+      "id": "49B9F27BA48971BD7C69258E38D478D8",
+      "title": "202612251219 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "file": {
+    "uri": "obsidian://unique?file=Home&content=F",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251220.md": {
+      "before": null,
+      "after": "F"
+     }
+    },
+    "activeFile": "202612251220.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251220.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "editorText": "F",
+    "targets": [
+     {
+      "id": "49B9F27BA48971BD7C69258E38D478D8",
+      "title": "202612251220 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "ms": 20567
+  },
+  "u04": {
+   "ok": true,
+   "pane-tab": {
+    "uri": "obsidian://unique?paneType=tab&content=tab",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251232.md": {
+      "before": null,
+      "after": "tab"
+     }
+    },
+    "activeFile": "202612251232.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "202612251232.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "tab",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251232 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "pane-split": {
+    "uri": "obsidian://unique?paneType=split&content=split",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251233.md": {
+      "before": null,
+      "after": "split"
+     }
+    },
+    "activeFile": "202612251233.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "202612251233.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 2,
+    "rootDirection": "vertical",
+    "editorText": "split",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251233 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "pane-window": {
+    "uri": "obsidian://unique?paneType=window&content=window",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251234.md": {
+      "before": null,
+      "after": "window"
+     }
+    },
+    "activeFile": "202612251234.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": false
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "popouts": 1,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "window",
+    "targets": [
+     {
+      "id": "0F8562792E4423F14187D93789E18438",
+      "title": "202612251234 - vaultB - Obsidian 1.15.1",
+      "url": "about:blank"
+     },
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "0F8562792E4423F14187D93789E18438",
+      "title": "202612251234 - vaultB - Obsidian 1.15.1",
+      "url": "about:blank"
+     }
+    ]
+   },
+   "pane-bogus": {
+    "uri": "obsidian://unique?paneType=bogus&content=bogus",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251235.md": {
+      "before": null,
+      "after": "bogus"
+     }
+    },
+    "activeFile": "202612251235.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251235.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "bogus",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251235 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "pane-true": {
+    "uri": "obsidian://unique?paneType=true&content=true",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251236.md": {
+      "before": null,
+      "after": "true"
+     }
+    },
+    "activeFile": "202612251236.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251236.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "true",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251236 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "newpane": {
+    "uri": "obsidian://unique?newpane=true&content=np",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251237.md": {
+      "before": null,
+      "after": "np"
+     }
+    },
+    "activeFile": "202612251237.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251237.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "np",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251237 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "ms": 28577
+  },
+  "u05": {
+   "ok": true,
+   "json": "{\n  \"folder\": \"Zettel\",\n  \"template\": \"Tpl\",\n  \"format\": \"\"\n}",
+   "folderTemplate": {
+    "uri": "obsidian://unique",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "Zettel/202612251238.md": {
+      "before": null,
+      "after": "TEMPLATE 202612251238\n"
+     }
+    },
+    "activeFile": "Zettel/202612251238.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Zettel/202612251238.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "TEMPLATE 202612251238\n",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251238 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "folderTemplateContent": {
+    "uri": "obsidian://unique?content=CONTENT",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "Zettel/202612251239.md": {
+      "before": null,
+      "after": "TEMPLATE 202612251239\n\nCONTENT"
+     }
+    },
+    "activeFile": "Zettel/202612251239.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Zettel/202612251239.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "TEMPLATE 202612251239\n\nCONTENT",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251239 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "folderTemplateSilent": {
+    "uri": "obsidian://unique?content=CONTENT2&silent",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "Zettel/202612251240.md": {
+      "before": null,
+      "after": "TEMPLATE 202612251240\n\nCONTENT2"
+     }
+    },
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "ms": 12866
+  },
+  "u06": {
+   "ok": true,
+   "missingFolder": {
+    "uri": "obsidian://unique?content=X",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [
+     "Failed to create unique note. Folder “NoSuchFolder” not found."
+    ],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "frontmatterContent": {
+    "uri": "obsidian://unique?content=---%0Atags%3A%20%5Bx%5D%0A---%0A%23%20H%0A%5B%5BHome%5D%5D",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251241.md": {
+      "before": null,
+      "after": "---\ntags:\n  - x\n---\n# H\n[[Home]]"
+     }
+    },
+    "activeFile": "202612251241.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251241.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "---\ntags:\n  - x\n---\n# H\n[[Home]]",
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251241 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "longContent": {
+    "uri": "obsidian://unique?content=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251242.md": {
+      "before": null,
+      "after": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+      "afterLength": 20000
+     }
+    },
+    "activeFile": "202612251242.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251242.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": 20000,
+    "targets": [
+     {
+      "id": "F1F33997195B8975222E0ECB78D1E2B0",
+      "title": "202612251242 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "ms": 13471
+  },
+  "u07": {
+   "ok": true,
+   "off": {
+    "enabled": false,
+    "handlers": null
+   },
+   "offPlain": {
+    "uri": "obsidian://unique",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [
+     "Unrecognized URI action: unique"
+    ],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "offContent": {
+    "uri": "obsidian://unique?content=OFF",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [
+     "Unrecognized URI action: unique"
+    ],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "offVault": {
+    "uri": "obsidian://unique?vault=vaultB&content=OFF",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [
+     "Unrecognized URI action: unique"
+    ],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "on": {
+    "enabled": true,
+    "handlers": null
+   },
+   "onAgain": {
+    "uri": "obsidian://unique?content=ON",
+    "secondLaunch": "second launch, exit 0",
+    "files": {
+     "202612251230.md": {
+      "before": null,
+      "after": "ON"
+     }
+    },
+    "activeFile": "202612251230.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "202612251230.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "ON",
+    "targets": [
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "202612251230 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "ms": 17573
+  },
+  "x80": {
+   "ok": true,
+   "uniqueOtherVaultSent": "second launch, exit 0",
+   "uniqueOtherVault": {
+    "uri": "obsidian://unique?vault=vaultB-other&content=OTHER",
+    "files": {},
+    "otherFiles": {
+     "202612251217.md": {
+      "before": null,
+      "after": "OTHER"
+     }
+    },
+    "targets": [
+     {
+      "id": "8E5B26FAC3962CF8198883A355C116E0",
+      "title": "202612251217 - vaultB-other - Obsidian 1.15.1",
+      "url": "index.html"
+     },
+     {
+      "id": "3FBA3F5C462EB43F272C3715BDE7B89B",
+      "title": "New tab - vaultB - Obsidian 1.15.1",
+      "url": "about:blank"
+     },
+     {
+      "id": "2392D2A902356D08AA480019FF8A197B",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "8E5B26FAC3962CF8198883A355C116E0",
+      "title": "202612251217 - vaultB-other - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "state": {
+     "activeFile": null,
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Home.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "notices": [],
+     "modals": [],
+     "popouts": 1,
+     "editorText": null
+    },
+    "newWindows": [
+     {
+      "title": "202612251217 - vaultB-other - Obsidian 1.15.1",
+      "url": "index.html",
+      "vault": "/probe/vaultB-other",
+      "active": "202612251217.md",
+      "text": "vaultB-other\n202612251217\nOther home\n202612251217\n202612251217\n202612251217\nOTHER\n0 backlinks\n1 word\n5 characters"
+     }
+    ]
+   },
+   "obsidianJson": {
+    "vaults": {
+     "f836591c5a49b975": {
+      "path": "/probe/vaultB",
+      "ts": 1792373000000,
+      "open": true
+     },
+     "0123456789abcdef": {
+      "path": "/probe/vaultB-other",
+      "ts": 1792373000001,
+      "open": true
+     }
+    },
+    "updateDisabled": true
+   },
+   "uniqueOtherVaultAgainSent": "second launch, exit 0",
+   "uniqueOtherVaultAgain": {
+    "uri": "obsidian://unique?vault=vaultB-other&content=OTHER2",
+    "files": {},
+    "otherFiles": {
+     "202612251218.md": {
+      "before": null,
+      "after": "OTHER2"
+     }
+    },
+    "targets": [
+     {
+      "id": "8E5B26FAC3962CF8198883A355C116E0",
+      "title": "202612251218 - vaultB-other - Obsidian 1.15.1",
+      "url": "index.html"
+     },
+     {
+      "id": "3FBA3F5C462EB43F272C3715BDE7B89B",
+      "title": "New tab - vaultB - Obsidian 1.15.1",
+      "url": "about:blank"
+     },
+     {
+      "id": "2392D2A902356D08AA480019FF8A197B",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [],
+    "state": {
+     "activeFile": null,
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Home.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "notices": [],
+     "modals": [],
+     "popouts": 1,
+     "editorText": null
+    },
+    "newWindows": []
+   },
+   "chooseOtherVaultSent": "second launch, exit 0",
+   "chooseOtherVault": {
+    "uri": "obsidian://choose-vault?vault=vaultB-other",
+    "files": {},
+    "otherFiles": {},
+    "targets": [
+     {
+      "id": "5EC9D99AF5ABCA1F6D1951B55E6B06E7",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "8E5B26FAC3962CF8198883A355C116E0",
+      "title": "202612251218 - vaultB-other - Obsidian 1.15.1",
+      "url": "index.html"
+     },
+     {
+      "id": "3FBA3F5C462EB43F272C3715BDE7B89B",
+      "title": "New tab - vaultB - Obsidian 1.15.1",
+      "url": "about:blank"
+     },
+     {
+      "id": "2392D2A902356D08AA480019FF8A197B",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "5EC9D99AF5ABCA1F6D1951B55E6B06E7",
+      "title": "Obsidian",
+      "url": "starter.html"
+     }
+    ],
+    "state": {
+     "activeFile": null,
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Home.md",
+       "mode": "live",
+       "active": false
+      }
+     ],
+     "notices": [],
+     "modals": [],
+     "popouts": 1,
+     "editorText": null
+    },
+    "newWindows": [
+     {
+      "title": "Obsidian",
+      "url": "starter.html",
+      "vault": null,
+      "active": null,
+      "text": "vaultB-other\n/probe\nvaultB\n/probe\nVersion 1.15.1\nCreate new vault\nCreate a new Obsidian vault under a folder.\nCreate\nOpen folder as vault\nChoose an existing folder of Markdown files.\nOpen\nOpen vault from Obsidian Sync\nSet up a synced vault with existing remote vault.\nSign in\nአማርኛ\nاَلْعَرَبِيَّةُ\nбеларуска"
+     }
+    ]
+   },
+   "ms": 24944
+  },
+  "x81": {
+   "ok": true,
+   "chooseOtherVaultNotOpenSent": "second launch, exit 0",
+   "chooseOtherVaultNotOpen": {
+    "uri": "obsidian://choose-vault?vault=vaultB-other",
+    "files": {},
+    "otherFiles": {},
+    "targets": [
+     {
+      "id": "2715D2190038D183D52BAA9EA01B5F55",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "87EB5540DEF08942D3B108CBB5D10AB5",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "2715D2190038D183D52BAA9EA01B5F55",
+      "title": "Obsidian",
+      "url": "starter.html"
+     }
+    ],
+    "state": {
+     "activeFile": "Home.md",
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Home.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "notices": [],
+     "modals": [],
+     "mode": "live",
+     "popouts": 0,
+     "editorText": "home\n"
+    },
+    "newWindows": [
+     {
+      "title": "Obsidian",
+      "url": "starter.html",
+      "vault": null,
+      "active": null,
+      "text": "vaultB-other\n/probe\nvaultB\n/probe\nVersion 1.15.1\nCreate new vault\nCreate a new Obsidian vault under a folder.\nCreate\nOpen folder as vault\nChoose an existing folder of Markdown files.\nOpen\nOpen vault from Obsidian Sync\nSet up a synced vault with existing remote vault.\nSign in\nአማርኛ\nاَلْعَرَبِيَّةُ\nбеларуска"
+     }
+    ]
+   },
+   "obsidianJson": {
+    "vaults": {
+     "e229ec13d48b0b0f": {
+      "path": "/probe/vaultB",
+      "ts": 1792373000000,
+      "open": true
+     },
+     "0123456789abcdef": {
+      "path": "/probe/vaultB-other",
+      "ts": 1792373000001
+     }
+    },
+    "updateDisabled": true
+   },
+   "ms": 12285
+  },
+  "x90": {
+   "ok": true,
+   "chooseUnknownVaultSent": "second launch, exit 0",
+   "chooseUnknownVault": {
+    "uri": "obsidian://choose-vault?vault=no-such-vault-of-the-probe",
+    "files": {},
+    "otherFiles": {},
+    "targets": [
+     {
+      "id": "431729ECE355C9B0B2018191C6E7D974",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "D179A1EC060C1A215DA2D55A09B37CF9",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "431729ECE355C9B0B2018191C6E7D974",
+      "title": "Obsidian",
+      "url": "starter.html"
+     }
+    ],
+    "state": {
+     "activeFile": "Home.md",
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Home.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "notices": [],
+     "modals": [],
+     "mode": "live",
+     "popouts": 0,
+     "editorText": "home\n"
+    },
+    "newWindows": [
+     {
+      "title": "Obsidian",
+      "url": "starter.html",
+      "vault": null,
+      "active": null,
+      "text": "vaultB-other\n/probe\nvaultB\n/probe\nVersion 1.15.1\nCreate new vault\nCreate a new Obsidian vault under a folder.\nCreate\nOpen folder as vault\nChoose an existing folder of Markdown files.\nOpen\nOpen vault from Obsidian Sync\nSet up a synced vault with existing remote vault.\nSign in\nአማርኛ\nاَلْعَرَبِيَّةُ\nбеларуска"
+     }
+    ]
+   },
+   "obsidianJson": {
+    "vaults": {
+     "14b4fb5b718b8c86": {
+      "path": "/probe/vaultB",
+      "ts": 1792373000000,
+      "open": true
+     },
+     "0123456789abcdef": {
+      "path": "/probe/vaultB-other",
+      "ts": 1792373000001
+     }
+    },
+    "updateDisabled": true
+   },
+   "ms": 9310
+  },
+  "x91": {
+   "ok": true,
+   "uniqueUnknownVaultSent": "second launch, still running after 8 s",
+   "uniqueUnknownVault": {
+    "uri": "obsidian://unique?vault=no-such-vault-of-the-probe&content=UNKNOWN",
+    "files": {},
+    "otherFiles": {},
+    "targets": "no answer in 8 s",
+    "newTargets": null,
+    "state": "no answer in 8 s"
+   },
+   "obsidianJson": {
+    "vaults": {
+     "c2360b49dcd08fac": {
+      "path": "/probe/vaultB",
+      "ts": 1792373000000,
+      "open": true
+     },
+     "0123456789abcdef": {
+      "path": "/probe/vaultB-other",
+      "ts": 1792373000001
+     }
+    },
+    "updateDisabled": true
+   },
+   "ms": 33015
+  },
+  "x92": {
+   "ok": true,
+   "uniqueVaultNameUpperCaseSent": "second launch, exit 0",
+   "uniqueVaultNameUpperCase": {
+    "uri": "obsidian://unique?vault=VAULTB&content=UPPER",
+    "files": {
+     "202612251216.md": {
+      "before": null,
+      "after": "UPPER"
+     }
+    },
+    "otherFiles": {},
+    "targets": [
+     {
+      "id": "3397DD989BF42A31B33061A7F88F6462",
+      "title": "202612251216 - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [],
+    "state": {
+     "activeFile": "202612251216.md",
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "202612251216.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "notices": [],
+     "modals": [],
+     "mode": "live",
+     "popouts": 0,
+     "editorText": "UPPER"
+    },
+    "newWindows": []
+   },
+   "obsidianJson": {
+    "vaults": {
+     "fc81ad3a1be72928": {
+      "path": "/probe/vaultB",
+      "ts": 1792373000000,
+      "open": true
+     },
+     "0123456789abcdef": {
+      "path": "/probe/vaultB-other",
+      "ts": 1792373000001
+     }
+    },
+    "updateDisabled": true
+   },
+   "ms": 9284
+  },
+  "c01": {
+   "ok": true,
+   "plain": {
+    "uri": "obsidian://choose-vault",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "945AFF322F4AF8C71BE90CA05CD7E8D1",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "945AFF322F4AF8C71BE90CA05CD7E8D1",
+      "title": "Obsidian",
+      "url": "starter.html"
+     }
+    ]
+   },
+   "again": {
+    "uri": "obsidian://choose-vault",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "D1BA564EDA1692EA0118A8A691343982",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "D1BA564EDA1692EA0118A8A691343982",
+      "title": "Obsidian",
+      "url": "starter.html"
+     }
+    ]
+   },
+   "vaultOpen": {
+    "uri": "obsidian://choose-vault?vault=vaultB",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "3667FC69964E67EF08D2CFC85FE61451",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "3667FC69964E67EF08D2CFC85FE61451",
+      "title": "Obsidian",
+      "url": "starter.html"
+     }
+    ]
+   },
+   "params": {
+    "uri": "obsidian://choose-vault?content=x&paneType=tab&file=Home&path=Home.md",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "495D40F0E1E76BE41D5CF61D419F1B4F",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "495D40F0E1E76BE41D5CF61D419F1B4F",
+      "title": "Obsidian",
+      "url": "starter.html"
+     }
+    ]
+   },
+   "upperCase": {
+    "uri": "obsidian://Choose-Vault",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [
+     "Unrecognized URI action: Choose-Vault"
+    ],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": []
+   },
+   "trailingSlash": {
+    "uri": "obsidian://choose-vault/",
+    "secondLaunch": "second launch, exit 0",
+    "files": {},
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n",
+    "targets": [
+     {
+      "id": "CD22D536C03BA108A11BB790C027CFF6",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "newTargets": [
+     {
+      "id": "CD22D536C03BA108A11BB790C027CFF6",
+      "title": "Obsidian",
+      "url": "starter.html"
+     }
+    ]
+   },
+   "twice": {
+    "targets": [
+     {
+      "id": "AAF5AA77FFDEA6F05073EB2C88670038",
+      "title": "Obsidian",
+      "url": "starter.html"
+     },
+     {
+      "id": "F5694E113FAF44206F1D7BDC758AF682",
+      "title": "Home - vaultB - Obsidian 1.15.1",
+      "url": "index.html"
+     }
+    ],
+    "starter": {
+     "title": "Obsidian",
+     "url": "starter.html",
+     "text": "vaultB-other\n/probe\nvaultB\n/probe\nVersion 1.15.1\nCreate new vault\nCreate a new Obsidian vault under a folder.\nCreate\nOpen folder as vault\nChoose an existing folder of Markdown files.\nOpen\nOpen vault from Obsidian Sync\nSet up a synced vault with existing remote vault.\nSign in\nአማርኛ\nاَلْعَرَبِيَّةُ\nбеларуская мова\nбългарски език\nবাংলা\ncatalà\nčeština\nDansk\nDeutsch\nΕλληνικά\nEnglish\nEnglish (GB)\nEspañol\nفارسی\nsuomi\nFrançais\nGaeilge\nGalego\nעברית\nMagyar\nBahasa Indonesia\nItaliano\n日本語\nქართული\nTaqbaylit\nខ្មែរ\n한국"
+    }
+   },
+   "vaultStillOpen": {
+    "activeFile": "Home.md",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Home.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "notices": [],
+    "modals": [],
+    "mode": "live",
+    "popouts": 0,
+    "rootGroups": 1,
+    "rootDirection": "vertical",
+    "editorText": "home\n"
+   },
+   "ms": 40488
+  },
+  "x93": {
+   "ok": true,
+   "uniquePathSent": "second launch, still running after 8 s",
+   "uniquePath": {
+    "uri": "obsidian://unique?path=Sub%2FPathed.md&content=P",
+    "files": {},
+    "otherFiles": {},
+    "targets": "no answer in 8 s",
+    "newTargets": null,
+    "state": "no answer in 8 s"
+   },
+   "obsidianJson": {
+    "vaults": {
+     "5c0134b45ba7cd60": {
+      "path": "/probe/vaultB",
+      "ts": 1792373000000,
+      "open": true
+     },
+     "0123456789abcdef": {
+      "path": "/probe/vaultB-other",
+      "ts": 1792373000001
+     }
+    },
+    "updateDisabled": true
+   },
+   "ms": 33030
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "Home - vaultB - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "202612251242 - vaultB - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T18:33:00.872Z"
+}

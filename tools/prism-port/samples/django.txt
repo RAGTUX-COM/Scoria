@@ -1,0 +1,21 @@
+{# A comment #}
+{% extends "base.html" %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head><title>{% block title %}{{ page.title|default:"Home" }}{% endblock %}</title></head>
+<body class="{{ body_class }}">
+  <ul>
+  {% for item in items if item is not none %}
+    <li id="item-{{ loop.index }}">{{ item.name|upper }} costs {{ item.price * 1.5 }}</li>
+  {% else %}
+    <li>Nothing, {{ user.name or 'friend' }}.</li>
+  {% endfor %}
+  </ul>
+  {%- if user.is_staff and not debug -%}
+    <a href="{% url 'admin:index' %}">Admin</a>
+  {% endif %}
+  {{ range(10)|join(", ") }} {{ True }} {{ none }}
+  <script>var data = {{ data|tojson }};</script>
+</body>
+</html>

@@ -253,3 +253,5 @@ scoria-git:commit
 scoria-git:pull
 scoria-git:push
 scoria-git:sync
+scoria-git:allow
+scoria-git:withdraw

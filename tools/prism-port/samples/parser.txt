@@ -1,0 +1,14 @@
+@USE
+module.p
+
+# a comment
+@main[]
+$name[World]
+$count(42)
+^if($count > 10){
+    <p>Hello, $name!</p>
+}{
+    ^throw[error;too small]
+}
+@greet[who]
+$result[Hello, $who]

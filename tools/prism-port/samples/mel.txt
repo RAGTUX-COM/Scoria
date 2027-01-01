@@ -1,0 +1,11 @@
+// a comment
+global proc makeSpheres(int $count)
+{
+    string $names[];
+    for ($i = 0; $i < $count; $i++) {
+        $names[$i] = `polySphere -r 1.5 -n ("ball" + $i)`[0];
+        setAttr ($names[$i] + ".translateX") ($i * 3.0);
+    }
+    print("Made " + size($names) + " spheres\n");
+}
+makeSpheres(5);

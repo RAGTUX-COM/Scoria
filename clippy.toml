@@ -1,0 +1,6 @@
+[[disallowed-methods]]
+path = "gpui::App::open_url"
+reason = "an address from the vault goes through Workspace::open_address, which asks first or refuses; allow this only for an address of Scoria's own"
+[[disallowed-methods]]
+path = "std::process::Command::new"
+reason = "a program started in a vault may run what the vault names: Git goes through scoria_git, which asks for a Permit first; allow this for one call, with what it starts and why that is no program of a vault's"

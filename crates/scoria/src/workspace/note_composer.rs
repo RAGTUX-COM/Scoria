@@ -425,6 +425,7 @@ impl Workspace {
             Op::Merge { source, .. } | Op::Extract { source, .. } => source.clone(),
         };
         let (all, recent) = self.composer_candidates(&state, &source);
+        self.make_way(Modal::Composer, window, cx);
         let view = match &self.composer {
             Some(modal) => modal.view.clone(),
             None => cx.new(ComposerPrompt::new),
@@ -507,7 +508,7 @@ impl Workspace {
         self.open_composer(Kind::Extract, op, &section.name, window, cx);
     }
 
-    fn close_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.composer = None;
         self.close_modal(window, cx);
         self.focus_main(window, cx);
@@ -657,6 +658,13 @@ impl Workspace {
         };
         self.close_composer(window, cx);
         self.flush_save(cx);
+        // The merge takes the source from the disk and then deletes it.
+        if self.holds_unsaved(&source, cx) {
+            return self.report(
+                format!("“{source}” has edits that are not saved; nothing was merged"),
+                cx,
+            );
+        }
         let outcome = match state.merge_files(&source, &target, create, place, update_links, now())
         {
             Ok(outcome) => outcome,

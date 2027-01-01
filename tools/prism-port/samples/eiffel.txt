@@ -1,0 +1,19 @@
+note
+	description: "A greeter"
+class
+	GREETER
+create
+	make
+feature -- Initialization
+	make
+			-- Run it.
+		local
+			n: INTEGER
+		do
+			n := 0x2A
+			if n > 10 and then n /= 12 then
+				print ("Hello%N")
+			end
+			Result := {STRING} "x"
+		end
+end

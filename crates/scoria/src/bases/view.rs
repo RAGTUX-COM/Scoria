@@ -59,6 +59,14 @@ pub enum BasesEvent {
     /// Something the view has to say, as a Notice — "Copied to your
     /// clipboard" and the rest.
     Report(String),
+    /// A cell's address was clicked: the workspace opens it, asking first
+    /// where a link in a note would ask.
+    OpenAddress(String),
+    /// A right click on a cell's address: its two rows, at `position`.
+    AddressMenu {
+        address: String,
+        position: gpui::Point<gpui::Pixels>,
+    },
     /// A cell was typed into: set `key` to `value` in the **note** the row
     /// stands for.
     ///
@@ -70,10 +78,15 @@ pub enum BasesEvent {
         path: String,
         key: String,
         value: String,
+        /// The type the property has where the note does not hold it and
+        /// nothing names one: what its values in the other notes are
+        /// ([`crate::bases::edit::cell_type`]).
+        absent: scoria_formats::properties::PropertyType,
     },
-    /// A paste or a Delete over a range of cells: in each row's note
-    /// `path`, set every `(key, value)` in one write, with the values as
-    /// they are (see [`crate::bases::edit::write_values`]). Written by the
+    /// A paste or a Delete over a range of cells, or a pill added to or
+    /// removed from a list cell: in each row's note `path`, set every
+    /// `(key, value)` in one write, with the values as they are (see
+    /// [`crate::bases::edit::write_values`]). Written by the
     /// workspace for the reason [`BasesEvent::SetProperty`] is, and one
     /// step of the table's undo history however many notes it wrote.
     SetProperties {
@@ -109,17 +122,27 @@ pub enum BasesEvent {
     OpenDaily { date: chrono::NaiveDate },
 }
 
+/// The bytes a base's view last read from its file or wrote to it.
+///
+/// The last only, never an earlier save's: whoever compares has read the file
+/// now, so a late watcher event for an older save still finds the newest
+/// bytes. An older save's bytes on disk were put back by another program
+/// (sync, a git checkout), and the next save must not write over them.
+#[derive(Default)]
+struct LastKnown(String);
+
+impl LastKnown {
+    fn is(&self, on_disk: &str) -> bool {
+        self.0 == on_disk
+    }
+}
+
 pub struct BasesView {
     focus: FocusHandle,
     path: Option<String>,
     /// The bytes the view last read, so the workspace can tell its own write
     /// coming back through the watcher from somebody else's.
-    source: String,
-    /// The last few saves' bytes. A watcher event can arrive after a later
-    /// save has landed -- live writes from the Add summary page save as
-    /// fast as a formula parses -- and an older save of the view's own must
-    /// not read as somebody else's edit and be reloaded over the newer one.
-    recent_saves: std::collections::VecDeque<String>,
+    source: LastKnown,
     /// Which of the base's views is showing, by index into `base.views`.
     view_ix: usize,
     /// The file as it parsed, which is both what the layouts read their own
@@ -146,15 +169,15 @@ pub struct BasesView {
     /// vault, as the property editor displays one, sorted without regard
     /// to case: what a cell's suggestion list offers.
     pub(super) property_values: Vec<(String, Vec<String>)>,
+    /// The values of [`Self::property_values`] that are text in their note:
+    /// what a text cell lists under it.
+    pub(super) property_texts: Vec<(String, Vec<String>)>,
     pub(super) table_state: super::table::TableState,
     pub(super) cards: super::cards::CardsState,
     pub(super) list: super::list::ListLayoutState,
     pub(super) kanban: super::kanban::KanbanState,
     pub(super) toolbar: super::toolbar::ToolbarState,
     pub(super) editing: super::edit::EditState,
-    /// The suggestions the open cell's list last drew, in order, so Enter
-    /// can take the keyboard's pick without the app context the list needs.
-    pub(super) editing_shown: Vec<String>,
     /// The table's cell edits, for Ctrl+Z and Ctrl+Shift+Z: kept while the
     /// view shows this base, dropped when it shows another file or none.
     pub(super) cell_history: super::undo::CellHistory,
@@ -175,8 +198,7 @@ impl BasesView {
         BasesView {
             focus: cx.focus_handle(),
             path: None,
-            source: String::new(),
-            recent_saves: std::collections::VecDeque::new(),
+            source: LastKnown::default(),
             view_ix: 0,
             base: None,
             table: None,
@@ -187,13 +209,13 @@ impl BasesView {
             embedded: false,
             property_kinds: Vec::new(),
             property_values: Vec::new(),
+            property_texts: Vec::new(),
             table_state: super::table::TableState::default(),
             cards: super::cards::CardsState::default(),
             list: super::list::ListLayoutState::default(),
             kanban: super::kanban::KanbanState::default(),
             toolbar: super::toolbar::ToolbarState::default(),
             editing: super::edit::EditState::default(),
-            editing_shown: Vec::new(),
             cell_history: super::undo::CellHistory::default(),
             folds: std::collections::HashMap::new(),
         }
@@ -207,13 +229,12 @@ impl BasesView {
             self.folds.clear();
         }
         self.path = Some(path.to_string());
-        self.source = text.to_string();
+        self.source = LastKnown(text.to_string());
         self.state = Some(state);
         // A different file starts on its first view, as opening one does,
         // and carries none of the last one's unsaved state.
         self.view_ix = 0;
         self.dirty = false;
-        self.recent_saves.clear();
         self.cell_history.clear();
         self.toolbar = super::toolbar::ToolbarState::default();
         self.editing = super::edit::EditState::default();
@@ -225,11 +246,11 @@ impl BasesView {
     /// Obsidian reloads the live query from the new bytes and keeps the view
     /// the leaf was on (the external rewrite of the fixture came back with its
     /// renamed view already in the query), so the index is kept here too and
-    /// only clamped if the rewrite dropped views. An outside edit is never
-    /// clobbered: the view takes the new bytes and its own unsaved change
-    /// goes with them.
+    /// only clamped if the rewrite dropped views. Only for a view with nothing
+    /// unsaved: the workspace keeps a dirty one as it is and says the file
+    /// changed, and the save then leaves the outside edit alone.
     pub fn reload(&mut self, text: &str, cx: &mut Context<Self>) {
-        self.source = text.to_string();
+        self.source = LastKnown(text.to_string());
         self.dirty = false;
         self.editing = super::edit::EditState::default();
         self.resolve(cx);
@@ -242,7 +263,7 @@ impl BasesView {
         self.table = None;
         self.layout = Layout::default();
         self.error = None;
-        self.source.clear();
+        self.source = LastKnown::default();
         self.state = None;
         self.dirty = false;
         self.cell_history.clear();
@@ -266,9 +287,14 @@ impl BasesView {
             return;
         }
         self.state = Some(state);
-        // A base the view has edited but not yet saved must not be re-parsed
-        // from the bytes on disk: the edit is in `base`, not in `source`.
-        if self.dirty {
+        // A parsed base is kept rather than read again from `source`. An
+        // edit not yet saved is only in `base`; and after a save the model
+        // still knows where a key it added belongs, which the text does not:
+        // a `summaries` read from a file is written first, so parsing the
+        // view's own write moved the key on the next one. Obsidian leaves it
+        // after `filters` across the page's writes
+        // (`2026-12-24-bases-cell-escape.json`, s06).
+        if self.base.is_some() {
             self.resolve_table();
             self.rebuild();
             cx.notify();
@@ -286,7 +312,7 @@ impl BasesView {
         self.embedded = true;
     }
 
-    pub(super) fn is_embedded(&self) -> bool {
+    pub fn is_embedded(&self) -> bool {
         self.embedded
     }
 
@@ -308,14 +334,27 @@ impl BasesView {
         }
     }
 
-    /// Whether the bytes on disk are the ones the view read.
+    /// Whether `text`, just read from the file, is what the view last read
+    /// or wrote: see [`LastKnown`].
     pub fn matches_file(&self, text: &str) -> bool {
-        self.source == text || self.recent_saves.iter().any(|saved| saved == text)
+        self.source.is(text)
     }
 
     /// Whether the view holds a change the disk does not.
     pub fn is_dirty(&self) -> bool {
         self.dirty && self.base.is_some()
+    }
+
+    /// The edits are given up: what the view shows is not to be saved. Its
+    /// owner loads or releases it next.
+    pub fn discard_edits(&mut self) {
+        self.dirty = false;
+    }
+
+    /// The base was renamed in Scoria: the view follows it with what it
+    /// holds, as an editor follows its note.
+    pub fn renamed(&mut self, to: &str) {
+        self.path = Some(to.to_string());
     }
 
     /// The bytes a save writes: the parsed base in Obsidian's canonical form.
@@ -328,12 +367,7 @@ impl BasesView {
     /// The save landed: these are now the bytes on disk, so the watcher event
     /// that follows is the view's own write rather than somebody else's.
     pub fn mark_saved(&mut self, text: String) {
-        const KEEP: usize = 8;
-        if self.recent_saves.len() == KEEP {
-            self.recent_saves.pop_front();
-        }
-        self.recent_saves.push_back(text.clone());
-        self.source = text;
+        self.source = LastKnown(text);
         self.dirty = false;
     }
 
@@ -342,7 +376,7 @@ impl BasesView {
     /// Obsidian does: the query is the error object, and nothing is drawn but
     /// the banner.
     fn resolve(&mut self, cx: &mut Context<Self>) {
-        let resolved = rows::resolve(&self.source);
+        let resolved = rows::resolve(&self.source.0);
         self.base = resolved.base;
         self.error = resolved.error;
         // A base with no views has one default view, so index 0 is always
@@ -375,6 +409,7 @@ impl BasesView {
         let (kinds, values) = infer_properties(&env.files);
         self.property_kinds = kinds;
         self.property_values = values;
+        self.property_texts = text_values(&env.files);
         let mut table = scoria_bases::table::build(base, self.view_ix, &env);
         if let Some(needle) = self.toolbar.search.as_deref() {
             apply_search(&mut table, needle);
@@ -514,6 +549,16 @@ impl BasesView {
             .unwrap_or(&[])
     }
 
+    /// The distinct values a frontmatter property holds across the vault
+    /// as text ([`text_values`]): a text cell's suggestions.
+    pub(super) fn texts_of(&self, key: &str) -> &[String] {
+        self.property_texts
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(key))
+            .map(|(_, v)| v.as_slice())
+            .unwrap_or(&[])
+    }
+
     /// Says something as a Notice.
     pub(super) fn report(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
         cx.emit(BasesEvent::Report(message.into()));
@@ -528,12 +573,14 @@ impl BasesView {
         path: &str,
         key: &str,
         value: &str,
+        absent: scoria_formats::properties::PropertyType,
         cx: &mut Context<Self>,
     ) {
         cx.emit(BasesEvent::SetProperty {
             path: path.to_string(),
             key: key.to_string(),
             value: value.to_string(),
+            absent,
         });
     }
 
@@ -818,6 +865,56 @@ fn infer_properties(files: &[Arc<scoria_bases::FileData>]) -> (PropertyKinds, Pr
     (kinds, values)
 }
 
+/// The values each frontmatter property holds as text, sorted ignoring
+/// case: what a text cell of that property lists under it.
+///
+/// Observed on 1.15.1 (`2026-12-25-bases-suggestion-types.json`): a number
+/// or a checkbox another note holds under the property is not offered.
+/// `mix` held `abc`, `3` and `true` and its text cell listed `abc` alone
+/// (`t01-mixOverText`); `kind`, text by `types.json`, held `3`, `abc`,
+/// `2026-12-25`, `true` and `"5"` and listed `5`, `2026-12-25`, `abc`
+/// (`t02-emptyOpen`): a quoted number and a date are text, and taken they
+/// are written as text (`kind: "5"`), and they stand in that order, the
+/// digits read as numbers. The items of a list count as before.
+fn text_values(files: &[Arc<scoria_bases::FileData>]) -> PropertyValues {
+    use scoria_bases::Value;
+    let mut values: Vec<(String, Vec<String>)> = Vec::new();
+    for file in files {
+        for (name, value) in &file.properties {
+            let texts: Vec<String> = match value {
+                Value::Null | Value::Bool(_) | Value::Number(_) => Vec::new(),
+                Value::List(items) => items
+                    .iter()
+                    .filter(|v| !matches!(v, Value::Null | Value::Bool(_) | Value::Number(_)))
+                    .map(|v| v.to_string())
+                    .collect(),
+                Value::Tags(tags) => tags.clone(),
+                other => vec![other.to_string()],
+            };
+            for text in texts {
+                if text.is_empty() {
+                    continue;
+                }
+                let slot = match values.iter().position(|(n, _)| n == name) {
+                    Some(ix) => ix,
+                    None => {
+                        values.push((name.clone(), Vec::new()));
+                        values.len() - 1
+                    }
+                };
+                if !values[slot].1.contains(&text) {
+                    values[slot].1.push(text);
+                }
+            }
+        }
+    }
+    // In the order a numeric collation gives: `5` before `2026-12-25`.
+    for (_, list) in &mut values {
+        list.sort_by(|a, b| scoria_search::natural_cmp(a, b));
+    }
+    values
+}
+
 /// The toolbar's search row: keeps the rows whose displayed cells hold the
 /// query, case-insensitively, and drops the groups that empties.
 ///
@@ -845,6 +942,18 @@ fn apply_search(table: &mut Table, needle: &str) {
 impl Render for BasesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.global::<Theme>().clone();
+        // A list cell stays open over its own writes, and one of them can
+        // take the row out of the view: the keyboard then goes back to the
+        // table rather than to a field that is no longer drawn.
+        if self.editing.cell.is_none()
+            && self
+                .editing
+                .field
+                .as_ref()
+                .is_some_and(|field| field.focus_handle(cx).is_focused(window))
+        {
+            self.focus_view(window, cx);
+        }
         self.table_state.view_focused = self.focus.is_focused(window);
         let body: Vec<AnyElement> = if let Some(message) = self.error.clone() {
             vec![self.render_error(true, &message, &theme)]
@@ -934,6 +1043,79 @@ impl Render for BasesView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `2026-12-25-bases-suggestion-types.json`: `mix` held `abc`, `3` and
+    /// `true` and its text cell listed `abc` (`t01-mixOverText`); `quoted`
+    /// held `"3"`, `"7"` and `plain` and listed all three
+    /// (`t01-quotedEmpty`); `kind` held `3`, `abc`, `true` and `"5"` and
+    /// listed `5` and `abc` beside its date (`t02-emptyOpen`).
+    #[test]
+    fn a_text_cell_lists_the_values_that_are_text() {
+        use scoria_bases::Value;
+        let note = |properties: &[(&str, Value)]| {
+            Arc::new(scoria_bases::FileData {
+                properties: properties
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.clone()))
+                    .collect(),
+                ..Default::default()
+            })
+        };
+        let text = |s: &str| Value::Str(s.to_string());
+        let files = vec![
+            note(&[
+                ("mix", text("abc")),
+                ("quoted", text("3")),
+                ("kind", Value::Number(3.)),
+                ("num", Value::Number(3.)),
+            ]),
+            note(&[
+                ("mix", Value::Number(3.)),
+                ("quoted", text("7")),
+                ("kind", text("abc")),
+                ("num", Value::Number(7.)),
+            ]),
+            note(&[
+                ("mix", Value::Bool(true)),
+                ("quoted", text("plain")),
+                ("kind", Value::Bool(true)),
+                ("items", Value::List(vec![text("red"), Value::Number(2.)])),
+            ]),
+            note(&[("kind", text("5")), ("mix", Value::Null)]),
+            note(&[("kind", text("2026-12-25"))]),
+        ];
+        let texts = text_values(&files);
+        let of = |key: &str| -> Vec<&str> {
+            texts
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.iter().map(String::as_str).collect())
+                .unwrap_or_default()
+        };
+        assert_eq!(of("mix"), ["abc"]);
+        assert_eq!(of("quoted"), ["3", "7", "plain"]);
+        assert_eq!(of("kind"), ["5", "2026-12-25", "abc"]);
+        assert_eq!(of("items"), ["red"]);
+        // A property that is a number everywhere has nothing to list.
+        assert!(of("num").is_empty());
+        // The filter panel's values are every value still.
+        let (_, values) = infer_properties(&files);
+        let mix = &values.iter().find(|(k, _)| k == "mix").expect("mix").1;
+        assert_eq!(mix, &["3", "abc"]);
+    }
+
+    /// An earlier save put back on disk is another program's write (the last
+    /// eight were taken for a late echo until 2026-12-24, and written over).
+    #[test]
+    fn an_earlier_save_put_back_is_not_the_views_own() {
+        let mut known = LastKnown::default();
+        for saved in ["one", "two", "three"] {
+            known = LastKnown(saved.to_string());
+        }
+        assert!(known.is("three"));
+        assert!(!known.is("two"));
+        assert!(!known.is("one"));
+    }
 
     #[test]
     fn a_base_that_does_not_parse_has_a_message_and_no_table() {

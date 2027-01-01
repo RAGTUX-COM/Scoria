@@ -1098,6 +1098,19 @@ mod tests {
         assert!(build_section("Note.md", NOTE, &sub, &stub, BuildOptions::default()).is_none());
     }
 
+    /// A file card reads the note from disk, byte order mark and all, and
+    /// still draws its first heading as one.
+    #[test]
+    fn a_file_card_over_a_bom_note_draws_its_first_heading() {
+        let bom = format!("\u{feff}{}", &NOTE[NOTE.find("# Top").unwrap()..]);
+        let stub = Stub(vec![("Note.md", NOTE)]);
+        let model = build_with("Note.md", &bom, &stub, BuildOptions::default());
+        assert_eq!(headings(&model)[0], "Top");
+        let sub = parse_linktext("#Top").subpath.unwrap();
+        let model = build_section("Note.md", &bom, &sub, &stub, BuildOptions::default()).unwrap();
+        assert_eq!(headings(&model)[0], "Top");
+    }
+
     #[test]
     fn a_subpath_written_without_its_hash_still_parses() {
         assert_eq!(subpath_linktext("#One"), "#One");

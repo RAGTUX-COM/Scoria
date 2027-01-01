@@ -1,0 +1,3 @@
+== A wiki page ==
+'''Bold''' text, then a script:
+<script>const rule = css`li { color: ${c}; }`;</script>

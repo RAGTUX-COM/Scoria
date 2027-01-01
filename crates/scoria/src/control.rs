@@ -773,6 +773,17 @@ fn handle(
             }
             Ok(Some(result))
         }
+        "a11y_tree" => {
+            let raw = request.bool_param("raw", false);
+            ctl.input(request.opt_str("window"), |window, _| {
+                Ok(crate::a11y::tree_report(
+                    window.is_a11y_active(),
+                    window.debug_a11y_tree_json().as_deref(),
+                    raw,
+                ))
+            })
+            .map(Some)
+        }
         "read_file" => {
             // The path needs the vault, which only the main thread has; the
             // disk does not, and a large attachment or a slow mount would
@@ -839,10 +850,26 @@ fn handle(
                 Ok(json!({"ok": true}))
             })
             .map(Some),
+        "notice_action" => {
+            let action = request.str_param("action")?.to_string();
+            let path = request.opt_str("path").map(str::to_string);
+            ctl.workspace(|ws, _, cx| ws.notice_action(&action, path.as_deref(), cx))
+                .map(Some)
+        }
+        "panic" => {
+            ctl.workspace(|_, _, _| -> Result<(), String> {
+                panic!("a panic asked for over the control socket")
+            })?;
+            Ok(None)
+        }
         "quit" => {
-            ctl.workspace(|ws, _, cx| {
-                ws.on_quit(cx);
-                Ok(())
+            ctl.workspace(|ws, _, cx| match ws.on_quit(cx) {
+                true => Ok(()),
+                false => Err(
+                    "not quitting: unsaved edits could be written nowhere (see `kept` in \
+                     `state`); quit again a second from now to lose them"
+                        .to_string(),
+                ),
             })?;
             let _ = reply.send(Response::ok(request.id, json!({"ok": true})).line());
             cleanup();

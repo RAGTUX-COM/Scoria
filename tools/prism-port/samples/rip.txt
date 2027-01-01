@@ -1,0 +1,10 @@
+# a comment
+square = -> (x) { x * x }
+type Point {
+  initialize = => (@x, @y) { }
+  to_string = => { "(#{@x}, #{@y})" }
+}
+list = [1, 2.5, :symbol, 'string']
+if (list.length > 3) {
+  System.puts('long')
+}

@@ -1,0 +1,158 @@
+{
+ "deleteUnsaved": {
+  "fixtures": {
+   "startedAt": "2026-12-25T14:33:51.255Z",
+   "steps": {},
+   "order": []
+  },
+  "run": {
+   "startedAt": "2026-12-25T14:34:09.100Z",
+   "steps": {
+    "s01-note-by-command": {
+     "ok": true,
+     "msFromEditToDelete": 11,
+     "fileBeforeDelete": "First line.\n",
+     "viewBeforeDelete": "First line.\nTYPED",
+     "stillThere": false,
+     "trashedCopy": "First line.\n",
+     "trashList": [
+      "ByCommand.md"
+     ],
+     "notices": [],
+     "modal": null
+    },
+    "s02-note-by-files-row-menu": {
+     "ok": true,
+     "msFromEditToDelete": 24,
+     "fileBeforeDelete": "First line.\n",
+     "viewBeforeDelete": "First line.\nTYPED",
+     "stillThere": false,
+     "trashedCopy": "First line.\nTYPED",
+     "trashList": [
+      "ByCommand.md",
+      "ByRowMenu.md"
+     ],
+     "notices": [],
+     "modal": null
+    },
+    "s03-note-by-tab-more-options": {
+     "ok": true,
+     "msFromEditToDelete": 18,
+     "fileBeforeDelete": "First line.\n",
+     "viewBeforeDelete": "First line.\nTYPED",
+     "stillThere": false,
+     "trashedCopy": "First line.\n",
+     "trashList": [
+      "ByCommand.md",
+      "ByRowMenu.md",
+      "ByTabMenu.md"
+     ],
+     "notices": [],
+     "modal": null
+    },
+    "s04-folder-holding-open-note": {
+     "ok": true,
+     "msFromEditToDelete": 23,
+     "fileBeforeDelete": "First line.\n",
+     "viewBeforeDelete": "First line.\nTYPED",
+     "stillThere": false,
+     "trashedCopy": "First line.\n",
+     "trashList": [
+      "ByCommand.md",
+      "ByRowMenu.md",
+      "ByTabMenu.md",
+      "Folder"
+     ],
+     "notices": [],
+     "modal": null
+    },
+    "s05-canvas-card-added": {
+     "ok": true,
+     "msFromEditToDelete": 88,
+     "fileBeforeDelete": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"one\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+     "viewBeforeDelete": "{\n\t\"nodes\":[\n\t\t{\"id\":\"58ead1bda35d62dd\",\"x\":0,\"y\":200,\"width\":250,\"height\":60,\"type\":\"text\",\"text\":\"TYPED\"},\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"one\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+     "stillThere": false,
+     "trashedCopy": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"one\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+     "trashList": [
+      "Board.canvas",
+      "ByCommand.md",
+      "ByRowMenu.md",
+      "ByTabMenu.md",
+      "Folder"
+     ],
+     "notices": [],
+     "modal": null
+    },
+    "s06-base-view-data-changed": {
+     "ok": true,
+     "msFromEditToDelete": 31,
+     "fileBeforeDelete": "views:\n  - type: table\n    name: Table\n",
+     "viewBeforeDelete": "views:\n  - type: table\n    name: Table\n  - type: table\n    name: TYPED\n",
+     "stillThere": false,
+     "trashedCopy": "views:\n  - type: table\n    name: Table\n",
+     "trashList": [
+      "Board.canvas",
+      "ByCommand.md",
+      "ByRowMenu.md",
+      "ByTabMenu.md",
+      "Folder",
+      "Table.base"
+     ],
+     "notices": [],
+     "modal": null
+    },
+    "s07-note-question-answered": {
+     "ok": true,
+     "msFromEditToDelete": 13,
+     "fileBeforeDelete": "First line.\n",
+     "viewBeforeDelete": "First line.\nTYPED",
+     "stillThere": false,
+     "trashedCopy": "First line.\nTYPED",
+     "trashList": [
+      "Board.canvas",
+      "ByCommand.md",
+      "ByQuestion.md",
+      "ByRowMenu.md",
+      "ByTabMenu.md",
+      "Folder",
+      "Table.base"
+     ],
+     "notices": [],
+     "modal": null
+    },
+    "s08-note-deleted-permanently": {
+     "ok": true,
+     "msFromEditToDelete": 20,
+     "fileBeforeDelete": "First line.\n",
+     "viewBeforeDelete": "First line.\nTYPED",
+     "stillThere": false,
+     "trashedCopy": null,
+     "trashList": [
+      "Board.canvas",
+      "ByCommand.md",
+      "ByQuestion.md",
+      "ByRowMenu.md",
+      "ByTabMenu.md",
+      "Folder",
+      "Table.base"
+     ],
+     "notices": [],
+     "modal": null
+    }
+   },
+   "order": [
+    "s01-note-by-command",
+    "s02-note-by-files-row-menu",
+    "s03-note-by-tab-more-options",
+    "s04-folder-holding-open-note",
+    "s05-canvas-card-added",
+    "s06-base-view-data-changed",
+    "s07-note-question-answered",
+    "s08-note-deleted-permanently"
+   ],
+   "version": "New tab - obs-vault - Obsidian 1.15.1",
+   "question": "Delete file\n\nAre you sure you want to delete “ByQuestion.md”?\n\nIt will be moved to your Obsidian trash, which is located in the “.trash” hidden folder in your vault.\n\nDon't ask again\nCancel\nDelete",
+   "versionAtEnd": "New tab - obs-vault - Obsidian 1.15.1"
+  }
+ }
+}

@@ -58,18 +58,35 @@ impl SearchFile<'_> {
 /// What a query matched in one file. Content ranges are byte ranges into
 /// `SearchFile::content`; name ranges are byte ranges into its base name,
 /// which Obsidian highlights in the result's title rather than in a match
-/// line, so the two kinds never mix.
+/// line, so the two kinds never mix. Path ranges are a `path:` term's hits,
+/// byte ranges into `SearchFile::path`: Obsidian keeps them apart from the
+/// name's (its result's `filepath` beside `filename` and `content`) and
+/// counts them in the number beside the file, where a name hit is not
+/// (`search-counts.mjs`, [[Specification#Search result counts]]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MatchSet {
     pub content: Vec<Range<usize>>,
     pub name: Vec<Range<usize>>,
+    pub path: Vec<Range<usize>>,
 }
 
 impl MatchSet {
     fn extend(&mut self, other: MatchSet) {
         self.content.extend(other.content);
         self.name.extend(other.name);
+        self.path.extend(other.path);
     }
+}
+
+/// The parts of a file a query looks at besides its path and content
+/// ([`Search::reads`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Reads {
+    pub tags: bool,
+    pub blocks: bool,
+    pub sections: bool,
+    pub tasks: bool,
+    pub properties: bool,
 }
 
 /// A query compiled for matching.
@@ -118,8 +135,46 @@ impl Search {
         self.query.is_empty()
     }
 
-    /// Whether `file` matches; on success the ranges to highlight, sorted and
-    /// merged (both empty when only the path, tags or properties matched).
+    /// Which parts of a [`SearchFile`] beyond its path and content any term
+    /// looks at: the others may be left empty.
+    pub fn reads(&self) -> Reads {
+        fn walk(node: &Node, out: &mut Reads) {
+            match node {
+                Node::All(children) | Node::Any(children) => {
+                    children.iter().for_each(|c| walk(c, out))
+                }
+                Node::Not(child) | Node::Case(_, child) => walk(child, out),
+                Node::Field(field, child) => {
+                    match field {
+                        Field::Tag => out.tags = true,
+                        Field::Block => out.blocks = true,
+                        Field::Section => out.sections = true,
+                        Field::Task | Field::TaskTodo | Field::TaskDone => out.tasks = true,
+                        Field::File | Field::Path | Field::Content | Field::Line => {}
+                    }
+                    walk(child, out)
+                }
+                Node::Text { .. } => {}
+                Node::Tag(_) => out.tags = true,
+                Node::HasProperty(_)
+                | Node::PropertyEmpty(_)
+                | Node::PropertyBool(..)
+                | Node::PropertyCompare(..) => out.properties = true,
+                Node::PropertyMatch(_, child) => {
+                    out.properties = true;
+                    walk(child, out)
+                }
+            }
+        }
+        let mut out = Reads::default();
+        walk(&self.node, &mut out);
+        out
+    }
+
+    /// Whether `file` matches; on success the ranges to highlight, each kind
+    /// sorted and merged, touching hits into one as Obsidian merges them
+    /// (`PZ12PZ34` under `/PZ\d\d/` is one hit). All three are empty when
+    /// only tags' presence or properties matched.
     pub fn matches(&self, file: &SearchFile<'_>) -> Option<MatchSet> {
         self.run(file, true)
     }
@@ -147,6 +202,7 @@ impl Search {
         Some(MatchSet {
             content: merge(hits.content),
             name: merge(hits.name),
+            path: merge(hits.path),
         })
     }
 }
@@ -395,9 +451,10 @@ fn eval_inner(
                 found
             }
             Field::Path => {
+                // The child ran over the path, so its ranges are path ranges.
                 let mut local = MatchSet::default();
                 let path = file.path;
-                eval(
+                let found = eval(
                     child,
                     file,
                     Scope {
@@ -407,7 +464,11 @@ fn eval_inner(
                     },
                     case_sensitive,
                     &mut local,
-                )
+                );
+                if found {
+                    hits.path.extend(local.content);
+                }
+                found
             }
             Field::Tag => {
                 // A non-literal tag query (regex, group): match against each tag.
@@ -728,6 +789,66 @@ mod tests {
         hits(q).map(|m| m.name.iter().map(|r| name[r.clone()].to_string()).collect())
     }
 
+    /// The matched substrings of the path, "Projects/Fox Note.md".
+    fn paths(q: &str) -> Option<Vec<String>> {
+        let path = "Projects/Fox Note.md";
+        hits(q).map(|m| m.path.iter().map(|r| path[r.clone()].to_string()).collect())
+    }
+
+    /// `path:` hits are kept apart from the name's and the content's, as
+    /// Obsidian's result keeps `filepath` beside `filename` and `content`
+    /// (`search-counts.mjs`): `path:echo` over `Echo/Echo echo.md` held
+    /// three ranges, and a bare word beside it still marked the name.
+    #[test]
+    fn path_hits_are_their_own_kind() {
+        assert_eq!(paths("path:fox"), Some(vec!["Fox".into()]));
+        assert_eq!(names("path:fox"), Some(vec![]));
+        assert_eq!(run("path:fox"), Some(vec![]));
+        assert_eq!(
+            paths("path:/o/"),
+            Some(vec!["o".into(), "o".into(), "o".into()]),
+            "every occurrence in the path"
+        );
+        assert_eq!(paths("path:fox fox"), Some(vec!["Fox".into()]));
+        assert_eq!(names("path:fox fox"), Some(vec!["Fox".into()]));
+        assert_eq!(run("path:fox fox"), Some(vec!["fox".into(), "fox".into()]));
+        assert_eq!(paths("path:zebra OR fox"), Some(vec![]));
+        assert_eq!(
+            paths("-path:zebra"),
+            Some(vec![]),
+            "a negation marks nothing"
+        );
+        assert_eq!(paths("file:fox"), Some(vec![]), "`file:` marks the name");
+    }
+
+    /// Hits that touch or overlap are one, as Obsidian merges them:
+    /// `/PZ\d\d/` over `PZ12PZ34` read one result, `needle "needle needle"`
+    /// over three `needle`s two (`search-counts.mjs`).
+    #[test]
+    fn touching_hits_are_one() {
+        let file = SearchFile {
+            path: "Overlap.md",
+            content: "Codes PZ12PZ34 and PZ56.\nneedle needle needle\n",
+            tags: &[],
+            frontmatter: None,
+            blocks: &[],
+            sections: &[],
+            tasks: &[],
+        };
+        let count = |q: &str| {
+            Search::new(q)
+                .unwrap()
+                .matches(&file)
+                .unwrap()
+                .content
+                .len()
+        };
+        assert_eq!(count("/PZ\\d\\d/"), 2);
+        assert_eq!(count("needle"), 3);
+        assert_eq!(count("\"needle needle\""), 1);
+        assert_eq!(count("needle \"needle needle\""), 2);
+    }
+
     #[test]
     fn words_match_case_insensitively_with_ranges() {
         assert_eq!(run("quick"), Some(vec!["Quick".into(), "quick".into()]));
@@ -843,6 +964,57 @@ mod tests {
     }
 
     #[test]
+    fn a_query_reads_only_the_parts_its_terms_name() {
+        let reads = |q: &str| Search::new(q).unwrap().reads();
+        let none = Reads::default();
+        assert_eq!(reads("the"), none);
+        assert_eq!(
+            reads("path:Notes file:x \"two words\" /re+/ line:(a b)"),
+            none
+        );
+        assert_eq!(reads("tag:#rock"), Reads { tags: true, ..none });
+        // A bare `#rock` is a word of the text.
+        assert_eq!(reads("#rock"), none);
+        assert_eq!(
+            reads("block:(a) section:(b)"),
+            Reads {
+                blocks: true,
+                sections: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            reads("-task-done:x"),
+            Reads {
+                tasks: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            reads("[status]"),
+            Reads {
+                properties: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            reads("the -(fox OR [draft:true])"),
+            Reads {
+                properties: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            reads("[kind:(tag:#a)]"),
+            Reads {
+                properties: true,
+                tags: true,
+                ..none
+            }
+        );
+    }
+
+    #[test]
     fn property_queries() {
         // A property hit highlights its key's line in the frontmatter.
         assert_eq!(run("[status]"), Some(vec!["status".into()]));
@@ -916,13 +1088,13 @@ mod tests {
     /// section was observed on: two notes holding `foo`, two without it.
     /// Obsidian is not uniform — a dangling `OR` or `-`, a stray `)`, a
     /// leading `(` and an unclosed quote all match as if they were not
-    /// there, while a dangling `AND` and an unclosed trailing `(` match
-    /// nothing. Each row asserts the files returned rather than the parse
+    /// there, while an unclosed trailing `(` matches nothing, and `AND` is
+    /// the word "and". Each row asserts the files returned rather than the parse
     /// tree: two of these shapes parse cleanly and went wrong only here.
     #[test]
     fn half_typed_queries_match_as_obsidian_does() {
-        // `and` sits in a note that also holds `foo`, so a query that read
-        // the dangling `AND` as an ordinary word would match it.
+        // `and` sits in one of the notes that hold `foo`, so `foo AND` tells
+        // the word from an operator with nothing after it.
         let vault = [
             ("apple.md", "apple and foo at the root\n"),
             ("notes/apple.md", "apple in a folder, with foo in it\n"),
@@ -952,8 +1124,29 @@ mod tests {
         for q in ["foo", "foo OR", "foo -", "foo )", "(foo", "\"foo", "foo \""] {
             assert_eq!(results(q), as_foo, "{q:?} should match as foo does");
         }
-        for q in ["foo AND", "foo (", "OR", "("] {
+        assert_eq!(results("foo AND"), ["apple.md"]);
+        for q in ["foo (", "OR", "("] {
             assert_eq!(results(q), Vec::<&str>::new(), "{q:?} should match nothing");
         }
+    }
+
+    /// `AND` asks for the word "and", in any case, wherever it stands
+    /// (the `search-and` probe of 2026-12-24).
+    #[test]
+    fn and_finds_the_word_and() {
+        let finds = |q: &str, content: &str| {
+            let file = SearchFile {
+                path: "n.md",
+                content,
+                ..Default::default()
+            };
+            Search::new(q).unwrap().matches(&file).is_some()
+        };
+        for q in ["foo AND", "(foo AND)", "AND foo", "foo and", "AND"] {
+            assert!(finds(q, "foo and bar"), "{q:?}");
+            assert!(!finds(q, "foo bar"), "{q:?}");
+        }
+        assert!(finds("foo AND bar", "bar and foo"));
+        assert!(!finds("foo AND bar", "bar foo"));
     }
 }

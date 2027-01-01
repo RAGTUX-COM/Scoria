@@ -57,22 +57,35 @@ serde.workspace = true
 serde_json.workspace = true
 rayon.workspace = true
 notify.workspace = true
+parking_lot.workspace = true
 regex.workspace = true
+regex-syntax.workspace = true
 serde_yaml.workspace = true
 chrono.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 http_client.workspace = true
+accesskit.workspace = true
 ureq.workspace = true
 futures.workspace = true
 # Already in the tree through gpui; a rendered PDF page is handed to gpui as
 # one of its `image` frames.
 image.workspace = true
+# Already in the tree through gpui: a graph too large to paint as shapes is
+# drawn into a bitmap off the UI thread.
+tiny-skia.workspace = true
 raw-window-handle.workspace = true
 smallvec.workspace = true
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 x11rb.workspace = true
+
+# Both already in the tree (async-process, scoria-vault): the signals that
+# end the app, heard as a stream on the main thread, and `sigaction` to see
+# which of them the app was started ignoring.
+[target.'cfg(unix)'.dependencies]
+async-signal = "0.2"
+libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true

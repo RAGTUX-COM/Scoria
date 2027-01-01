@@ -1,0 +1,6900 @@
+{
+ "probe": "link-menu-rows",
+ "startedAt": "2026-12-25T06:53:09.910Z",
+ "steps": {
+  "s01-live": {
+   "ok": true,
+   "https": {
+    "text": "[site](https://example.invalid/a)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)plainhttps://example.",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 4
+      },
+      "to": {
+       "line": 2,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a"
+     ],
+     "notices": [
+      "URL copied to your clipboard",
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)plainhttps://example.",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 4
+      },
+      "to": {
+       "line": 2,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "http": {
+    "text": "[plain](http://example.invalid/)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "http://example.invalid/",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.site[plain](http://example.invalid/)https://example.in",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 3
+      },
+      "to": {
+       "line": 4,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "http://example.invalid/"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.site[plain](http://example.invalid/)https://example.in",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 3
+      },
+      "to": {
+       "line": 4,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "bare": {
+    "text": "https://example.invalid/bare?q=1&r=2#f",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/bare?q=1&r=2#f",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 12
+      },
+      "to": {
+       "line": 6,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/bare?q=1&r=2#f"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 12
+      },
+      "to": {
+       "line": 6,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    }
+   },
+   "bareEnd": {
+    "text": "https://example.invalid/end.",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/end",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 12
+      },
+      "to": {
+       "line": 8,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/end"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 12
+      },
+      "to": {
+       "line": 8,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    }
+   },
+   "angle": {
+    "text": "<https://example.invalid/angle>",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/angle",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 12
+      },
+      "to": {
+       "line": 10,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/angle"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 12
+      },
+      "to": {
+       "line": 10,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    }
+   },
+   "title": {
+    "text": "[titled](https://example.invalid/t \"A title\")",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/t",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 4
+      },
+      "to": {
+       "line": 12,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/t"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 3
+      },
+      "to": {
+       "line": 12,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "spaces": {
+    "text": "[spaced](<https://example.invalid/a b>)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a%20b",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 3
+      },
+      "to": {
+       "line": 14,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a%20b"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 3
+      },
+      "to": {
+       "line": 14,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "escaped": {
+    "text": "[escaped](https://example.invalid/a%20b/%C3%A9)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a%20b/%C3%A9",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 3
+      },
+      "to": {
+       "line": 16,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a%20b/%C3%A9"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 3
+      },
+      "to": {
+       "line": 16,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "unicode": {
+    "text": "[uni](https://example.invalid/é)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/%C3%A9",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 32
+      },
+      "to": {
+       "line": 18,
+       "ch": 32
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/%C3%A9"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 4
+      },
+      "to": {
+       "line": 18,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "parens": {
+    "text": "[parens](https://example.invalid/a_(b))",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a_(b)",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 20,
+       "ch": 4
+      },
+      "to": {
+       "line": 20,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a_(b)"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 20,
+       "ch": 3
+      },
+      "to": {
+       "line": 20,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "alias": {
+    "text": "[a](https://example.invalid)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 22,
+       "ch": 0
+      },
+      "to": {
+       "line": 22,
+       "ch": 0
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 22,
+       "ch": 1
+      },
+      "to": {
+       "line": 22,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    }
+   },
+   "mailto": {
+    "text": "[mail](mailto:a@example.invalid)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "mailto:a@example.invalid",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 24,
+       "ch": 4
+      },
+      "to": {
+       "line": 24,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "mailto:a@example.invalid"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 24,
+       "ch": 4
+      },
+      "to": {
+       "line": 24,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "email": {
+    "text": "<a@example.invalid>",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "mailto:a@example.invalid",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 26,
+       "ch": 4
+      },
+      "to": {
+       "line": 26,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "mailto:a@example.invalid"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 26,
+       "ch": 4
+      },
+      "to": {
+       "line": 26,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "obsidian": {
+    "text": "[obs](obsidian://open?file=Other)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "obsidian://open?file=Other",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 28,
+       "ch": 3
+      },
+      "to": {
+       "line": 28,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "obsidian://open?file=Other"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 28,
+       "ch": 3
+      },
+      "to": {
+       "line": 28,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "file": {
+    "text": "[file](file:///tmp/nothing-here.txt)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "file:///tmp/nothing-here.txt",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 30,
+       "ch": 4
+      },
+      "to": {
+       "line": 30,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "file:///tmp/nothing-here.txt"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 30,
+       "ch": 4
+      },
+      "to": {
+       "line": 30,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "tel": {
+    "text": "[tel](tel:+123)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "tel:+123",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 32,
+       "ch": 2
+      },
+      "to": {
+       "line": 32,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "tel:+123"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 32,
+       "ch": 2
+      },
+      "to": {
+       "line": 32,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    }
+   },
+   "ftp": {
+    "text": "[ftp](ftp://example.invalid/x)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "ftp://example.invalid/x",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 34,
+       "ch": 3
+      },
+      "to": {
+       "line": 34,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "ftp://example.invalid/x"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 34,
+       "ch": 3
+      },
+      "to": {
+       "line": 34,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "custom": {
+    "text": "[cus](foo:bar)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "foo:bar",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 36,
+       "ch": 2
+      },
+      "to": {
+       "line": 36,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "foo:bar"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 36,
+       "ch": 2
+      },
+      "to": {
+       "line": 36,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    }
+   },
+   "javascript": {
+    "text": "[js](javascript:alert(1))",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 38,
+       "ch": 2
+      },
+      "to": {
+       "line": 38,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "javascript:alert(1)"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 38,
+       "ch": 2
+      },
+      "to": {
+       "line": 38,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    }
+   },
+   "data": {
+    "text": "[data](data:text/plain,hi)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 40,
+       "ch": 4
+      },
+      "to": {
+       "line": 40,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "data:text/plain,hi"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 40,
+       "ch": 4
+      },
+      "to": {
+       "line": 40,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "www": {
+    "text": "www.example.invalid",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://www.example.invalid/",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 42,
+       "ch": 6
+      },
+      "to": {
+       "line": 42,
+       "ch": 6
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://www.example.invalid/"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 42,
+       "ch": 6
+      },
+      "to": {
+       "line": 42,
+       "ch": 6
+      },
+      "selection": ""
+     }
+    }
+   },
+   "absolute": {
+    "text": "[abs](/etc/hostname)",
+    "rows": [
+     "Create this file"
+    ]
+   },
+   "ms": 73397
+  },
+  "s02-live": {
+   "ok": true,
+   "plain": {
+    "text": "[[Nowhere]]",
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Nowhere.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Nowhere.md": ""
+    },
+    "changed": []
+   },
+   "alias": {
+    "text": "[[Alias target|shown]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Alias target.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Alias target.md": ""
+    },
+    "changed": []
+   },
+   "heading": {
+    "text": "[[Headed#Part]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Headed.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Headed.md": ""
+    },
+    "changed": []
+   },
+   "folder": {
+    "text": "[[New folder/Inside]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "New folder/Inside.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "New folder/": null,
+     "New folder/Inside.md": ""
+    },
+    "changed": []
+   },
+   "md": {
+    "text": "[md](Mark%20down.md)",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Mark down.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Mark down.md": ""
+    },
+    "changed": []
+   },
+   "mdNoExt": {
+    "text": "[md](NoExt)",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "NoExt.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "NoExt.md": ""
+    },
+    "changed": []
+   },
+   "mdFolder": {
+    "text": "[md](Sub/there.md)",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Sub/there.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Sub/there.md": ""
+    },
+    "changed": []
+   },
+   "relative": {
+    "text": "[md](../Up.md)",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [
+     "Path \"..\" is outside the vault.",
+     "Path \"..\" is outside the vault."
+    ],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "Start.NowhereshownHeaded#PartNew folder/Insidemdmdmd[md](../",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Gone.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 16,
+      "ch": 2
+     },
+     "to": {
+      "line": 16,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "made": {},
+    "changed": []
+   },
+   "canvas": {
+    "text": "[[Draw.canvas]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "canvas-wrapper node-insert-event",
+     "leaf": "canvas",
+     "row": null,
+     "text": "Drag from below or double clickSpace + Drag to panCtrl + Scr",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "canvas",
+      "file": "Draw.canvas",
+      "mode": null,
+      "active": true
+     }
+    ],
+    "caret": null,
+    "made": {
+     "Draw.canvas": ""
+    },
+    "changed": []
+   },
+   "base": {
+    "text": "[[Data.base]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "bases-table-container node-insert-event",
+     "leaf": "bases",
+     "row": null,
+     "text": "Data.baseExtGoneInOtherRef",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "bases",
+      "file": "Data.base",
+      "mode": null,
+      "active": true
+     }
+    ],
+    "caret": null,
+    "made": {
+     "Data.base": ""
+    },
+    "changed": []
+   },
+   "image": {
+    "text": "[[pic.png]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "pic.png.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "pic.png.md": ""
+    },
+    "changed": []
+   },
+   "dotted": {
+    "text": "[[v1.2]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "v1.2.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "v1.2.md": ""
+    },
+    "changed": []
+   },
+   "bad": {
+    "text": "[[Bad:name]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [
+     "File name cannot contain any of the following characters: \\ / :",
+     "File name cannot contain any of the following characters: \\ / :"
+    ],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "Start.NowhereshownHeaded#PartNew folder/InsidemdmdmdmdDraw.c",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Gone.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 26,
+      "ch": 4
+     },
+     "to": {
+      "line": 26,
+      "ch": 4
+     },
+     "selection": ""
+    },
+    "made": {},
+    "changed": []
+   },
+   "embed": {
+    "text": "![[Embedded]]",
+    "menu": [],
+    "clicked": false
+   },
+   "selfHead": {
+    "text": "[[#No such heading]]",
+    "menu": [],
+    "clicked": false
+   },
+   "ms": 45883
+  },
+  "s01-source": {
+   "ok": true,
+   "https": {
+    "text": "[site](https://example.invalid/a)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 4
+      },
+      "to": {
+       "line": 2,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a"
+     ],
+     "notices": [
+      "URL copied to your clipboard",
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 4
+      },
+      "to": {
+       "line": 2,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "http": {
+    "text": "[plain](http://example.invalid/)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "http://example.invalid/",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 3
+      },
+      "to": {
+       "line": 4,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "http://example.invalid/"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 3
+      },
+      "to": {
+       "line": 4,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "bare": {
+    "text": "https://example.invalid/bare?q=1&r=2#f",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/bare?q=1&r=2#f",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 12
+      },
+      "to": {
+       "line": 6,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/bare?q=1&r=2#f"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 12
+      },
+      "to": {
+       "line": 6,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    }
+   },
+   "bareEnd": {
+    "text": "https://example.invalid/end.",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/end",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 12
+      },
+      "to": {
+       "line": 8,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/end"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 12
+      },
+      "to": {
+       "line": 8,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    }
+   },
+   "angle": {
+    "text": "<https://example.invalid/angle>",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/angle",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 12
+      },
+      "to": {
+       "line": 10,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/angle"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 12
+      },
+      "to": {
+       "line": 10,
+       "ch": 12
+      },
+      "selection": ""
+     }
+    }
+   },
+   "title": {
+    "text": "[titled](https://example.invalid/t \"A title\")",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/t",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 3
+      },
+      "to": {
+       "line": 12,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/t"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 3
+      },
+      "to": {
+       "line": 12,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "spaces": {
+    "text": "[spaced](<https://example.invalid/a b>)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a%20b",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 3
+      },
+      "to": {
+       "line": 14,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a%20b"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 3
+      },
+      "to": {
+       "line": 14,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "escaped": {
+    "text": "[escaped](https://example.invalid/a%20b/%C3%A9)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a%20b/%C3%A9",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 3
+      },
+      "to": {
+       "line": 16,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a%20b/%C3%A9"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 3
+      },
+      "to": {
+       "line": 16,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "unicode": {
+    "text": "[uni](https://example.invalid/é)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/%C3%A9",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 4
+      },
+      "to": {
+       "line": 18,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/%C3%A9"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 4
+      },
+      "to": {
+       "line": 18,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "parens": {
+    "text": "[parens](https://example.invalid/a_(b))",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a_(b)",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 20,
+       "ch": 3
+      },
+      "to": {
+       "line": 20,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a_(b)"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 20,
+       "ch": 3
+      },
+      "to": {
+       "line": 20,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "alias": {
+    "text": "[a](https://example.invalid)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 22,
+       "ch": 1
+      },
+      "to": {
+       "line": 22,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 22,
+       "ch": 1
+      },
+      "to": {
+       "line": 22,
+       "ch": 1
+      },
+      "selection": ""
+     }
+    }
+   },
+   "mailto": {
+    "text": "[mail](mailto:a@example.invalid)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "mailto:a@example.invalid",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 24,
+       "ch": 4
+      },
+      "to": {
+       "line": 24,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "mailto:a@example.invalid"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 24,
+       "ch": 4
+      },
+      "to": {
+       "line": 24,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "email": {
+    "text": "<a@example.invalid>",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "mailto:a@example.invalid",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 26,
+       "ch": 4
+      },
+      "to": {
+       "line": 26,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "mailto:a@example.invalid"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 26,
+       "ch": 4
+      },
+      "to": {
+       "line": 26,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "obsidian": {
+    "text": "[obs](obsidian://open?file=Other)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "obsidian://open?file=Other",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 28,
+       "ch": 3
+      },
+      "to": {
+       "line": 28,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "obsidian://open?file=Other"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 28,
+       "ch": 3
+      },
+      "to": {
+       "line": 28,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "file": {
+    "text": "[file](file:///tmp/nothing-here.txt)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "file:///tmp/nothing-here.txt",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 30,
+       "ch": 4
+      },
+      "to": {
+       "line": 30,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "file:///tmp/nothing-here.txt"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 30,
+       "ch": 4
+      },
+      "to": {
+       "line": 30,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "tel": {
+    "text": "[tel](tel:+123)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "tel:+123",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 32,
+       "ch": 2
+      },
+      "to": {
+       "line": 32,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "tel:+123"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 32,
+       "ch": 2
+      },
+      "to": {
+       "line": 32,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    }
+   },
+   "ftp": {
+    "text": "[ftp](ftp://example.invalid/x)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "ftp://example.invalid/x",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 34,
+       "ch": 3
+      },
+      "to": {
+       "line": 34,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "ftp://example.invalid/x"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 34,
+       "ch": 3
+      },
+      "to": {
+       "line": 34,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "custom": {
+    "text": "[cus](foo:bar)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "foo:bar",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 36,
+       "ch": 2
+      },
+      "to": {
+       "line": 36,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "foo:bar"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 36,
+       "ch": 2
+      },
+      "to": {
+       "line": 36,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    }
+   },
+   "javascript": {
+    "text": "[js](javascript:alert(1))",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 38,
+       "ch": 2
+      },
+      "to": {
+       "line": 38,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "javascript:alert(1)"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 38,
+       "ch": 2
+      },
+      "to": {
+       "line": 38,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    }
+   },
+   "data": {
+    "text": "[data](data:text/plain,hi)",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 40,
+       "ch": 4
+      },
+      "to": {
+       "line": 40,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "data:text/plain,hi"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 40,
+       "ch": 4
+      },
+      "to": {
+       "line": 40,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "www": {
+    "text": "www.example.invalid",
+    "rows": [
+     "Open link in default browser",
+     "Copy URL"
+    ],
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://www.example.invalid/",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 42,
+       "ch": 6
+      },
+      "to": {
+       "line": 42,
+       "ch": 6
+      },
+      "selection": ""
+     }
+    },
+    "copy": {
+     "opened": [],
+     "copied": [
+      "https://www.example.invalid/"
+     ],
+     "notices": [
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)[plain](http://exampl",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 42,
+       "ch": 6
+      },
+      "to": {
+       "line": 42,
+       "ch": 6
+      },
+      "selection": ""
+     }
+    }
+   },
+   "absolute": {
+    "text": "[abs](/etc/hostname)",
+    "rows": [
+     "Create this file"
+    ]
+   },
+   "ms": 73771
+  },
+  "s02-source": {
+   "ok": true,
+   "plain": {
+    "text": "[[Nowhere]]",
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Nowhere.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Nowhere.md": ""
+    },
+    "changed": []
+   },
+   "alias": {
+    "text": "[[Alias target|shown]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Alias target.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Alias target.md": ""
+    },
+    "changed": []
+   },
+   "heading": {
+    "text": "[[Headed#Part]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Headed.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Headed.md": ""
+    },
+    "changed": []
+   },
+   "folder": {
+    "text": "[[New folder/Inside]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "New folder/Inside.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "New folder/": null,
+     "New folder/Inside.md": ""
+    },
+    "changed": []
+   },
+   "md": {
+    "text": "[md](Mark%20down.md)",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Mark down.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Mark down.md": ""
+    },
+    "changed": []
+   },
+   "mdNoExt": {
+    "text": "[md](NoExt)",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "NoExt.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "NoExt.md": ""
+    },
+    "changed": []
+   },
+   "mdFolder": {
+    "text": "[md](Sub/there.md)",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Sub/there.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Sub/there.md": ""
+    },
+    "changed": []
+   },
+   "relative": {
+    "text": "[md](../Up.md)",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [
+     "Path \"..\" is outside the vault.",
+     "Path \"..\" is outside the vault."
+    ],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "Start.[[Nowhere]][[Alias target|shown]][[Headed#Part]][[New ",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Gone.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 16,
+      "ch": 2
+     },
+     "to": {
+      "line": 16,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "made": {},
+    "changed": []
+   },
+   "canvas": {
+    "text": "[[Draw.canvas]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "canvas-wrapper node-insert-event",
+     "leaf": "canvas",
+     "row": null,
+     "text": "Drag from below or double clickSpace + Drag to panCtrl + Scr",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "canvas",
+      "file": "Draw.canvas",
+      "mode": null,
+      "active": true
+     }
+    ],
+    "caret": null,
+    "made": {
+     "Draw.canvas": ""
+    },
+    "changed": []
+   },
+   "base": {
+    "text": "[[Data.base]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "bases-table-container node-insert-event",
+     "leaf": "bases",
+     "row": null,
+     "text": "Data.baseExtGoneInOtherRef",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "bases",
+      "file": "Data.base",
+      "mode": null,
+      "active": true
+     }
+    ],
+    "caret": null,
+    "made": {
+     "Data.base": ""
+    },
+    "changed": []
+   },
+   "image": {
+    "text": "[[pic.png]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "pic.png.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "pic.png.md": ""
+    },
+    "changed": []
+   },
+   "dotted": {
+    "text": "[[v1.2]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "v1.2.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "v1.2.md": ""
+    },
+    "changed": []
+   },
+   "bad": {
+    "text": "[[Bad:name]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [
+     "File name cannot contain any of the following characters: \\ / :",
+     "File name cannot contain any of the following characters: \\ / :"
+    ],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "Start.[[Nowhere]][[Alias target|shown]][[Headed#Part]][[New ",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Gone.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 26,
+      "ch": 4
+     },
+     "to": {
+      "line": 26,
+      "ch": 4
+     },
+     "selection": ""
+    },
+    "made": {},
+    "changed": []
+   },
+   "embed": {
+    "text": "![[Embedded]]",
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Embedded.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Embedded.md": ""
+    },
+    "changed": []
+   },
+   "selfHead": {
+    "text": "[[#No such heading]]",
+    "menu": [],
+    "clicked": false
+   },
+   "ms": 46100
+  },
+  "s03": {
+   "ok": true,
+   "root-bare": {
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Made here.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Made here.md": ""
+    },
+    "changed": []
+   },
+   "root-path": {
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Deep/Made.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Deep/": null,
+     "Deep/Made.md": ""
+    },
+    "changed": []
+   },
+   "root-markdown": {
+    "menu": [],
+    "clicked": false
+   },
+   "current-bare": {
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Sub/Made here.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Sub/Made here.md": ""
+    },
+    "changed": []
+   },
+   "current-path": {
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Deep/Made.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Deep/": null,
+     "Deep/Made.md": ""
+    },
+    "changed": []
+   },
+   "current-markdown": {
+    "menu": [],
+    "clicked": false
+   },
+   "folder-bare": {
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Made here.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Made here.md": ""
+    },
+    "changed": []
+   },
+   "folder-path": {
+    "menu": [
+     "Create this file"
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Deep/Made.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Deep/": null,
+     "Deep/Made.md": ""
+    },
+    "changed": []
+   },
+   "folder-markdown": {
+    "menu": [],
+    "clicked": false
+   },
+   "ms": 26978
+  },
+  "s04": {
+   "ok": true,
+   "external": {
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "Open link in default browser": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "A",
+      "cls": "external-link",
+      "leaf": "markdown",
+      "row": null,
+      "text": "site",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "preview",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "made": []
+    },
+    "Copy URL": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/a"
+     ],
+     "notices": [
+      "URL copied to your clipboard",
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "A",
+      "cls": "external-link",
+      "leaf": "markdown",
+      "row": null,
+      "text": "site",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "preview",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "made": []
+    }
+   },
+   "bare": {
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "Open link in default browser": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/bare?q=1&r=2#f",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "A",
+      "cls": "external-link",
+      "leaf": "markdown",
+      "row": null,
+      "text": "https://example.invalid/bare?q=1&r=2#f",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "preview",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "made": []
+    },
+    "Copy URL": {
+     "opened": [],
+     "copied": [
+      "https://example.invalid/bare?q=1&r=2#f"
+     ],
+     "notices": [
+      "URL copied to your clipboard",
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "A",
+      "cls": "external-link",
+      "leaf": "markdown",
+      "row": null,
+      "text": "https://example.invalid/bare?q=1&r=2#f",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "preview",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "made": []
+    }
+   },
+   "mailto": {
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "Open link in default browser": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "mailto:a@example.invalid",
+        "_external"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "A",
+      "cls": "external-link",
+      "leaf": "markdown",
+      "row": null,
+      "text": "mail",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "preview",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "made": []
+    },
+    "Copy URL": {
+     "opened": [],
+     "copied": [
+      "mailto:a@example.invalid"
+     ],
+     "notices": [
+      "URL copied to your clipboard",
+      "URL copied to your clipboard"
+     ],
+     "modals": [],
+     "focus": {
+      "tag": "A",
+      "cls": "external-link",
+      "leaf": "markdown",
+      "row": null,
+      "text": "mail",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "preview",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "made": []
+    }
+   },
+   "dangling": {
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     }
+    ],
+    "Create this file": {
+     "opened": [],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Nowhere.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "made": [
+      "Nowhere.md"
+     ]
+    }
+   },
+   "danglingMd": {
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     }
+    ],
+    "Create this file": {
+     "opened": [],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Mark down.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "made": [
+      "Mark down.md"
+     ]
+    }
+   },
+   "ms": 48389
+  },
+  "s05": {
+   "ok": true,
+   "reference-live": {
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "copy": [
+     "https://example.invalid/reference"
+    ]
+   },
+   "reference-source": {
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "copy": [
+     "https://example.invalid/reference"
+    ]
+   },
+   "image-live": {
+    "menu": [
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Format",
+      "icon": "lucide-paintbrush",
+      "section": "selection.format",
+      "submenu": true
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ]
+   },
+   "image-source": {
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "copy": [
+     "https://example.invalid/i.png"
+    ]
+   },
+   "cell-live": {
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     },
+     "---",
+     "---",
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "copy": [
+     "https://example.invalid/cell"
+    ]
+   },
+   "cell-source": {
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "copy": [
+     "https://example.invalid/cell"
+    ]
+   },
+   "cellGone-live": {
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     "---",
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ]
+   },
+   "cellGone-source": {
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ]
+   },
+   "ms": 14649
+  },
+  "s06": {
+   "ok": true,
+   "https": {
+    "text": "[site](https://example.invalid/a)",
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "https://example.invalid/a",
+        "_external"
+       ]
+      },
+      {
+       "by": "main",
+       "n": "openExternal",
+       "a": [
+        "https://example.invalid/a"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.[site](https://example.invalid/a)plainhttps://example.",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 4
+      },
+      "to": {
+       "line": 2,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "mailto": {
+    "text": "[mail](mailto:a@example.invalid)",
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "mailto:a@example.invalid",
+        "_external"
+       ]
+      },
+      {
+       "by": "main",
+       "n": "showMessageBox",
+       "options": {
+        "type": "warning",
+        "title": "Open external link?",
+        "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: mailto:a@example.invalid",
+        "buttons": [
+         "Open Link",
+         "Cancel"
+        ],
+        "defaultId": 1,
+        "cancelId": 1,
+        "checkboxLabel": "Always open mailto:// links"
+       }
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 24,
+       "ch": 4
+      },
+      "to": {
+       "line": 24,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "obsidian": {
+    "text": "[obs](obsidian://open?file=Other)",
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "obsidian://open?file=Other",
+        "_external"
+       ]
+      },
+      {
+       "by": "main",
+       "n": "openExternal",
+       "a": [
+        "obsidian://open?file=Other"
+       ]
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 28,
+       "ch": 3
+      },
+      "to": {
+       "line": 28,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "file": {
+    "text": "[file](file:///tmp/nothing-here.txt)",
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "file:///tmp/nothing-here.txt",
+        "_external"
+       ]
+      },
+      {
+       "by": "main",
+       "n": "showMessageBox",
+       "options": {
+        "type": "warning",
+        "title": "Open external link?",
+        "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: file:///tmp/nothing-here.txt",
+        "buttons": [
+         "Open Link",
+         "Cancel"
+        ],
+        "defaultId": 1,
+        "cancelId": 1,
+        "checkboxLabel": "Always open file:// links"
+       }
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 30,
+       "ch": 4
+      },
+      "to": {
+       "line": 30,
+       "ch": 4
+      },
+      "selection": ""
+     }
+    }
+   },
+   "tel": {
+    "text": "[tel](tel:+123)",
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "tel:+123",
+        "_external"
+       ]
+      },
+      {
+       "by": "main",
+       "n": "showMessageBox",
+       "options": {
+        "type": "warning",
+        "title": "Open external link?",
+        "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: tel:+123",
+        "buttons": [
+         "Open Link",
+         "Cancel"
+        ],
+        "defaultId": 1,
+        "cancelId": 1,
+        "checkboxLabel": "Always open tel:// links"
+       }
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 32,
+       "ch": 2
+      },
+      "to": {
+       "line": 32,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    }
+   },
+   "ftp": {
+    "text": "[ftp](ftp://example.invalid/x)",
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "ftp://example.invalid/x",
+        "_external"
+       ]
+      },
+      {
+       "by": "main",
+       "n": "showMessageBox",
+       "options": {
+        "type": "warning",
+        "title": "Open external link?",
+        "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: ftp://example.invalid/x",
+        "buttons": [
+         "Open Link",
+         "Cancel"
+        ],
+        "defaultId": 1,
+        "cancelId": 1,
+        "checkboxLabel": "Always open ftp:// links"
+       }
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 34,
+       "ch": 3
+      },
+      "to": {
+       "line": 34,
+       "ch": 3
+      },
+      "selection": ""
+     }
+    }
+   },
+   "custom": {
+    "text": "[cus](foo:bar)",
+    "open": {
+     "opened": [
+      {
+       "by": "window.open",
+       "a": [
+        "foo:bar",
+        "_external"
+       ]
+      },
+      {
+       "by": "main",
+       "n": "showMessageBox",
+       "options": {
+        "type": "warning",
+        "title": "Open external link?",
+        "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: foo:bar",
+        "buttons": [
+         "Open Link",
+         "Cancel"
+        ],
+        "defaultId": 1,
+        "cancelId": 1,
+        "checkboxLabel": "Always open foo:// links"
+       }
+      }
+     ],
+     "copied": [],
+     "notices": [],
+     "modals": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Start.siteplainhttps://example.invalid/bare?q=1&r=2#fhttps:/",
+      "selection": ""
+     },
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Ext.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "caret": {
+      "from": {
+       "line": 36,
+       "ch": 2
+      },
+      "to": {
+       "line": 36,
+       "ch": 2
+      },
+      "selection": ""
+     }
+    }
+   },
+   "wwwReading": {
+    "href": "http://www.example.invalid",
+    "copied": [
+     "http://www.example.invalid"
+    ]
+   },
+   "absolute": {
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "etc/hostname.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "etc/": null,
+     "etc/hostname.md": ""
+    },
+    "changed": []
+   },
+   "folder-bare": {
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Notes here/Made here.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Notes here/Made here.md": ""
+    },
+    "changed": []
+   },
+   "folder-path": {
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ],
+    "clicked": true,
+    "opened": [],
+    "copied": [],
+    "notices": [],
+    "modals": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "cm-content cm-lineWrapping",
+     "leaf": "markdown",
+     "row": null,
+     "text": "",
+     "selection": ""
+    },
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Deep/Made.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "made": {
+     "Deep/": null,
+     "Deep/Made.md": ""
+    },
+    "changed": []
+   },
+   "ms": 32410
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.MNJF - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "stubs": {
+  "stub": true,
+  "here": true
+ },
+ "windowAtEnd": {
+  "title": "In - v.MNJF - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T06:53:43.586Z"
+}

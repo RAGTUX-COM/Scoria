@@ -1,0 +1,7 @@
+# dump.py --listen 9, with workspace:copy-path run four seconds in. Before:
+listening for 9 s
+0 announcement(s)
+# After:
+listening for 9 s
+object:announcement polite from notification "Copied to your clipboard": "Copied to your clipboard"
+1 announcement(s)

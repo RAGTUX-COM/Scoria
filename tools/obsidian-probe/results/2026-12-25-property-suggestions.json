@@ -1,0 +1,6858 @@
+{
+ "probe": "property-suggestions",
+ "startedAt": "2026-12-25T08:46:51.869Z",
+ "steps": {
+  "s00": {
+   "ok": true,
+   "all": [
+    "rating:number:undefined",
+    "due:date:undefined",
+    "when:datetime:undefined",
+    "done:checkbox:undefined",
+    "topics:multitext:undefined",
+    "bulklist:multitext:undefined",
+    "unused:number:undefined",
+    "aliases:aliases:undefined",
+    "cssclasses:multitext:undefined",
+    "tags:tags:undefined",
+    "status:text:undefined",
+    "author:text:undefined",
+    "Zeta:text:undefined",
+    "stat:text:undefined",
+    "last-status:text:undefined",
+    "alpha:text:undefined",
+    "tsatus:text:undefined",
+    "Status2:text:undefined",
+    "my status:text:undefined",
+    "link:text:undefined",
+    "k01:number:undefined",
+    "k02:number:undefined",
+    "k03:number:undefined",
+    "k04:number:undefined",
+    "k05:number:undefined",
+    "k06:number:undefined",
+    "k07:number:undefined",
+    "k08:number:undefined",
+    "k09:number:undefined",
+    "k10:number:undefined",
+    "k11:number:undefined",
+    "k12:number:undefined",
+    "k13:number:undefined",
+    "k14:number:undefined",
+    "k15:number:undefined",
+    "k16:number:undefined",
+    "k17:number:undefined",
+    "k18:number:undefined",
+    "k19:number:undefined",
+    "k20:number:undefined",
+    "k21:number:undefined",
+    "k22:number:undefined",
+    "k23:number:undefined",
+    "k24:number:undefined",
+    "k25:number:undefined",
+    "k26:number:undefined",
+    "k27:number:undefined",
+    "k28:number:undefined",
+    "k29:number:undefined",
+    "k30:number:undefined",
+    "k31:number:undefined",
+    "k32:number:undefined",
+    "k33:number:undefined",
+    "k34:number:undefined",
+    "k35:number:undefined",
+    "k36:number:undefined",
+    "k37:number:undefined",
+    "k38:number:undefined",
+    "k39:number:undefined",
+    "k40:number:undefined",
+    "k41:number:undefined",
+    "k42:number:undefined",
+    "k43:number:undefined",
+    "k44:number:undefined",
+    "k45:number:undefined",
+    "k46:number:undefined",
+    "k47:number:undefined",
+    "k48:number:undefined",
+    "k49:number:undefined",
+    "k50:number:undefined",
+    "k51:number:undefined",
+    "k52:number:undefined",
+    "k53:number:undefined",
+    "k54:number:undefined",
+    "k55:number:undefined",
+    "k56:number:undefined",
+    "k57:number:undefined",
+    "k58:number:undefined",
+    "k59:number:undefined",
+    "k60:number:undefined",
+    "bulk:text:undefined"
+   ],
+   "api": [
+    "constructor",
+    "load",
+    "registerListeners",
+    "onRaw",
+    "onCacheChanged",
+    "onCacheFinished",
+    "onVaultConfigChanged",
+    "rebuildProperties",
+    "getAllProperties",
+    "getPropertyOccurrences",
+    "getAssignedWidget",
+    "getWidget",
+    "getTypeInfo",
+    "getPropertyInfo",
+    "loadData",
+    "save",
+    "setType",
+    "unsetType",
+    "trigger",
+    "on"
+   ],
+   "ms": 4
+  },
+  "s01": {
+   "ok": true,
+   "live": {
+    "rowsBefore": 9,
+    "at60ms": {
+     "focus": "INPUT.metadata-property-key-input",
+     "focusRow": "",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-key",
+       "n": 72,
+       "selected": 0,
+       "rows": [
+        "bulklist <lucide-list>",
+        "unused <lucide-binary>",
+        "author <lucide-text>",
+        "Zeta <lucide-text>",
+        "stat <lucide-text>",
+        "last-status <lucide-text>",
+        "alpha <lucide-text>",
+        "tsatus <lucide-text>",
+        "Status2 <lucide-text>",
+        "my status <lucide-text>",
+        "link <lucide-text>",
+        "k01 <lucide-binary>",
+        "k02 <lucide-binary>",
+        "k03 <lucide-binary>",
+        "k04 <lucide-binary>",
+        "k05 <lucide-binary>",
+        "k06 <lucide-binary>",
+        "k07 <lucide-binary>",
+        "k08 <lucide-binary>",
+        "k09 <lucide-binary>",
+        "k10 <lucide-binary>",
+        "k11 <lucide-binary>",
+        "k12 <lucide-binary>",
+        "k13 <lucide-binary>",
+        "k14 <lucide-binary>",
+        "k15 <lucide-binary>",
+        "k16 <lucide-binary>",
+        "k17 <lucide-binary>",
+        "k18 <lucide-binary>",
+        "k19 <lucide-binary>",
+        "k20 <lucide-binary>",
+        "k21 <lucide-binary>",
+        "k22 <lucide-binary>",
+        "k23 <lucide-binary>",
+        "k24 <lucide-binary>",
+        "k25 <lucide-binary>",
+        "k26 <lucide-binary>",
+        "k27 <lucide-binary>",
+        "k28 <lucide-binary>",
+        "k29 <lucide-binary>",
+        "k30 <lucide-binary>",
+        "k31 <lucide-binary>",
+        "k32 <lucide-binary>",
+        "k33 <lucide-binary>",
+        "k34 <lucide-binary>",
+        "k35 <lucide-binary>",
+        "k36 <lucide-binary>",
+        "k37 <lucide-binary>",
+        "k38 <lucide-binary>",
+        "k39 <lucide-binary>",
+        "k40 <lucide-binary>",
+        "k41 <lucide-binary>",
+        "k42 <lucide-binary>",
+        "k43 <lucide-binary>",
+        "k44 <lucide-binary>",
+        "k45 <lucide-binary>",
+        "k46 <lucide-binary>",
+        "k47 <lucide-binary>",
+        "k48 <lucide-binary>",
+        "k49 <lucide-binary>",
+        "k50 <lucide-binary>",
+        "k51 <lucide-binary>",
+        "k52 <lucide-binary>",
+        "k53 <lucide-binary>",
+        "k54 <lucide-binary>",
+        "k55 <lucide-binary>",
+        "k56 <lucide-binary>",
+        "k57 <lucide-binary>",
+        "k58 <lucide-binary>",
+        "k59 <lucide-binary>",
+        "k60 <lucide-binary>",
+        "bulk <lucide-text>"
+       ]
+      }
+     ]
+    },
+    "at860ms": {
+     "focus": "INPUT.metadata-property-key-input",
+     "focusText": "",
+     "focusRow": "",
+     "focusBox": {
+      "x": 532,
+      "y": 483.5,
+      "w": 124,
+      "h": 28
+     },
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-key",
+       "box": {
+        "x": 532,
+        "y": 516.5,
+        "w": 132.9,
+        "h": 300
+       },
+       "n": 72,
+       "selected": 0,
+       "scroll": {
+        "h": 2164,
+        "top": 0
+       },
+       "first": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-icon\"><span class=\"suggestion-flair\"><svg class=\"svg-icon lucide-list\"></path></path></path></path></path></path></svg></span></div><div class=\"suggestion-content\"><div class=\"suggestion-title\">bulklist</div></div></div>",
+       "rows": [
+        {
+         "t": "bulklist",
+         "icon": "lucide-list"
+        },
+        {
+         "t": "unused",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "author",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "Zeta",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "stat",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "last-status",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "alpha",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "tsatus",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "Status2",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "my status",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "link",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "k01",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k02",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k03",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k04",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k05",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k06",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k07",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k08",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k09",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k10",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k11",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k12",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k13",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k14",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k15",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k16",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k17",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k18",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k19",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k20",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k21",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k22",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k23",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k24",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k25",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k26",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k27",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k28",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k29",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k30",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k31",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k32",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k33",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k34",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k35",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k36",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k37",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k38",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k39",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k40",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k41",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k42",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k43",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k44",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k45",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k46",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k47",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k48",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k49",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k50",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k51",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k52",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k53",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k54",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k55",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k56",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k57",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k58",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k59",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k60",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "bulk",
+         "icon": "lucide-text"
+        }
+       ]
+      }
+     ]
+    },
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "",
+      "keyInput": "",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ]
+   },
+   "source": {
+    "rowsBefore": 0,
+    "error": "Error: no Add property button"
+   },
+   "preview": {
+    "rowsBefore": 9,
+    "at60ms": {
+     "focus": "INPUT.metadata-property-key-input",
+     "focusRow": "",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-key",
+       "n": 72,
+       "selected": 0,
+       "rows": [
+        "bulklist <lucide-list>",
+        "unused <lucide-binary>",
+        "author <lucide-text>",
+        "Zeta <lucide-text>",
+        "stat <lucide-text>",
+        "last-status <lucide-text>",
+        "alpha <lucide-text>",
+        "tsatus <lucide-text>",
+        "Status2 <lucide-text>",
+        "my status <lucide-text>",
+        "link <lucide-text>",
+        "k01 <lucide-binary>",
+        "k02 <lucide-binary>",
+        "k03 <lucide-binary>",
+        "k04 <lucide-binary>",
+        "k05 <lucide-binary>",
+        "k06 <lucide-binary>",
+        "k07 <lucide-binary>",
+        "k08 <lucide-binary>",
+        "k09 <lucide-binary>",
+        "k10 <lucide-binary>",
+        "k11 <lucide-binary>",
+        "k12 <lucide-binary>",
+        "k13 <lucide-binary>",
+        "k14 <lucide-binary>",
+        "k15 <lucide-binary>",
+        "k16 <lucide-binary>",
+        "k17 <lucide-binary>",
+        "k18 <lucide-binary>",
+        "k19 <lucide-binary>",
+        "k20 <lucide-binary>",
+        "k21 <lucide-binary>",
+        "k22 <lucide-binary>",
+        "k23 <lucide-binary>",
+        "k24 <lucide-binary>",
+        "k25 <lucide-binary>",
+        "k26 <lucide-binary>",
+        "k27 <lucide-binary>",
+        "k28 <lucide-binary>",
+        "k29 <lucide-binary>",
+        "k30 <lucide-binary>",
+        "k31 <lucide-binary>",
+        "k32 <lucide-binary>",
+        "k33 <lucide-binary>",
+        "k34 <lucide-binary>",
+        "k35 <lucide-binary>",
+        "k36 <lucide-binary>",
+        "k37 <lucide-binary>",
+        "k38 <lucide-binary>",
+        "k39 <lucide-binary>",
+        "k40 <lucide-binary>",
+        "k41 <lucide-binary>",
+        "k42 <lucide-binary>",
+        "k43 <lucide-binary>",
+        "k44 <lucide-binary>",
+        "k45 <lucide-binary>",
+        "k46 <lucide-binary>",
+        "k47 <lucide-binary>",
+        "k48 <lucide-binary>",
+        "k49 <lucide-binary>",
+        "k50 <lucide-binary>",
+        "k51 <lucide-binary>",
+        "k52 <lucide-binary>",
+        "k53 <lucide-binary>",
+        "k54 <lucide-binary>",
+        "k55 <lucide-binary>",
+        "k56 <lucide-binary>",
+        "k57 <lucide-binary>",
+        "k58 <lucide-binary>",
+        "k59 <lucide-binary>",
+        "k60 <lucide-binary>",
+        "bulk <lucide-text>"
+       ]
+      }
+     ]
+    },
+    "at860ms": {
+     "focus": "INPUT.metadata-property-key-input",
+     "focusText": "",
+     "focusRow": "",
+     "focusBox": {
+      "x": 532,
+      "y": 483.6,
+      "w": 124,
+      "h": 28
+     },
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-key",
+       "box": {
+        "x": 532,
+        "y": 516.6,
+        "w": 132.9,
+        "h": 300
+       },
+       "n": 72,
+       "selected": 0,
+       "scroll": {
+        "h": 2164,
+        "top": 0
+       },
+       "first": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-icon\"><span class=\"suggestion-flair\"><svg class=\"svg-icon lucide-list\"></path></path></path></path></path></path></svg></span></div><div class=\"suggestion-content\"><div class=\"suggestion-title\">bulklist</div></div></div>",
+       "rows": [
+        {
+         "t": "bulklist",
+         "icon": "lucide-list"
+        },
+        {
+         "t": "unused",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "author",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "Zeta",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "stat",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "last-status",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "alpha",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "tsatus",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "Status2",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "my status",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "link",
+         "icon": "lucide-text"
+        },
+        {
+         "t": "k01",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k02",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k03",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k04",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k05",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k06",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k07",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k08",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k09",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k10",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k11",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k12",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k13",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k14",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k15",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k16",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k17",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k18",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k19",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k20",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k21",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k22",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k23",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k24",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k25",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k26",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k27",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k28",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k29",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k30",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k31",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k32",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k33",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k34",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k35",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k36",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k37",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k38",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k39",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k40",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k41",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k42",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k43",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k44",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k45",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k46",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k47",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k48",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k49",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k50",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k51",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k52",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k53",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k54",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k55",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k56",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k57",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k58",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k59",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "k60",
+         "icon": "lucide-binary"
+        },
+        {
+         "t": "bulk",
+         "icon": "lucide-text"
+        }
+       ]
+      }
+     ]
+    },
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "",
+      "keyInput": "",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ]
+   },
+   "bareNote": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 81,
+      "selected": 0,
+      "rows": [
+       "rating <lucide-binary>",
+       "due <lucide-calendar>",
+       "when <lucide-clock>",
+       "done <lucide-check-square>",
+       "topics <lucide-list>",
+       "bulklist <lucide-list>",
+       "unused <lucide-binary>",
+       "aliases <lucide-forward>",
+       "cssclasses <lucide-list>",
+       "tags <lucide-tags>",
+       "status <lucide-text>",
+       "author <lucide-text>",
+       "Zeta <lucide-text>",
+       "stat <lucide-text>",
+       "last-status <lucide-text>",
+       "alpha <lucide-text>",
+       "tsatus <lucide-text>",
+       "Status2 <lucide-text>",
+       "my status <lucide-text>",
+       "link <lucide-text>",
+       "k01 <lucide-binary>",
+       "k02 <lucide-binary>",
+       "k03 <lucide-binary>",
+       "k04 <lucide-binary>",
+       "k05 <lucide-binary>",
+       "k06 <lucide-binary>",
+       "k07 <lucide-binary>",
+       "k08 <lucide-binary>",
+       "k09 <lucide-binary>",
+       "k10 <lucide-binary>",
+       "k11 <lucide-binary>",
+       "k12 <lucide-binary>",
+       "k13 <lucide-binary>",
+       "k14 <lucide-binary>",
+       "k15 <lucide-binary>",
+       "k16 <lucide-binary>",
+       "k17 <lucide-binary>",
+       "k18 <lucide-binary>",
+       "k19 <lucide-binary>",
+       "k20 <lucide-binary>",
+       "k21 <lucide-binary>",
+       "k22 <lucide-binary>",
+       "k23 <lucide-binary>",
+       "k24 <lucide-binary>",
+       "k25 <lucide-binary>",
+       "k26 <lucide-binary>",
+       "k27 <lucide-binary>",
+       "k28 <lucide-binary>",
+       "k29 <lucide-binary>",
+       "k30 <lucide-binary>",
+       "k31 <lucide-binary>",
+       "k32 <lucide-binary>",
+       "k33 <lucide-binary>",
+       "k34 <lucide-binary>",
+       "k35 <lucide-binary>",
+       "k36 <lucide-binary>",
+       "k37 <lucide-binary>",
+       "k38 <lucide-binary>",
+       "k39 <lucide-binary>",
+       "k40 <lucide-binary>",
+       "k41 <lucide-binary>",
+       "k42 <lucide-binary>",
+       "k43 <lucide-binary>",
+       "k44 <lucide-binary>",
+       "k45 <lucide-binary>",
+       "k46 <lucide-binary>",
+       "k47 <lucide-binary>",
+       "k48 <lucide-binary>",
+       "k49 <lucide-binary>",
+       "k50 <lucide-binary>",
+       "k51 <lucide-binary>",
+       "k52 <lucide-binary>",
+       "k53 <lucide-binary>",
+       "k54 <lucide-binary>",
+       "k55 <lucide-binary>",
+       "k56 <lucide-binary>",
+       "k57 <lucide-binary>",
+       "k58 <lucide-binary>",
+       "k59 <lucide-binary>",
+       "k60 <lucide-binary>",
+       "bulk <lucide-text>"
+      ]
+     }
+    ]
+   },
+   "ms": 15199
+  },
+  "s02": {
+   "ok": true,
+   "s": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "s",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 7,
+      "selected": 0,
+      "rows": [
+       "stat <lucide-text> {s}",
+       "unused <lucide-binary> {s}",
+       "bulklist <lucide-list> {s}",
+       "tsatus <lucide-text> {s|s}",
+       "Status2 <lucide-text> {S|s}",
+       "my status <lucide-text> {s|s}",
+       "last-status <lucide-text> {s|s|s}"
+      ]
+     }
+    ]
+   },
+   "st": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "st",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 5,
+      "selected": 0,
+      "rows": [
+       "stat <lucide-text> {st}",
+       "Status2 <lucide-text> {St}",
+       "my status <lucide-text> {st}",
+       "bulklist <lucide-list> {st}",
+       "last-status <lucide-text> {st|st}"
+      ]
+     }
+    ]
+   },
+   "sta": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "sta",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 4,
+      "selected": 0,
+      "rows": [
+       "stat <lucide-text> {sta}",
+       "Status2 <lucide-text> {Sta}",
+       "my status <lucide-text> {sta}",
+       "last-status <lucide-text> {sta}"
+      ]
+     }
+    ]
+   },
+   "ST": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "ST",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 5,
+      "selected": 0,
+      "rows": [
+       "stat <lucide-text> {st}",
+       "Status2 <lucide-text> {St}",
+       "my status <lucide-text> {st}",
+       "bulklist <lucide-list> {st}",
+       "last-status <lucide-text> {st|st}"
+      ]
+     }
+    ]
+   },
+   "tus": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "tus",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 4,
+      "selected": 0,
+      "rows": [
+       "tsatus <lucide-text> {tus}",
+       "Status2 <lucide-text> {tus}",
+       "my status <lucide-text> {tus}",
+       "last-status <lucide-text> {tus}"
+      ]
+     }
+    ]
+   },
+   "sts": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "sts",
+    "popups": []
+   },
+   "stts": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "stts",
+    "popups": []
+   },
+   "a": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "a",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 8,
+      "selected": 0,
+      "rows": [
+       "author <lucide-text> {a}",
+       "stat <lucide-text> {a}",
+       "tsatus <lucide-text> {a}",
+       "Status2 <lucide-text> {a}",
+       "Zeta <lucide-text> {a}",
+       "my status <lucide-text> {a}",
+       "alpha <lucide-text> {a|a}",
+       "last-status <lucide-text> {a|a}"
+      ]
+     }
+    ]
+   },
+   "my s": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "my s",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "my status <lucide-text> {my|s|s}"
+      ]
+     }
+    ]
+   },
+   "mystatus": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "mystatus",
+    "popups": []
+   },
+   "status": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "status",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 3,
+      "selected": 0,
+      "rows": [
+       "Status2 <lucide-text> {Status}",
+       "my status <lucide-text> {status}",
+       "last-status <lucide-text> {status}"
+      ]
+     }
+    ]
+   },
+   "k0": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "k0",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 9,
+      "selected": 0,
+      "rows": [
+       "k01 <lucide-binary> {k0}",
+       "k02 <lucide-binary> {k0}",
+       "k03 <lucide-binary> {k0}",
+       "k04 <lucide-binary> {k0}",
+       "k05 <lucide-binary> {k0}",
+       "k06 <lucide-binary> {k0}",
+       "k07 <lucide-binary> {k0}",
+       "k08 <lucide-binary> {k0}",
+       "k09 <lucide-binary> {k0}"
+      ]
+     }
+    ]
+   },
+   "k": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "k",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 63,
+      "selected": 0,
+      "rows": [
+       "k01 <lucide-binary> {k}",
+       "k02 <lucide-binary> {k}",
+       "k03 <lucide-binary> {k}",
+       "k04 <lucide-binary> {k}",
+       "k05 <lucide-binary> {k}",
+       "k06 <lucide-binary> {k}",
+       "k07 <lucide-binary> {k}",
+       "k08 <lucide-binary> {k}",
+       "k09 <lucide-binary> {k}",
+       "k10 <lucide-binary> {k}",
+       "k11 <lucide-binary> {k}",
+       "k12 <lucide-binary> {k}",
+       "k13 <lucide-binary> {k}",
+       "k14 <lucide-binary> {k}",
+       "k15 <lucide-binary> {k}",
+       "k16 <lucide-binary> {k}",
+       "k17 <lucide-binary> {k}",
+       "k18 <lucide-binary> {k}",
+       "k19 <lucide-binary> {k}",
+       "k20 <lucide-binary> {k}",
+       "k21 <lucide-binary> {k}",
+       "k22 <lucide-binary> {k}",
+       "k23 <lucide-binary> {k}",
+       "k24 <lucide-binary> {k}",
+       "k25 <lucide-binary> {k}",
+       "k26 <lucide-binary> {k}",
+       "k27 <lucide-binary> {k}",
+       "k28 <lucide-binary> {k}",
+       "k29 <lucide-binary> {k}",
+       "k30 <lucide-binary> {k}",
+       "k31 <lucide-binary> {k}",
+       "k32 <lucide-binary> {k}",
+       "k33 <lucide-binary> {k}",
+       "k34 <lucide-binary> {k}",
+       "k35 <lucide-binary> {k}",
+       "k36 <lucide-binary> {k}",
+       "k37 <lucide-binary> {k}",
+       "k38 <lucide-binary> {k}",
+       "k39 <lucide-binary> {k}",
+       "k40 <lucide-binary> {k}",
+       "k41 <lucide-binary> {k}",
+       "k42 <lucide-binary> {k}",
+       "k43 <lucide-binary> {k}",
+       "k44 <lucide-binary> {k}",
+       "k45 <lucide-binary> {k}",
+       "k46 <lucide-binary> {k}",
+       "k47 <lucide-binary> {k}",
+       "k48 <lucide-binary> {k}",
+       "k49 <lucide-binary> {k}",
+       "k50 <lucide-binary> {k}",
+       "k51 <lucide-binary> {k}",
+       "k52 <lucide-binary> {k}",
+       "k53 <lucide-binary> {k}",
+       "k54 <lucide-binary> {k}",
+       "k55 <lucide-binary> {k}",
+       "k56 <lucide-binary> {k}",
+       "k57 <lucide-binary> {k}",
+       "k58 <lucide-binary> {k}",
+       "k59 <lucide-binary> {k}",
+       "k60 <lucide-binary> {k}",
+       "link <lucide-text> {k}",
+       "bulk <lucide-text> {k}",
+       "bulklist <lucide-list> {k}"
+      ]
+     }
+    ]
+   },
+   "zz": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "zz",
+    "popups": []
+   },
+   "unu": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "unu",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "unused <lucide-binary> {unu}"
+      ]
+     }
+    ]
+   },
+   "tag": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "tag",
+    "popups": []
+   },
+   "alias": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "alias",
+    "popups": []
+   },
+   "css": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "css",
+    "popups": []
+   },
+   "u s": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "u s",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 6,
+      "selected": 0,
+      "rows": [
+       "unused <lucide-binary> {u|us}",
+       "tsatus <lucide-text> {s|us}",
+       "Status2 <lucide-text> {S|us}",
+       "bulklist <lucide-list> {u|s}",
+       "my status <lucide-text> {s|us}",
+       "last-status <lucide-text> {s|s|us}"
+      ]
+     }
+    ]
+   },
+   "emptiedAgain": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 72,
+      "selected": 0,
+      "rows": [
+       "bulklist <lucide-list>",
+       "unused <lucide-binary>",
+       "author <lucide-text>",
+       "Zeta <lucide-text>",
+       "stat <lucide-text>",
+       "last-status <lucide-text>",
+       "alpha <lucide-text>",
+       "tsatus <lucide-text>",
+       "Status2 <lucide-text>",
+       "my status <lucide-text>",
+       "link <lucide-text>",
+       "k01 <lucide-binary>",
+       "k02 <lucide-binary>",
+       "k03 <lucide-binary>",
+       "k04 <lucide-binary>",
+       "k05 <lucide-binary>",
+       "k06 <lucide-binary>",
+       "k07 <lucide-binary>",
+       "k08 <lucide-binary>",
+       "k09 <lucide-binary>",
+       "k10 <lucide-binary>",
+       "k11 <lucide-binary>",
+       "k12 <lucide-binary>",
+       "k13 <lucide-binary>",
+       "k14 <lucide-binary>",
+       "k15 <lucide-binary>",
+       "k16 <lucide-binary>",
+       "k17 <lucide-binary>",
+       "k18 <lucide-binary>",
+       "k19 <lucide-binary>",
+       "k20 <lucide-binary>",
+       "k21 <lucide-binary>",
+       "k22 <lucide-binary>",
+       "k23 <lucide-binary>",
+       "k24 <lucide-binary>",
+       "k25 <lucide-binary>",
+       "k26 <lucide-binary>",
+       "k27 <lucide-binary>",
+       "k28 <lucide-binary>",
+       "k29 <lucide-binary>",
+       "k30 <lucide-binary>",
+       "k31 <lucide-binary>",
+       "k32 <lucide-binary>",
+       "k33 <lucide-binary>",
+       "k34 <lucide-binary>",
+       "k35 <lucide-binary>",
+       "k36 <lucide-binary>",
+       "k37 <lucide-binary>",
+       "k38 <lucide-binary>",
+       "k39 <lucide-binary>",
+       "k40 <lucide-binary>",
+       "k41 <lucide-binary>",
+       "k42 <lucide-binary>",
+       "k43 <lucide-binary>",
+       "k44 <lucide-binary>",
+       "k45 <lucide-binary>",
+       "k46 <lucide-binary>",
+       "k47 <lucide-binary>",
+       "k48 <lucide-binary>",
+       "k49 <lucide-binary>",
+       "k50 <lucide-binary>",
+       "k51 <lucide-binary>",
+       "k52 <lucide-binary>",
+       "k53 <lucide-binary>",
+       "k54 <lucide-binary>",
+       "k55 <lucide-binary>",
+       "k56 <lucide-binary>",
+       "k57 <lucide-binary>",
+       "k58 <lucide-binary>",
+       "k59 <lucide-binary>",
+       "k60 <lucide-binary>",
+       "bulk <lucide-text>"
+      ]
+     }
+    ]
+   },
+   "ms": 22743
+  },
+  "s03": {
+   "ok": true,
+   "start": {
+    "selected": 0,
+    "row": "bulklist",
+    "n": 72,
+    "scrollTop": 0,
+    "focus": "INPUT.metadata-property-key-input"
+   },
+   "moves": [
+    {
+     "key": "ArrowDown",
+     "selected": 1,
+     "row": "unused",
+     "n": 72,
+     "scrollTop": 0,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "ArrowDown",
+     "selected": 2,
+     "row": "author",
+     "n": 72,
+     "scrollTop": 0,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "ArrowUp",
+     "selected": 1,
+     "row": "unused",
+     "n": 72,
+     "scrollTop": 0,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "ArrowUp",
+     "selected": 0,
+     "row": "bulklist",
+     "n": 72,
+     "scrollTop": 0,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "ArrowUp",
+     "selected": 71,
+     "row": "bulk",
+     "n": 72,
+     "scrollTop": 1859,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "ArrowDown",
+     "selected": 0,
+     "row": "bulklist",
+     "n": 72,
+     "scrollTop": 6,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "End",
+     "selected": 71,
+     "row": "bulk",
+     "n": 72,
+     "scrollTop": 1859,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "Home",
+     "selected": 0,
+     "row": "bulklist",
+     "n": 72,
+     "scrollTop": 6,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "PageDown",
+     "selected": 9,
+     "row": "my status",
+     "n": 72,
+     "scrollTop": 6,
+     "focus": "INPUT.metadata-property-key-input"
+    },
+    {
+     "key": "PageUp",
+     "selected": 0,
+     "row": "bulklist",
+     "n": 72,
+     "scrollTop": 6,
+     "focus": "INPUT.metadata-property-key-input"
+    }
+   ],
+   "escapeOnce": {
+    "popup": null,
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "rows": 10
+   },
+   "typedAfterEscape": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "s",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 7,
+      "selected": 0,
+      "rows": [
+       "stat <lucide-text> {s}",
+       "unused <lucide-binary> {s}",
+       "bulklist <lucide-list> {s}",
+       "tsatus <lucide-text> {s|s}",
+       "Status2 <lucide-text> {S|s}",
+       "my status <lucide-text> {s|s}",
+       "last-status <lucide-text> {s|s|s}"
+      ]
+     }
+    ]
+   },
+   "escapeTwice": {
+    "popup": null,
+    "focus": "DIV.metadata-property",
+    "focusRow": "done",
+    "rows": 9
+   },
+   "note": "unchanged",
+   "ms": 9967
+  },
+  "s04": {
+   "ok": true,
+   "enterOnOpening": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "bulklist",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 100,
+      "selected": -1,
+      "rows": [
+       "item001",
+       "item002",
+       "item003",
+       "item004",
+       "item005",
+       "item006",
+       "item007",
+       "item008",
+       "item009",
+       "item010",
+       "item011",
+       "item012",
+       "item013",
+       "item014",
+       "item015",
+       "item016",
+       "item017",
+       "item018",
+       "item019",
+       "item020",
+       "item021",
+       "item022",
+       "item023",
+       "item024",
+       "item025",
+       "item026",
+       "item027",
+       "item028",
+       "item029",
+       "item030",
+       "item031",
+       "item032",
+       "item033",
+       "item034",
+       "item035",
+       "item036",
+       "item037",
+       "item038",
+       "item039",
+       "item040",
+       "item041",
+       "item042",
+       "item043",
+       "item044",
+       "item045",
+       "item046",
+       "item047",
+       "item048",
+       "item049",
+       "item050",
+       "item051",
+       "item052",
+       "item053",
+       "item054",
+       "item055",
+       "item056",
+       "item057",
+       "item058",
+       "item059",
+       "item060",
+       "item061",
+       "item062",
+       "item063",
+       "item064",
+       "item065",
+       "item066",
+       "item067",
+       "item068",
+       "item069",
+       "item070",
+       "item071",
+       "item072",
+       "item073",
+       "item074",
+       "item075",
+       "item076",
+       "item077",
+       "item078",
+       "item079",
+       "item080",
+       "item081",
+       "item082",
+       "item083",
+       "item084",
+       "item085",
+       "item086",
+       "item087",
+       "item088",
+       "item089",
+       "item090",
+       "item091",
+       "item092",
+       "item093",
+       "item094",
+       "item095",
+       "item096",
+       "item097",
+       "item098",
+       "item099",
+       "item100"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "bulklist",
+      "keyInput": "bulklist",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\nbulklist:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "tabOnOpening": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 72,
+      "selected": 0,
+      "rows": [
+       "bulklist <lucide-list>",
+       "unused <lucide-binary>",
+       "author <lucide-text>",
+       "Zeta <lucide-text>",
+       "stat <lucide-text>",
+       "last-status <lucide-text>",
+       "alpha <lucide-text>",
+       "tsatus <lucide-text>",
+       "Status2 <lucide-text>",
+       "my status <lucide-text>",
+       "link <lucide-text>",
+       "k01 <lucide-binary>",
+       "k02 <lucide-binary>",
+       "k03 <lucide-binary>",
+       "k04 <lucide-binary>",
+       "k05 <lucide-binary>",
+       "k06 <lucide-binary>",
+       "k07 <lucide-binary>",
+       "k08 <lucide-binary>",
+       "k09 <lucide-binary>",
+       "k10 <lucide-binary>",
+       "k11 <lucide-binary>",
+       "k12 <lucide-binary>",
+       "k13 <lucide-binary>",
+       "k14 <lucide-binary>",
+       "k15 <lucide-binary>",
+       "k16 <lucide-binary>",
+       "k17 <lucide-binary>",
+       "k18 <lucide-binary>",
+       "k19 <lucide-binary>",
+       "k20 <lucide-binary>",
+       "k21 <lucide-binary>",
+       "k22 <lucide-binary>",
+       "k23 <lucide-binary>",
+       "k24 <lucide-binary>",
+       "k25 <lucide-binary>",
+       "k26 <lucide-binary>",
+       "k27 <lucide-binary>",
+       "k28 <lucide-binary>",
+       "k29 <lucide-binary>",
+       "k30 <lucide-binary>",
+       "k31 <lucide-binary>",
+       "k32 <lucide-binary>",
+       "k33 <lucide-binary>",
+       "k34 <lucide-binary>",
+       "k35 <lucide-binary>",
+       "k36 <lucide-binary>",
+       "k37 <lucide-binary>",
+       "k38 <lucide-binary>",
+       "k39 <lucide-binary>",
+       "k40 <lucide-binary>",
+       "k41 <lucide-binary>",
+       "k42 <lucide-binary>",
+       "k43 <lucide-binary>",
+       "k44 <lucide-binary>",
+       "k45 <lucide-binary>",
+       "k46 <lucide-binary>",
+       "k47 <lucide-binary>",
+       "k48 <lucide-binary>",
+       "k49 <lucide-binary>",
+       "k50 <lucide-binary>",
+       "k51 <lucide-binary>",
+       "k52 <lucide-binary>",
+       "k53 <lucide-binary>",
+       "k54 <lucide-binary>",
+       "k55 <lucide-binary>",
+       "k56 <lucide-binary>",
+       "k57 <lucide-binary>",
+       "k58 <lucide-binary>",
+       "k59 <lucide-binary>",
+       "k60 <lucide-binary>",
+       "bulk <lucide-text>"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "",
+      "keyInput": "",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "unchanged",
+    "types": "unchanged"
+   },
+   "autRows": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "aut",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "author <lucide-text> {aut}"
+      ]
+     }
+    ]
+   },
+   "enterTypedPrefix": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "author",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 3,
+      "selected": -1,
+      "rows": [
+       "Ada",
+       "ada",
+       "Bo"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "author",
+      "keyInput": "author",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\nauthor:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "tabTypedPrefix": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "aut",
+    "focusText": "",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "aut",
+      "keyInput": "aut",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\naut:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "downEnter": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "author",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 3,
+      "selected": -1,
+      "rows": [
+       "Ada",
+       "ada",
+       "Bo"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "author",
+      "keyInput": "author",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\nauthor:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "brandnewRows": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "brandnew",
+    "popups": []
+   },
+   "enterNewName": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "brandnew",
+    "focusText": "",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "brandnew",
+      "keyInput": "brandnew",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\nbrandnew:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "tabNewName": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "brandnew",
+    "focusText": "",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "brandnew",
+      "keyInput": "brandnew",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\nbrandnew:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "takenRows": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "status",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 3,
+      "selected": 0,
+      "rows": [
+       "Status2 <lucide-text> {Status}",
+       "my status <lucide-text> {status}",
+       "last-status <lucide-text> {status}"
+      ]
+     }
+    ]
+   },
+   "enterTakenName": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status2",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": -1,
+      "rows": [
+       "S"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "status2",
+      "keyInput": "Status2",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\nStatus2:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "upperRows": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "AUTHOR",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "author <lucide-text> {author}"
+      ]
+     }
+    ]
+   },
+   "enterUpperName": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "author",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 3,
+      "selected": -1,
+      "rows": [
+       "Ada",
+       "ada",
+       "Bo"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "author",
+      "keyInput": "author",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\nauthor:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "clickTarget": {
+    "x": 539,
+    "y": 583.3,
+    "w": 106.9,
+    "h": 28.9,
+    "t": "author"
+   },
+   "hovered": 2,
+   "clicked": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "author",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 3,
+      "selected": -1,
+      "rows": [
+       "Ada",
+       "ada",
+       "Bo"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "author",
+      "keyInput": "author",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\nauthor:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "valueAfterPick": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "aut",
+    "focusText": "Cy",
+    "popups": []
+   },
+   "valueTypedAfterPick": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "aut",
+    "focusText": "Cy",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "aut",
+      "keyInput": "aut",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "Cy"
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\naut: Cy\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "clickAwayTyped": {
+    "focus": "BODY.mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars is-foc",
+    "focusRow": null,
+    "focusText": "Target - vault - Obsidian 1.15.1 (function () { var started = false; // Whether ",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "aut",
+      "keyInput": "aut",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\naut:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "ms": 77652
+  },
+  "s05": {
+   "ok": true,
+   "rating": {
+    "offered": [
+     "rating <lucide-binary> {rating}"
+    ],
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "focusRow": "rating",
+    "popups": [],
+    "row": {
+     "key": "rating",
+     "keyInput": "rating",
+     "type": "number",
+     "icon": "lucide-binary",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\nrating:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "due": {
+    "offered": [
+     "due <lucide-calendar> {due}"
+    ],
+    "focus": "INPUT.metadata-input metadata-input-text mod-date is-empty",
+    "focusRow": "due",
+    "popups": [],
+    "row": {
+     "key": "due",
+     "keyInput": "due",
+     "type": "date",
+     "icon": "lucide-calendar",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\ndue:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "when": {
+    "offered": [
+     "when <lucide-clock> {when}"
+    ],
+    "focus": "INPUT.metadata-input metadata-input-text mod-datetime is-empty",
+    "focusRow": "when",
+    "popups": [],
+    "row": {
+     "key": "when",
+     "keyInput": "when",
+     "type": "datetime",
+     "icon": "lucide-clock",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\nwhen:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "done": {
+    "offered": [
+     "done <lucide-check-square> {done}"
+    ],
+    "focus": "INPUT.metadata-input-checkbox",
+    "focusRow": "done",
+    "popups": [],
+    "row": {
+     "key": "done",
+     "keyInput": "done",
+     "type": "checkbox",
+     "icon": "lucide-check-square",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\ndone:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "topics": {
+    "offered": [
+     "topics <lucide-list> {topics}"
+    ],
+    "focus": "DIV.multi-select-input",
+    "focusRow": "topics",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 5,
+      "selected": -1,
+      "rows": [
+       "A <lucide-link>",
+       "ash",
+       "Basalt",
+       "rock",
+       "two words"
+      ]
+     }
+    ],
+    "row": {
+     "key": "topics",
+     "keyInput": "topics",
+     "type": "multitext",
+     "icon": "lucide-list",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\ntopics:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "tags": {
+    "offered": [
+     "tags <lucide-tags> {tags}"
+    ],
+    "focus": "DIV.multi-select-input",
+    "focusRow": "tags",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 5,
+      "selected": -1,
+      "rows": [
+       "field",
+       "geo",
+       "geo/ash",
+       "geo/lava",
+       "inline"
+      ]
+     }
+    ],
+    "row": {
+     "key": "tags",
+     "keyInput": "tags",
+     "type": "tags",
+     "icon": "lucide-tags",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\ntags:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "aliases": {
+    "offered": [
+     "aliases <lucide-forward> {aliases}"
+    ],
+    "focus": "DIV.multi-select-input",
+    "focusRow": "aliases",
+    "popups": [],
+    "row": {
+     "key": "aliases",
+     "keyInput": "aliases",
+     "type": "aliases",
+     "icon": "lucide-forward",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\naliases:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "cssclasses": {
+    "offered": [
+     "cssclasses <lucide-list> {cssclasses}"
+    ],
+    "focus": "DIV.multi-select-input",
+    "focusRow": "cssclasses",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 2,
+      "selected": -1,
+      "rows": [
+       "narrow",
+       "wide"
+      ]
+     }
+    ],
+    "row": {
+     "key": "cssclasses",
+     "keyInput": "cssclasses",
+     "type": "multitext",
+     "icon": "lucide-list",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\ncssclasses:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "unused": {
+    "offered": [
+     "unused <lucide-binary> {unused}"
+    ],
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "focusRow": "unused",
+    "popups": [],
+    "row": {
+     "key": "unused",
+     "keyInput": "unused",
+     "type": "number",
+     "icon": "lucide-binary",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\nunused:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "bulklist": {
+    "offered": [
+     "bulklist <lucide-list> {bulklist}"
+    ],
+    "focus": "DIV.multi-select-input",
+    "focusRow": "bulklist",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 100,
+      "selected": -1,
+      "rows": [
+       "item001",
+       "item002",
+       "item003",
+       "item004",
+       "item005",
+       "item006",
+       "item007",
+       "item008",
+       "item009",
+       "item010",
+       "item011",
+       "item012",
+       "item013",
+       "item014",
+       "item015",
+       "item016",
+       "item017",
+       "item018",
+       "item019",
+       "item020",
+       "item021",
+       "item022",
+       "item023",
+       "item024",
+       "item025",
+       "item026",
+       "item027",
+       "item028",
+       "item029",
+       "item030",
+       "item031",
+       "item032",
+       "item033",
+       "item034",
+       "item035",
+       "item036",
+       "item037",
+       "item038",
+       "item039",
+       "item040",
+       "item041",
+       "item042",
+       "item043",
+       "item044",
+       "item045",
+       "item046",
+       "item047",
+       "item048",
+       "item049",
+       "item050",
+       "item051",
+       "item052",
+       "item053",
+       "item054",
+       "item055",
+       "item056",
+       "item057",
+       "item058",
+       "item059",
+       "item060",
+       "item061",
+       "item062",
+       "item063",
+       "item064",
+       "item065",
+       "item066",
+       "item067",
+       "item068",
+       "item069",
+       "item070",
+       "item071",
+       "item072",
+       "item073",
+       "item074",
+       "item075",
+       "item076",
+       "item077",
+       "item078",
+       "item079",
+       "item080",
+       "item081",
+       "item082",
+       "item083",
+       "item084",
+       "item085",
+       "item086",
+       "item087",
+       "item088",
+       "item089",
+       "item090",
+       "item091",
+       "item092",
+       "item093",
+       "item094",
+       "item095",
+       "item096",
+       "item097",
+       "item098",
+       "item099",
+       "item100"
+      ]
+     }
+    ],
+    "row": {
+     "key": "bulklist",
+     "keyInput": "bulklist",
+     "type": "multitext",
+     "icon": "lucide-list",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\nbulklist:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "link": {
+    "offered": [
+     "link <lucide-text> {link}"
+    ],
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "link",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": -1,
+      "rows": [
+       "A <lucide-link>"
+      ]
+     }
+    ],
+    "row": {
+     "key": "link",
+     "keyInput": "link",
+     "type": "text",
+     "icon": "lucide-text",
+     "value": ""
+    },
+    "note": "---\nstatus: draft\nlink:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "ms": 73094
+  },
+  "s06": {
+   "ok": true,
+   "clicked": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "status",
+    "focusText": "status",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 4,
+      "selected": 0,
+      "rows": [
+       "status <lucide-text> {status}",
+       "Status2 <lucide-text> {Status}",
+       "my status <lucide-text> {status}",
+       "last-status <lucide-text> {status}"
+      ]
+     }
+    ]
+   },
+   "typedX": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "status",
+    "focusText": "stxatus",
+    "popups": []
+   },
+   "emptied": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "status",
+    "focusText": "atus",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 5,
+      "selected": 0,
+      "rows": [
+       "status <lucide-text> {atus}",
+       "tsatus <lucide-text> {atus}",
+       "Status2 <lucide-text> {atus}",
+       "my status <lucide-text> {atus}",
+       "last-status <lucide-text> {atus}"
+      ]
+     }
+    ]
+   },
+   "typedAu": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "status",
+    "focusText": "auatus",
+    "popups": []
+   },
+   "enter": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "auatus",
+    "focusText": "draft",
+    "popups": [],
+    "rows": [
+     {
+      "key": "auatus",
+      "keyInput": "auatus",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nauatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "ms": 7368
+  },
+  "s07": {
+   "ok": true,
+   "opened": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusText": "draft",
+    "focusRow": "status",
+    "focusBox": {
+     "x": 656,
+     "y": 197.5,
+     "w": 556,
+     "h": 29
+    },
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "box": {
+       "x": 656,
+       "y": 231.5,
+       "w": 124.4,
+       "h": 105.4
+      },
+      "n": 2,
+      "selected": 0,
+      "scroll": {
+       "h": 72,
+       "top": 0
+      },
+      "first": "<div class=\"suggestion-item mod-nowrap is-selected\"><span class=\"suggestion-highlight\">draft</span></div>",
+      "rows": [
+       {
+        "t": "draft",
+        "icon": null,
+        "hl": "draft"
+       },
+       {
+        "t": "Draft",
+        "icon": null,
+        "hl": "Draft"
+       }
+      ]
+     }
+    ]
+   },
+   "q:": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 4,
+      "selected": 0,
+      "rows": [
+       "done",
+       "draft",
+       "Draft",
+       "in review"
+      ]
+     }
+    ]
+   },
+   "q:d": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "d",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 3,
+      "selected": 0,
+      "rows": [
+       "done {d}",
+       "draft {d}",
+       "Draft {D}"
+      ]
+     }
+    ]
+   },
+   "q:D": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "D",
+    "popups": []
+   },
+   "q:raf": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "raf",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 2,
+      "selected": 0,
+      "rows": [
+       "draft {raf}",
+       "Draft {raf}"
+      ]
+     }
+    ]
+   },
+   "q:rv": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "rv",
+    "popups": []
+   },
+   "q:in r": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "in r",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "in review {in|r}"
+      ]
+     }
+    ]
+   },
+   "q:zz": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "zz",
+    "popups": []
+   },
+   "moves": [
+    {
+     "key": "ArrowDown",
+     "selected": 1,
+     "text": "draft"
+    },
+    {
+     "key": "ArrowDown",
+     "selected": 0,
+     "text": "draft"
+    },
+    {
+     "key": "ArrowUp",
+     "selected": 1,
+     "text": "draft"
+    },
+    {
+     "key": "ArrowUp",
+     "selected": 0,
+     "text": "draft"
+    },
+    {
+     "key": "ArrowUp",
+     "selected": 1,
+     "text": "draft"
+    }
+   ],
+   "arrowsThenEnter": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "status",
+    "focusText": "Draft",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "Draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: Draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "enterAtOnce": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "status",
+    "focusText": "draft",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "unchanged",
+    "types": "unchanged"
+   },
+   "doRows": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "do",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "done {do}"
+      ]
+     }
+    ]
+   },
+   "typedDoEnter": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "status",
+    "focusText": "done",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "done"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: done\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "typedDoTab": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "status",
+    "focusText": "done",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "done"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: done\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "typedDoDownTab": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "status",
+    "focusText": "done",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "done"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: done\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "escapeOnce": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "draft",
+    "popups": []
+   },
+   "escapeTwice": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "status",
+    "focusText": "draft",
+    "popups": []
+   },
+   "clickTarget": {
+    "x": 663,
+    "y": 268.4,
+    "w": 110.4,
+    "h": 28.9,
+    "t": "Draft"
+   },
+   "clicked": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "status",
+    "focusText": "Draft",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "Draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: Draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "key:lonely": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "lonely",
+    "focusText": "x",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "x {x}"
+      ]
+     }
+    ]
+   },
+   "key:author": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "author",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 3,
+      "selected": -1,
+      "rows": [
+       "Ada",
+       "ada",
+       "Bo"
+      ]
+     }
+    ]
+   },
+   "key:link": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "link",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": -1,
+      "rows": [
+       "A <lucide-link>"
+      ]
+     }
+    ]
+   },
+   "key:my status": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "my status",
+    "focusText": "q",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "q {q}"
+      ]
+     }
+    ]
+   },
+   "ms": 60102
+  },
+  "s08": {
+   "ok": true,
+   "topics": {
+    "clicked": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 4,
+       "selected": -1,
+       "rows": [
+        "A <lucide-link>",
+        "ash",
+        "Basalt",
+        "two words"
+       ]
+      }
+     ]
+    },
+    "q:a": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "a",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": 0,
+       "rows": [
+        "ash {a}",
+        "A <lucide-link> {A}",
+        "Basalt {a|a}"
+       ]
+      }
+     ]
+    },
+    "q:A": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "A",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": 0,
+       "rows": [
+        "ash {a}",
+        "A <lucide-link> {A}",
+        "Basalt {a|a}"
+       ]
+      }
+     ]
+    },
+    "q:sh": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "sh",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": 0,
+       "rows": [
+        "ash {sh}"
+       ]
+      }
+     ]
+    },
+    "q:g": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "g",
+     "popups": []
+    },
+    "q:w": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "w",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": 0,
+       "rows": [
+        "two words {w|w}"
+       ]
+      }
+     ]
+    },
+    "q:zz": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "zz",
+     "popups": []
+    },
+    "enterAtOnce": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 4,
+       "selected": -1,
+       "rows": [
+        "A <lucide-link>",
+        "ash",
+        "Basalt",
+        "two words"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "unchanged",
+     "types": "unchanged"
+    },
+    "afterPickPopup": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": -1,
+       "rows": [
+        "ash",
+        "Basalt",
+        "two words"
+       ]
+      }
+     ]
+    },
+    "downEnter": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": -1,
+       "rows": [
+        "ash",
+        "Basalt",
+        "two words"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rockA"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\n  - \"[[A]]\"\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "typedAEnter": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": -1,
+       "rows": [
+        "A <lucide-link>",
+        "Basalt",
+        "two words"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rockash"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\n  - ash\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "typedATab": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": -1,
+       "rows": [
+        "A <lucide-link>",
+        "Basalt",
+        "two words"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rockash"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\n  - ash\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "escapeOnce": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "topics",
+     "focusText": "",
+     "popups": []
+    }
+   },
+   "tags": {
+    "clicked": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 4,
+       "selected": -1,
+       "rows": [
+        "field",
+        "geo/ash",
+        "geo/lava",
+        "inline"
+       ]
+      }
+     ]
+    },
+    "q:a": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "a",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 2,
+       "selected": 0,
+       "rows": [
+        "geo/ash {a}",
+        "geo/lava {a}"
+       ]
+      }
+     ]
+    },
+    "q:A": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "A",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 2,
+       "selected": 0,
+       "rows": [
+        "geo/ash {a}",
+        "geo/lava {a}"
+       ]
+      }
+     ]
+    },
+    "q:sh": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "sh",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": 0,
+       "rows": [
+        "geo/ash {sh}"
+       ]
+      }
+     ]
+    },
+    "q:g": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "g",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 2,
+       "selected": 0,
+       "rows": [
+        "geo/ash {g}",
+        "geo/lava {g}"
+       ]
+      }
+     ]
+    },
+    "q:w": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "w",
+     "popups": []
+    },
+    "q:zz": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "zz",
+     "popups": []
+    },
+    "enterAtOnce": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 4,
+       "selected": -1,
+       "rows": [
+        "field",
+        "geo/ash",
+        "geo/lava",
+        "inline"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "unchanged",
+     "types": "unchanged"
+    },
+    "afterPickPopup": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": -1,
+       "rows": [
+        "geo/ash",
+        "geo/lava",
+        "inline"
+       ]
+      }
+     ]
+    },
+    "downEnter": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": -1,
+       "rows": [
+        "geo/ash",
+        "geo/lava",
+        "inline"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geofield"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\n  - field\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "typedAEnter": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 3,
+       "selected": -1,
+       "rows": [
+        "field",
+        "geo/lava",
+        "inline"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geogeo/ash"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\n  - geo/ash\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "typedATab": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "geo/ash",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": 0,
+       "rows": [
+        "geo/ash {geo/ash}"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geogeo/ash"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "unchanged",
+     "types": "unchanged"
+    },
+    "escapeOnce": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "tags",
+     "focusText": "",
+     "popups": []
+    }
+   },
+   "aliases": {
+    "clicked": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "",
+     "popups": []
+    },
+    "q:a": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "a",
+     "popups": []
+    },
+    "q:A": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "A",
+     "popups": []
+    },
+    "q:sh": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "sh",
+     "popups": []
+    },
+    "q:g": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "g",
+     "popups": []
+    },
+    "q:w": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "w",
+     "popups": []
+    },
+    "q:zz": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "zz",
+     "popups": []
+    },
+    "enterAtOnce": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "",
+     "popups": [],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "unchanged",
+     "types": "unchanged"
+    },
+    "afterPickPopup": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "",
+     "popups": []
+    },
+    "downEnter": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "",
+     "popups": [],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "unchanged",
+     "types": "unchanged"
+    },
+    "typedAEnter": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "aliases",
+     "focusText": "",
+     "popups": [],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgta"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\n  - a\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "typedATab": {
+     "focus": "DIV.metadata-property",
+     "focusRow": "cssclasses",
+     "focusText": "wide",
+     "popups": [],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgta"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\n  - a\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "escapeOnce": {
+     "focus": "DIV.metadata-property",
+     "focusRow": "aliases",
+     "focusText": "Tgt",
+     "popups": []
+    }
+   },
+   "cssclasses": {
+    "clicked": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": -1,
+       "rows": [
+        "narrow"
+       ]
+      }
+     ]
+    },
+    "q:a": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "a",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": 0,
+       "rows": [
+        "narrow {a}"
+       ]
+      }
+     ]
+    },
+    "q:A": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "A",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": 0,
+       "rows": [
+        "narrow {a}"
+       ]
+      }
+     ]
+    },
+    "q:sh": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "sh",
+     "popups": []
+    },
+    "q:g": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "g",
+     "popups": []
+    },
+    "q:w": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "w",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": 0,
+       "rows": [
+        "narrow {w}"
+       ]
+      }
+     ]
+    },
+    "q:zz": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "zz",
+     "popups": []
+    },
+    "enterAtOnce": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "",
+     "popups": [
+      {
+       "cls": "suggestion-container mod-property-value",
+       "n": 1,
+       "selected": -1,
+       "rows": [
+        "narrow"
+       ]
+      }
+     ],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "wide"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "unchanged",
+     "types": "unchanged"
+    },
+    "afterPickPopup": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "",
+     "popups": []
+    },
+    "downEnter": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "",
+     "popups": [],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "widenarrow"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\n  - narrow\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "typedAEnter": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "",
+     "popups": [],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "widenarrow"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\n  - narrow\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "typedATab": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "",
+     "popups": [],
+     "rows": [
+      {
+       "key": "status",
+       "keyInput": "status",
+       "type": "text",
+       "icon": "lucide-text",
+       "value": "draft"
+      },
+      {
+       "key": "topics",
+       "keyInput": "topics",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "rock"
+      },
+      {
+       "key": "tags",
+       "keyInput": "tags",
+       "type": "tags",
+       "icon": "lucide-tags",
+       "value": "geo"
+      },
+      {
+       "key": "aliases",
+       "keyInput": "aliases",
+       "type": "aliases",
+       "icon": "lucide-forward",
+       "value": "Tgt"
+      },
+      {
+       "key": "cssclasses",
+       "keyInput": "cssclasses",
+       "type": "multitext",
+       "icon": "lucide-list",
+       "value": "widenarrow"
+      },
+      {
+       "key": "rating",
+       "keyInput": "rating",
+       "type": "number",
+       "icon": "lucide-binary",
+       "value": ""
+      },
+      {
+       "key": "due",
+       "keyInput": "due",
+       "type": "date",
+       "icon": "lucide-calendar",
+       "value": ""
+      },
+      {
+       "key": "when",
+       "keyInput": "when",
+       "type": "datetime",
+       "icon": "lucide-clock",
+       "value": ""
+      },
+      {
+       "key": "done",
+       "keyInput": "done",
+       "type": "checkbox",
+       "icon": "lucide-check-square",
+       "value": ""
+      }
+     ],
+     "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\n  - narrow\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+     "types": "unchanged"
+    },
+    "escapeOnce": {
+     "focus": "DIV.multi-select-input",
+     "focusRow": "cssclasses",
+     "focusText": "",
+     "popups": []
+    }
+   },
+   "ms": 207095
+  },
+  "s09": {
+   "ok": true,
+   "rating": {
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "focusRow": "rating",
+    "focusText": "3",
+    "popups": []
+   },
+   "ratingTyped": {
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "focusRow": "rating",
+    "focusText": "32",
+    "popups": []
+   },
+   "due": {
+    "focus": "INPUT.metadata-input metadata-input-text mod-date",
+    "focusRow": "due",
+    "focusText": "2026-12-25",
+    "popups": []
+   },
+   "when": {
+    "focus": "INPUT.metadata-input metadata-input-text mod-datetime",
+    "focusRow": "when",
+    "focusText": "2026-12-25T10:00",
+    "popups": []
+   },
+   "done": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "done",
+    "focusText": "",
+    "popups": []
+   },
+   "ms": 12463
+  },
+  "s10": {
+   "ok": true,
+   "keysAll": {
+    "n": 76,
+    "box": {
+     "x": 532,
+     "y": 516.5,
+     "w": 132.9,
+     "h": 300
+    },
+    "scroll": {
+     "h": 2284,
+     "top": 0
+    },
+    "first3": [
+     {
+      "t": "bulklist",
+      "icon": "lucide-list"
+     },
+     {
+      "t": "unused",
+      "icon": "lucide-binary"
+     },
+     {
+      "t": "author",
+      "icon": "lucide-text"
+     }
+    ],
+    "last3": [
+     {
+      "t": "brandnew",
+      "icon": "lucide-text"
+     },
+     {
+      "t": "auatus",
+      "icon": "lucide-text"
+     },
+     {
+      "t": "lonely",
+      "icon": "lucide-text"
+     }
+    ]
+   },
+   "keysK": {
+    "n": 63,
+    "box": {
+     "x": 532,
+     "y": 516.5,
+     "w": 115.1,
+     "h": 300
+    },
+    "scroll": {
+     "h": 1895,
+     "top": 0
+    },
+    "first3": [
+     {
+      "t": "k01",
+      "icon": "lucide-binary",
+      "hl": "k"
+     },
+     {
+      "t": "k02",
+      "icon": "lucide-binary",
+      "hl": "k"
+     },
+     {
+      "t": "k03",
+      "icon": "lucide-binary",
+      "hl": "k"
+     }
+    ],
+    "last3": [
+     {
+      "t": "link",
+      "icon": "lucide-text",
+      "hl": "k"
+     },
+     {
+      "t": "bulk",
+      "icon": "lucide-text",
+      "hl": "k"
+     },
+     {
+      "t": "bulklist",
+      "icon": "lucide-list",
+      "hl": "k"
+     }
+    ]
+   },
+   "rowHeight": {
+    "x": 539,
+    "y": 523.5,
+    "w": 89.1,
+    "h": 28.9
+   },
+   "valuesAll": {
+    "n": 100,
+    "box": {
+     "x": 656,
+     "y": 231.5,
+     "w": 124.4,
+     "h": 300
+    },
+    "scroll": {
+     "h": 3001,
+     "top": 0
+    },
+    "first3": [
+     {
+      "t": "val001",
+      "icon": null
+     },
+     {
+      "t": "val002",
+      "icon": null
+     },
+     {
+      "t": "val003",
+      "icon": null
+     }
+    ],
+    "last3": [
+     {
+      "t": "val098",
+      "icon": null
+     },
+     {
+      "t": "val099",
+      "icon": null
+     },
+     {
+      "t": "val100",
+      "icon": null
+     }
+    ]
+   },
+   "valuesVal1": {
+    "n": 31,
+    "first3": [
+     {
+      "t": "val100",
+      "icon": null,
+      "hl": "val1"
+     },
+     {
+      "t": "val101",
+      "icon": null,
+      "hl": "val1"
+     },
+     {
+      "t": "val102",
+      "icon": null,
+      "hl": "val1"
+     }
+    ],
+    "last3": [
+     {
+      "t": "val128",
+      "icon": null,
+      "hl": "val1"
+     },
+     {
+      "t": "val129",
+      "icon": null,
+      "hl": "val1"
+     },
+     {
+      "t": "val130",
+      "icon": null,
+      "hl": "val1"
+     }
+    ]
+   },
+   "listAll": {
+    "n": 100,
+    "first3": [
+     {
+      "t": "item001",
+      "icon": null
+     },
+     {
+      "t": "item002",
+      "icon": null
+     },
+     {
+      "t": "item003",
+      "icon": null
+     }
+    ],
+    "last3": [
+     {
+      "t": "item098",
+      "icon": null
+     },
+     {
+      "t": "item099",
+      "icon": null
+     },
+     {
+      "t": "item100",
+      "icon": null
+     }
+    ]
+   },
+   "ms": 8492
+  },
+  "s11": {
+   "ok": true,
+   "key": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 76,
+      "selected": 0,
+      "rows": [
+       "bulklist <lucide-list>",
+       "unused <lucide-binary>",
+       "author <lucide-text>",
+       "Zeta <lucide-text>",
+       "stat <lucide-text>",
+       "last-status <lucide-text>",
+       "alpha <lucide-text>",
+       "tsatus <lucide-text>",
+       "Status2 <lucide-text>",
+       "my status <lucide-text>",
+       "link <lucide-text>",
+       "k01 <lucide-binary>",
+       "k02 <lucide-binary>",
+       "k03 <lucide-binary>",
+       "k04 <lucide-binary>",
+       "k05 <lucide-binary>",
+       "k06 <lucide-binary>",
+       "k07 <lucide-binary>",
+       "k08 <lucide-binary>",
+       "k09 <lucide-binary>",
+       "k10 <lucide-binary>",
+       "k11 <lucide-binary>",
+       "k12 <lucide-binary>",
+       "k13 <lucide-binary>",
+       "k14 <lucide-binary>",
+       "k15 <lucide-binary>",
+       "k16 <lucide-binary>",
+       "k17 <lucide-binary>",
+       "k18 <lucide-binary>",
+       "k19 <lucide-binary>",
+       "k20 <lucide-binary>",
+       "k21 <lucide-binary>",
+       "k22 <lucide-binary>",
+       "k23 <lucide-binary>",
+       "k24 <lucide-binary>",
+       "k25 <lucide-binary>",
+       "k26 <lucide-binary>",
+       "k27 <lucide-binary>",
+       "k28 <lucide-binary>",
+       "k29 <lucide-binary>",
+       "k30 <lucide-binary>",
+       "k31 <lucide-binary>",
+       "k32 <lucide-binary>",
+       "k33 <lucide-binary>",
+       "k34 <lucide-binary>",
+       "k35 <lucide-binary>",
+       "k36 <lucide-binary>",
+       "k37 <lucide-binary>",
+       "k38 <lucide-binary>",
+       "k39 <lucide-binary>",
+       "k40 <lucide-binary>",
+       "k41 <lucide-binary>",
+       "k42 <lucide-binary>",
+       "k43 <lucide-binary>",
+       "k44 <lucide-binary>",
+       "k45 <lucide-binary>",
+       "k46 <lucide-binary>",
+       "k47 <lucide-binary>",
+       "k48 <lucide-binary>",
+       "k49 <lucide-binary>",
+       "k50 <lucide-binary>",
+       "k51 <lucide-binary>",
+       "k52 <lucide-binary>",
+       "k53 <lucide-binary>",
+       "k54 <lucide-binary>",
+       "k55 <lucide-binary>",
+       "k56 <lucide-binary>",
+       "k57 <lucide-binary>",
+       "k58 <lucide-binary>",
+       "k59 <lucide-binary>",
+       "k60 <lucide-binary>",
+       "bulk <lucide-text>",
+       "aut <lucide-text>",
+       "brandnew <lucide-text>",
+       "auatus <lucide-text>",
+       "lonely <lucide-text>"
+      ]
+     }
+    ]
+   },
+   "keyTyped": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "aut",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 2,
+      "selected": 0,
+      "rows": [
+       "aut <lucide-text> {aut}",
+       "author <lucide-text> {aut}"
+      ]
+     }
+    ]
+   },
+   "keyEnter": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "aut",
+    "focusText": "",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     },
+     {
+      "key": "aut",
+      "keyInput": "aut",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\naut:\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "value": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "draft",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 2,
+      "selected": 0,
+      "rows": [
+       "draft {draft}",
+       "Draft {Draft}"
+      ]
+     }
+    ]
+   },
+   "valueDownEnter": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "status",
+    "focusText": "Draft",
+    "popups": [],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "Draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: Draft\ntopics:\n  - rock\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "list": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "topics",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 4,
+      "selected": -1,
+      "rows": [
+       "A <lucide-link>",
+       "ash",
+       "Basalt",
+       "two words"
+      ]
+     }
+    ]
+   },
+   "ms": 17862
+  },
+  "s12": {
+   "ok": true,
+   "text:D": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "D",
+    "popups": []
+   },
+   "text:Dr": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "Dr",
+    "popups": []
+   },
+   "text:DRAFT": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "DRAFT",
+    "popups": []
+   },
+   "text:dRAFT": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "dRAFT",
+    "popups": []
+   },
+   "text:Do": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "Do",
+    "popups": []
+   },
+   "text:IN": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusRow": "status",
+    "focusText": "IN",
+    "popups": []
+   },
+   "k07Offered": {
+    "focus": "INPUT.metadata-property-key-input",
+    "focusRow": "",
+    "focusText": "k07",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-key",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "k07 <lucide-binary> {k07}"
+      ]
+     }
+    ]
+   },
+   "k07": {
+    "focus": "INPUT.metadata-input metadata-input-number",
+    "focusRow": "k07",
+    "focusText": "",
+    "popups": [],
+    "row": {
+     "key": "k07",
+     "keyInput": "k07",
+     "type": "number",
+     "icon": "lucide-binary",
+     "value": ""
+    }
+   },
+   "hoverTarget": {
+    "x": 663,
+    "y": 298.3,
+    "w": 110.4,
+    "h": 28.9,
+    "t": "Draft",
+    "container": {
+     "x": 656,
+     "y": 231.5,
+     "w": 124.4,
+     "h": 165.2
+    }
+   },
+   "fieldBox": {
+    "x": 656,
+    "y": 197.5,
+    "w": 556,
+    "h": 29
+   },
+   "hovered": 2,
+   "tags:": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "tags",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 4,
+      "selected": -1,
+      "rows": [
+       "field",
+       "geo/ash",
+       "geo/lava",
+       "inline"
+      ]
+     }
+    ]
+   },
+   "tags:in": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "tags",
+    "focusText": "in",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "inline {in}"
+      ]
+     }
+    ]
+   },
+   "tags:geo": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "tags",
+    "focusText": "geo",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 2,
+      "selected": 0,
+      "rows": [
+       "geo/ash {geo}",
+       "geo/lava {geo}"
+      ]
+     }
+    ]
+   },
+   "tags:ash": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "tags",
+    "focusText": "ashgeo",
+    "popups": []
+   },
+   "tags:a": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "tags",
+    "focusText": "a",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 2,
+      "selected": 0,
+      "rows": [
+       "geo/ash {a}",
+       "geo/lava {a}"
+      ]
+     }
+    ]
+   },
+   "tagsTab": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "tags",
+    "focusText": "field",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "field {field}"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geofield"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "unchanged",
+    "types": "unchanged"
+   },
+   "tagsTabThenEnter": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "tags",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 3,
+      "selected": -1,
+      "rows": [
+       "geo/ash",
+       "geo/lava",
+       "inline"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rock"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geofield"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\ntags:\n  - geo\n  - field\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "topics": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "topics",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 4,
+      "selected": -1,
+      "rows": [
+       "A <lucide-link>",
+       "ash",
+       "Basalt",
+       "two words"
+      ]
+     }
+    ]
+   },
+   "topicsTwo": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "topics",
+    "focusText": "two",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 1,
+      "selected": 0,
+      "rows": [
+       "two words {two}"
+      ]
+     }
+    ]
+   },
+   "topicsTwoEnter": {
+    "focus": "DIV.multi-select-input",
+    "focusRow": "topics",
+    "focusText": "",
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "n": 3,
+      "selected": -1,
+      "rows": [
+       "A <lucide-link>",
+       "ash",
+       "Basalt"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "draft"
+     },
+     {
+      "key": "topics",
+      "keyInput": "topics",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "rocktwo words"
+     },
+     {
+      "key": "tags",
+      "keyInput": "tags",
+      "type": "tags",
+      "icon": "lucide-tags",
+      "value": "geo"
+     },
+     {
+      "key": "aliases",
+      "keyInput": "aliases",
+      "type": "aliases",
+      "icon": "lucide-forward",
+      "value": "Tgt"
+     },
+     {
+      "key": "cssclasses",
+      "keyInput": "cssclasses",
+      "type": "multitext",
+      "icon": "lucide-list",
+      "value": "wide"
+     },
+     {
+      "key": "rating",
+      "keyInput": "rating",
+      "type": "number",
+      "icon": "lucide-binary",
+      "value": ""
+     },
+     {
+      "key": "due",
+      "keyInput": "due",
+      "type": "date",
+      "icon": "lucide-calendar",
+      "value": ""
+     },
+     {
+      "key": "when",
+      "keyInput": "when",
+      "type": "datetime",
+      "icon": "lucide-clock",
+      "value": ""
+     },
+     {
+      "key": "done",
+      "keyInput": "done",
+      "type": "checkbox",
+      "icon": "lucide-check-square",
+      "value": ""
+     }
+    ],
+    "note": "---\nstatus: draft\ntopics:\n  - rock\n  - two words\ntags:\n  - geo\naliases:\n  - Tgt\ncssclasses:\n  - wide\nrating: 3\ndue: 2026-12-25\nwhen: 2026-12-25T10:00:00\ndone: true\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "link": {
+    "focus": "DIV.metadata-input-longtext",
+    "focusText": "",
+    "focusRow": "link",
+    "focusBox": {
+     "x": 656,
+     "y": 197.5,
+     "w": 556,
+     "h": 29
+    },
+    "popups": [
+     {
+      "cls": "suggestion-container mod-property-value",
+      "box": {
+       "x": 656,
+       "y": 231.5,
+       "w": 124.4,
+       "h": 75.5
+      },
+      "n": 1,
+      "selected": -1,
+      "scroll": {
+       "h": 42,
+       "top": 0
+      },
+      "first": "<div class=\"suggestion-item mod-complex\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">A</div><div class=\"suggestion-note\"></div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg class=\"svg-icon lucide-link\"></path></path></svg></span></div></div>",
+      "rows": [
+       {
+        "t": "A",
+        "icon": "lucide-link"
+       }
+      ]
+     }
+    ]
+   },
+   "linkPicked": {
+    "focus": "DIV.metadata-property",
+    "focusRow": "link",
+    "focusText": "A",
+    "popups": [],
+    "rows": [
+     {
+      "key": "link",
+      "keyInput": "link",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "A"
+     },
+     {
+      "key": "status",
+      "keyInput": "status",
+      "type": "text",
+      "icon": "lucide-text",
+      "value": "x"
+     }
+    ],
+    "note": "---\nlink: \"[[A]]\"\nstatus: x\n---\nTarget body.\n",
+    "types": "unchanged"
+   },
+   "ms": 73090
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - vault - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Target - vault - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T08:56:38.410Z"
+}

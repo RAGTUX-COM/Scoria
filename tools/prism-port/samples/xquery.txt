@@ -1,0 +1,24 @@
+xquery version "3.1";
+(: A comment (: nested :) :)
+declare namespace html = "http://www.w3.org/1999/xhtml";
+declare variable $books := doc("books.xml")//book;
+
+declare function local:title($b as element(book)) as xs:string {
+  upper-case(string($b/title))
+};
+
+<html>
+  <body class="list">
+    <h1>Books from {count($books)} titles</h1>
+    <!-- an XML comment -->
+    <ul>{
+      for $b at $i in $books
+      where $b/@year > 2000 and $b/price < 30.5
+      order by $b/title descending
+      return <li id="b{$i}">{local:title($b)} ({data($b/@year)}) {{literal braces}}</li>
+    }</ul>
+    <p>
+    </p>
+    <p>Plain text with if and return in it</p>
+  </body>
+</html>

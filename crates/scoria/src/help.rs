@@ -152,6 +152,8 @@ impl HelpWindow {
 
     fn go(&mut self, go: Go, window: &mut Window, cx: &mut Context<Self>) {
         match go {
+            // Scoria's own pages, compiled in.
+            #[allow(clippy::disallowed_methods)]
             Go::Url(url) => cx.open_url(url),
             Go::Sandbox => {
                 let workspace = self.workspace.clone();

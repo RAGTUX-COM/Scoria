@@ -1,0 +1,11 @@
+# a comment
+square = (x) -> x * x
+cubes = [1 to 5] |> map (** 3)
+class Greeter
+  (@name) ->
+  greet: -> "Hello #{@name}!"
+/* block */
+obj = {a: 1, b: \word}
+if obj.a is 1 and not obj.c
+  console.log 'yes'
+regex = /ab+c/g

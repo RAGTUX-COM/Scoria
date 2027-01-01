@@ -1,0 +1,12 @@
+/* a comment */
+REM another comment;
+Local string &name = "World";
+Local number &count = 0;
+Local Rowset &rs;
+&rs = GetLevel0()(1).GetRowset(Scroll.EMPLOYEE);
+For &i = 1 To &rs.ActiveRowCount
+   If &rs(&i).EMPLOYEE.SALARY.Value > 50000 Then
+      &count = &count + 1;
+   End-If;
+End-For;
+MessageBox(0, "", 0, 0, "Hello " | &name | ": " | &count);

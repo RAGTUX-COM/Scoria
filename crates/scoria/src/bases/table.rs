@@ -35,9 +35,10 @@
 #[cfg(test)]
 use crate::bases::cells::lines_for;
 use crate::bases::cells::{
-    cell_text, checkbox, group_header, lines_for_table, renders_as_link, row_of, Line, CELL_PAD,
+    cell_address, cell_text, checkbox, group_header, lines_for_table, renders_as_link, row_of,
+    Line, CELL_PAD,
 };
-use crate::bases::edit::{editable_key, ColumnDrag, HeaderMove, CELL_KEY};
+use crate::bases::edit::{editable_key, ColumnDrag, HeaderMove, CELL_KEY, CELL_LIST_KEY};
 use crate::bases::view::BasesView;
 use crate::bases::writes::{sort_direction, DESC};
 use crate::theme::{Theme, FONT_UI_SMALL};
@@ -212,19 +213,40 @@ impl BasesView {
                 *slot = resize.width;
             }
         }
-        // An open cell field is kept only while the line it opened on still
-        // stands for the same note: a rebuild re-flattens the body, so a row
-        // can move or go away under it.
-        if let Some(edit) = self.editing.cell.as_ref() {
-            let still_there = self
-                .table_state
-                .lines
-                .get(edit.line)
-                .copied()
-                .and_then(|line| self.table().and_then(|t| row_of(t, line)))
-                .is_some_and(|row| row.file.path == edit.path);
-            if !still_there {
-                self.editing.cell = None;
+        // An open cell field follows its note: a rebuild re-flattens the
+        // body, so the row can move under it -- a list cell stays open over
+        // its own writes, which can re-sort the table -- or go away, and the
+        // field with it.
+        let mut open_at = None;
+        if let Some((line, column, path, key)) = self
+            .editing
+            .cell
+            .as_ref()
+            .map(|e| (e.line, e.column, e.path.clone(), e.key.clone()))
+        {
+            let is_note = |at: usize| {
+                self.table_state
+                    .lines
+                    .get(at)
+                    .and_then(|line| self.table().and_then(|t| row_of(t, *line)))
+                    .is_some_and(|row| row.file.path == path)
+            };
+            let now = Some(line)
+                .filter(|at| is_note(*at))
+                .or_else(|| (0..self.table_state.lines.len()).find(|at| is_note(*at)));
+            match now {
+                Some(now) => {
+                    open_at = Some((now, now != line));
+                    if let Some(edit) = self.editing.cell.as_mut() {
+                        edit.line = now;
+                    }
+                    self.table_state.focused = Some((now, column));
+                    self.refresh_pills(&path, &key);
+                }
+                None => {
+                    self.editing.cell = None;
+                    self.editing.pills = None;
+                }
             }
         }
         // A write from a paste or a Delete comes back as a rebuild, and
@@ -258,7 +280,18 @@ impl BasesView {
             self.table_state.all = None;
         }
         let count = self.table_state.lines.len();
+        let top = self.table_state.list.logical_scroll_top();
         self.table_state.list.reset(count);
+        // Except under an open cell, which has to stay on screen to be typed
+        // in: the scroll is kept, or follows the row where it moved.
+        match open_at {
+            Some((_, false)) => self.table_state.list.scroll_to(top),
+            Some((line, true)) => self.table_state.list.scroll_to(gpui::ListOffset {
+                item_ix: line,
+                offset_in_item: px(0.),
+            }),
+            None => {}
+        }
     }
 
     /// The header row over the virtualised body, or the empty state when the
@@ -653,7 +686,7 @@ impl BasesView {
                     if let Some(field) = field.clone() {
                         // `.bases-td:focus-within`: the cell's active ground
                         // inside the `--bases-table-cell-shadow-focus` ring.
-                        return box_
+                        let ringed = box_
                             .px(px(0.))
                             .border_2()
                             .border_color(crate::theme::ring(
@@ -661,10 +694,22 @@ impl BasesView {
                             ))
                             .bg(theme.tokens.bases_table_cell_background_active)
                             .on_mouse_down_out(
-                                cx.listener(|this, _, _, cx| this.commit_cell_edit(cx)),
+                                cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                                    // The suggestions hang outside the cell
+                                    // and are part of it.
+                                    let on_list = this
+                                        .anchor(CELL_LIST_KEY)
+                                        .is_some_and(|b| b.contains(&event.position));
+                                    if !on_list {
+                                        this.commit_cell_edit(cx);
+                                    }
+                                }),
                             )
-                            .child(self.measure(CELL_KEY))
-                            .child(field);
+                            .child(self.measure(CELL_KEY));
+                        return match self.editing.pills.clone() {
+                            Some(pills) => self.render_open_pills(ringed, pills, field, ix, c, theme, cx),
+                            None => ringed.child(field),
+                        };
                     }
                 }
                 // `.bases-table-selection`: the accent at a tenth over every
@@ -840,6 +885,43 @@ impl BasesView {
                             .overflow_hidden()
                             .text_ellipsis()
                             .child(SharedString::from(cell_text(cell)));
+                        // An address is a link of its own in the cell: a
+                        // click on the words opens it and a right click
+                        // raises its two rows, while the cell around it
+                        // still opens its editor (`link-places.mjs` `p05`).
+                        let address = cell_address(cell);
+                        let link = link || address.is_some();
+                        let text = match address {
+                            Some(address) => {
+                                let (open, menu) = (address.clone(), address);
+                                text.cursor_pointer()
+                                    .underline()
+                                    .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| {
+                                        // A double click opens it once.
+                                        let press = crate::properties::link_press(
+                                            event.modifiers().shift,
+                                            event.click_count(),
+                                        );
+                                        if let Some(follows) = press {
+                                            cx.stop_propagation();
+                                            if follows {
+                                                cx.emit(super::view::BasesEvent::OpenAddress(open.clone()));
+                                            }
+                                        }
+                                    }))
+                                    .on_mouse_down(
+                                        MouseButton::Right,
+                                        cx.listener(move |_, event: &MouseDownEvent, _, cx| {
+                                            cx.stop_propagation();
+                                            cx.emit(super::view::BasesEvent::AddressMenu {
+                                                address: menu.clone(),
+                                                position: event.position,
+                                            });
+                                        }),
+                                    )
+                            }
+                            None => text,
+                        };
                         // The name's link previews its file, anchored on the
                         // link's own text as Obsidian's `span.internal-link`
                         // is (`s11` `bases`).
@@ -871,6 +953,87 @@ impl BasesView {
                 }
             }))
             .into_any_element()
+    }
+}
+
+impl BasesView {
+    /// A list or tags cell open for editing: Obsidian's
+    /// `multi-select-container`, one `multi-select-pill` per item with its
+    /// `multi-select-pill-remove-button` (a `lucide-x`, always drawn), then
+    /// the `multi-select-input` — here the cell's field — which holds the
+    /// focus (observed, `s24` `cells.tags`). The pill a first Backspace
+    /// selected is drawn in the focus ring, as the properties block draws
+    /// its own.
+    #[allow(clippy::too_many_arguments)]
+    fn render_open_pills(
+        &self,
+        ringed: gpui::Stateful<gpui::Div>,
+        pills: crate::bases::edit::CellPills,
+        field: gpui::Entity<crate::text_input::TextInput>,
+        line: usize,
+        column: usize,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let pill_row = pills
+            .items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| {
+                div()
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(4.))
+                    .px(px(6.))
+                    .h(px(20.))
+                    .rounded(px(4.))
+                    .bg(theme.tokens.pill_background)
+                    .border_1()
+                    .border_color(if pills.selected == Some(i) {
+                        theme.tokens.background_modifier_border_focus
+                    } else {
+                        theme.tokens.pill_border_color
+                    })
+                    .text_size(px(FONT_UI_SMALL))
+                    .text_color(theme.tokens.pill_color)
+                    .child(SharedString::from(item.clone()))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "bases-cell-pill-remove-{line}-{column}-{i}"
+                            )))
+                            .flex_shrink_0()
+                            .flex()
+                            .items_center()
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.remove_cell_pill(i, window, cx);
+                            }))
+                            .child(crate::assets::icon(
+                                "x",
+                                12.,
+                                theme.tokens.pill_color_remove,
+                            )),
+                    )
+            })
+            .collect::<Vec<_>>();
+        ringed
+            .px(px(CELL_PAD - 2.))
+            .gap(px(4.))
+            // In a column too narrow for every pill the row is pinned at its
+            // end, so the input and the pills nearest it stay in sight and
+            // the first ones run out of the cell's left edge.
+            .justify_end()
+            .capture_action(cx.listener(Self::pill_backspace_action))
+            // A click on the pills' own ground is inside the cell: it keeps
+            // the cell open rather than reopening it.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .children(pill_row)
+            .child(div().flex_1().flex_shrink_0().min_w(px(40.)).child(field))
     }
 }
 

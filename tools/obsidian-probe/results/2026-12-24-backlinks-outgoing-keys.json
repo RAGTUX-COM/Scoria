@@ -1,0 +1,6262 @@
+{
+ "backlinksOutgoingKeys": {
+  "fixtures": {
+   "startedAt": "2026-12-25T00:20:00.928Z",
+   "steps": {},
+   "order": [],
+   "elapsedMs": 1,
+   "files": [
+    ".obsidian",
+    "Alpha.md",
+    "Beta.md",
+    "Delta.md",
+    "Gamma.md",
+    "Target.md"
+   ]
+  },
+  "run": {
+   "startedAt": "2026-12-25T00:20:03.419Z",
+   "steps": {
+    "s01-structure-backlink": {
+     "ok": true,
+     "ms": 4363,
+     "collapsedDefault": {
+      "ring": [],
+      "rows": [
+       "section:Linked mentions",
+       "file:Alpha",
+       "match:First link to [[Target]].",
+       "match:Second link to [[Target]] here.",
+       "file:Beta",
+       "match:Beta links [[Target]] once.",
+       "section:Unlinked mentions [c]"
+      ],
+      "activeLeaf": "backlink",
+      "activeFile": "Target.md",
+      "activeEl": {
+       "tag": "BODY",
+       "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+       "leafType": null,
+       "text": "Target - scoria-probe-vault.a3"
+      },
+      "md": [
+       {
+        "file": "Target.md",
+        "inRoot": true,
+        "active": false,
+        "cursor": {
+         "line": 0,
+         "ch": 0
+        },
+        "mode": "source"
+       }
+      ],
+      "leafState": {
+       "file": "Target.md",
+       "collapseAll": false,
+       "extraContext": false,
+       "sortOrder": "alphabetical",
+       "showSearch": false,
+       "searchQuery": "",
+       "backlinkCollapsed": false,
+       "unlinkedCollapsed": true
+      },
+      "files": [
+       "Alpha.md",
+       "Beta.md",
+       "Delta.md",
+       "Gamma.md",
+       "Target.md"
+      ],
+      "windows": null,
+      "popouts": 0,
+      "modals": []
+     },
+     "expanded": {
+      "ring": [],
+      "rows": [
+       "section:Linked mentions",
+       "file:Alpha",
+       "match:First link to [[Target]].",
+       "match:Second link to [[Target]] here.",
+       "file:Beta",
+       "match:Beta links [[Target]] once.",
+       "section:Unlinked mentions",
+       "file:Delta",
+       "match:Target again.Link",
+       "match:And target once more.Link",
+       "file:Gamma",
+       "match:Gamma names Target without a link.Link"
+      ],
+      "activeLeaf": "backlink",
+      "activeFile": "Target.md",
+      "activeEl": {
+       "tag": "BODY",
+       "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+       "leafType": null,
+       "text": "Target - scoria-probe-vault.a3"
+      },
+      "md": [
+       {
+        "file": "Target.md",
+        "inRoot": true,
+        "active": false,
+        "cursor": {
+         "line": 0,
+         "ch": 0
+        },
+        "mode": "source"
+       }
+      ],
+      "leafState": {
+       "file": "Target.md",
+       "collapseAll": false,
+       "extraContext": false,
+       "sortOrder": "alphabetical",
+       "showSearch": false,
+       "searchQuery": "",
+       "backlinkCollapsed": false,
+       "unlinkedCollapsed": false
+      },
+      "files": [
+       "Alpha.md",
+       "Beta.md",
+       "Delta.md",
+       "Gamma.md",
+       "Target.md"
+      ],
+      "windows": null,
+      "popouts": 0,
+      "modals": []
+     },
+     "internals": {
+      "viewKeys": [
+       "_loaded",
+       "_events",
+       "_children",
+       "icon",
+       "navigation",
+       "app",
+       "leaf",
+       "containerEl",
+       "canDropAnywhere",
+       "leftSidebarToggleEl",
+       "headerEl",
+       "contentEl",
+       "backButtonEl",
+       "forwardButtonEl",
+       "titleParentEl",
+       "titleEl",
+       "titleContainerEl",
+       "actionsEl",
+       "moreOptionsButtonEl",
+       "allowNoFile",
+       "requestUpdate",
+       "backlink",
+       "file"
+      ],
+      "viewProto": [
+       "constructor",
+       "getDisplayText",
+       "getViewType",
+       "canAcceptExtension",
+       "getState",
+       "setState",
+       "showSearch",
+       "onResize",
+       "update",
+       "isLeafBoundToFile",
+       "load",
+       "onLoadFile",
+       "onUnloadFile",
+       "onFileOpen",
+       "onGroupChange",
+       "renderBreadcrumbs",
+       "createBreadcrumb",
+       "onload",
+       "syncState",
+       "receiveSyncState",
+       "onClose",
+       "loadFile",
+       "onRename",
+       "onDelete",
+       "updateNavButtons",
+       "handleDrop",
+       "addAction",
+       "onMoreOptions",
+       "onPaneMenu",
+       "onTabMenu",
+       "onMoreOptionsMenu",
+       "open",
+       "close",
+       "onOpen",
+       "getEphemeralState",
+       "setEphemeralState",
+       "getIcon",
+       "onHeaderMenu",
+       "getSideTooltipPlacement",
+       "handleCut",
+       "handleCopy",
+       "handlePaste",
+       "unload",
+       "onunload",
+       "addChild",
+       "removeChild",
+       "register",
+       "registerEvent",
+       "registerDomEvent",
+       "registerScopeEvent",
+       "registerInterval"
+      ],
+      "scopeKeys": null,
+      "k:_events": {
+       "keys": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+       ],
+       "proto": [
+        "length",
+        "constructor",
+        "at",
+        "concat",
+        "copyWithin",
+        "fill",
+        "find",
+        "findIndex",
+        "findLast",
+        "findLastIndex",
+        "lastIndexOf",
+        "pop",
+        "push",
+        "reverse",
+        "shift",
+        "unshift",
+        "slice",
+        "sort",
+        "splice",
+        "includes",
+        "indexOf",
+        "join",
+        "keys",
+        "entries",
+        "values",
+        "forEach",
+        "filter",
+        "flat",
+        "flatMap",
+        "map",
+        "every",
+        "some",
+        "reduce",
+        "reduceRight",
+        "toReversed",
+        "toSorted",
+        "toSpliced",
+        "with",
+        "toLocaleString",
+        "toString",
+        "first",
+        "last",
+        "contains",
+        "remove",
+        "shuffle",
+        "unique"
+       ]
+      },
+      "k:_children": {
+       "keys": [
+        "0"
+       ],
+       "proto": [
+        "length",
+        "constructor",
+        "at",
+        "concat",
+        "copyWithin",
+        "fill",
+        "find",
+        "findIndex",
+        "findLast",
+        "findLastIndex",
+        "lastIndexOf",
+        "pop",
+        "push",
+        "reverse",
+        "shift",
+        "unshift",
+        "slice",
+        "sort",
+        "splice",
+        "includes",
+        "indexOf",
+        "join",
+        "keys",
+        "entries",
+        "values",
+        "forEach",
+        "filter",
+        "flat",
+        "flatMap",
+        "map",
+        "every",
+        "some",
+        "reduce",
+        "reduceRight",
+        "toReversed",
+        "toSorted",
+        "toSpliced",
+        "with",
+        "toLocaleString",
+        "toString",
+        "first",
+        "last",
+        "contains",
+        "remove",
+        "shuffle",
+        "unique"
+       ]
+      },
+      "k:backlink": {
+       "keys": [
+        "_loaded",
+        "_events",
+        "_children",
+        "collapseAll",
+        "extraContext",
+        "sortOrder",
+        "isShowingSearch",
+        "searchQuery",
+        "backlinkFile",
+        "backlinkCollapsed",
+        "backlinkHeaderEl",
+        "backlinkCountEl",
+        "backlinkQueue",
+        "unlinkedFile",
+        "unlinkedCollapsed",
+        "unlinkedHeaderEl",
+        "unlinkedCountEl",
+        "unlinkedAliases",
+        "unlinkedQueue",
+        "app",
+        "headerDom",
+        "collapseAllButtonEl",
+        "extraContextButtonEl",
+        "showSearchButtonEl",
+        "searchComponent",
+        "backlinkDom",
+        "unlinkedDom",
+        "file",
+        "tooltipPlacement"
+       ],
+       "proto": [
+        "constructor",
+        "onload",
+        "onToggleCollapseClick",
+        "setCollapseAll",
+        "onToggleMoreContextClick",
+        "setExtraContext",
+        "getState",
+        "setState",
+        "onToggleShowSearch",
+        "setShowSearch",
+        "setSortOrder",
+        "onResize",
+        "updateSearch",
+        "toggleBacklinkCollapsed",
+        "setBacklinkCollapsed",
+        "toggleUnlinkedCollapsed",
+        "setUnlinkedCollapsed",
+        "updateHeaderTooltip",
+        "setSectionCollapsed",
+        "onMetadataChanged",
+        "onFileChanged",
+        "onFileRename",
+        "onFileDeleted",
+        "update",
+        "passSearchFilter",
+        "recomputeBacklink",
+        "stopBacklinkSearch",
+        "recomputeUnlinked",
+        "stopUnlinkedSearch",
+        "addLinkFunction",
+        "load",
+        "unload",
+        "onunload",
+        "addChild",
+        "removeChild",
+        "register",
+        "registerEvent",
+        "registerDomEvent",
+        "registerScopeEvent",
+        "registerInterval"
+       ]
+      },
+      "k:file": {
+       "keys": [
+        "parent",
+        "deleted",
+        "vault",
+        "path",
+        "name",
+        "basename",
+        "extension",
+        "saving",
+        "stat"
+       ],
+       "proto": [
+        "constructor",
+        "setPath",
+        "getShortName",
+        "getNewPathAfterRename",
+        "cache",
+        "updateCacheLimit",
+        "toString"
+       ]
+      }
+     }
+    },
+    "s02-clicks-backlink": {
+     "ok": true,
+     "ms": 23024,
+     "tab": {
+      "where": {
+       "x": 1432,
+       "y": 7,
+       "w": 28,
+       "h": 25,
+       "cx": 1446,
+       "cy": 19.5
+      },
+      "before": {
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "emptySpace": {
+      "where": {
+       "x": 1300,
+       "y": 40,
+       "w": 300,
+       "h": 960,
+       "cx": 1450,
+       "cy": 520
+      },
+      "before": {
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "section:Linked mentions": {
+      "where": {
+       "x": 1312,
+       "y": 84,
+       "w": 276,
+       "h": 24.890625,
+       "cx": 1450,
+       "cy": 96.4453125
+      },
+      "before": {
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Linked mentions [c]",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": true,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions [c]",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": true,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions [c]",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": true,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "section:Unlinked mentions": {
+      "where": {
+       "x": 1312,
+       "y": 300.734375,
+       "w": 276,
+       "h": 24.890625,
+       "cx": 1450,
+       "cy": 313.1796875
+      },
+      "before": {
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "fileRow": {
+      "where": {
+       "x": 1313,
+       "y": 114.984375,
+       "w": 274,
+       "h": 24.890625,
+       "cx": 1450,
+       "cy": 127.4296875
+      },
+      "before": {
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Target",
+        "match:Out to [[Alpha]] and [[Beta#Head]] and [",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to Target.Seco"
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Target",
+        "match:Out to [[Alpha]] and [[Beta#Head]] and [",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to Target.Seco"
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 1,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Target",
+        "match:Out to [[Alpha]] and [[Beta#Head]] and [",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to Target.Seco"
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 2,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "fileCollapseIcon": {
+      "where": {
+       "x": 1317,
+       "y": 118.984375,
+       "w": 16,
+       "h": 16.890625,
+       "cx": 1325,
+       "cy": 127.4296875
+      },
+      "before": {
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha [c]",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha [c]",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha [c]",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "matchRow": {
+      "where": {
+       "x": 1313,
+       "y": 143.96875,
+       "w": 274,
+       "h": 32.59375,
+       "cx": 1450,
+       "cy": 160.265625
+      },
+      "before": {
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Target",
+        "match:Out to [[Alpha]] and [[Beta#Head]] and [",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to [[Target]]."
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 2,
+          "ch": 14
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Target",
+        "match:Out to [[Alpha]] and [[Beta#Head]] and [",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to Target.Seco"
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 3,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Target",
+        "match:Out to [[Alpha]] and [[Beta#Head]] and [",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to Target.Seco"
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 4,
+          "ch": 11
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     }
+    },
+    "s03-walk-backlink": {
+     "ok": true,
+     "ms": 14802,
+     "log": [
+      {
+       "key": "(tab clicked)",
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "Home",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "End",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "PageUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "PageDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "note": "fresh pane"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      }
+     ]
+    },
+    "s03-walk-backlink-unlinked-open": {
+     "ok": true,
+     "ms": 17097,
+     "log": [
+      {
+       "key": "(tab clicked)",
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.a3"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "Home",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "End",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "PageUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "PageDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "note": "fresh pane"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md"
+      }
+     ]
+    }
+   },
+   "order": [
+    "s01-structure-backlink",
+    "s02-clicks-backlink",
+    "s03-walk-backlink",
+    "s03-walk-backlink-unlinked-open"
+   ],
+   "elapsedMs": 59357,
+   "versionAtStart": {
+    "title": "New tab - scoria-probe-vault.a3ztzu - Obsidian 1.15.1",
+    "app": "1.15.1",
+    "apiVersion": null,
+    "platform": "linux"
+   },
+   "vaultPath": "/run/user/1000/blk-keys/t/scoria-probe-vault.a3ztzu"
+  },
+  "fixtures:^s0[1-3]-.*outgoing|^s06|^s08": {
+   "startedAt": "2026-12-25T00:21:56.000Z",
+   "steps": {},
+   "order": [],
+   "elapsedMs": 2,
+   "files": [
+    ".obsidian",
+    "Alpha.md",
+    "Beta.md",
+    "Delta.md",
+    "Gamma.md",
+    "Target.md"
+   ]
+  },
+  "run:^s0[1-3]-.*outgoing|^s06|^s08": {
+   "startedAt": "2026-12-25T00:21:58.579Z",
+   "steps": {
+    "s06-escape-tab-backlink": {
+     "ok": true,
+     "ms": 11418,
+     "Escape": {
+      "down": {
+       "ring": []
+      },
+      "pressed": {
+       "key": "Escape",
+       "seen": [
+        {
+         "key": "Escape",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "after": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 1,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "Tab": {
+      "down": {
+       "ring": []
+      },
+      "pressed": {
+       "key": "Tab",
+       "seen": [
+        {
+         "key": "Tab",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BUTTON",
+        "cls": "clickable-icon",
+        "leafType": "markdown",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 1,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "after": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BUTTON.clickable-icon"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BUTTON",
+        "cls": "clickable-icon",
+        "leafType": "markdown",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 1,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "leaveAndReturn": {
+      "ringed": [],
+      "editor": {
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "typedInEditor": {
+       "activeLeaf": "markdown",
+       "ring": [],
+       "cursor": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ]
+      },
+      "back": {
+       "ring": [],
+       "activeLeaf": "backlink"
+      },
+      "backDown": {
+       "ring": []
+      }
+     }
+    },
+    "s01-structure-outgoing-link": {
+     "ok": true,
+     "ms": 4281,
+     "collapsedDefault": {
+      "ring": [],
+      "rows": [
+       "section:Links",
+       "link:Alpha",
+       "link:HeadBeta",
+       "link:Missing",
+       "section:Unlinked mentions [c]"
+      ],
+      "activeLeaf": "outgoing-link",
+      "activeFile": "Target.md",
+      "activeEl": {
+       "tag": "BODY",
+       "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+       "leafType": null,
+       "text": "Target - scoria-probe-vault.yv"
+      },
+      "md": [
+       {
+        "file": "Target.md",
+        "inRoot": true,
+        "active": false,
+        "cursor": {
+         "line": 5,
+         "ch": 0
+        },
+        "mode": "source"
+       }
+      ],
+      "leafState": {
+       "file": "Target.md",
+       "linksCollapsed": false,
+       "unlinkedCollapsed": true
+      },
+      "files": [
+       "Alpha.md",
+       "Beta.md",
+       "Delta.md",
+       "Gamma.md",
+       "Target.md"
+      ],
+      "windows": null,
+      "popouts": 0,
+      "modals": []
+     },
+     "expanded": {
+      "ring": [],
+      "rows": [
+       "section:Links",
+       "link:Alpha",
+       "link:HeadBeta",
+       "link:Missing",
+       "section:Unlinked mentions",
+       "match:Gamma and Delta are named here without l",
+       "match:Gamma and Delta are named here without l"
+      ],
+      "activeLeaf": "outgoing-link",
+      "activeFile": "Target.md",
+      "activeEl": {
+       "tag": "BODY",
+       "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+       "leafType": null,
+       "text": "Target - scoria-probe-vault.yv"
+      },
+      "md": [
+       {
+        "file": "Target.md",
+        "inRoot": true,
+        "active": false,
+        "cursor": {
+         "line": 5,
+         "ch": 0
+        },
+        "mode": "source"
+       }
+      ],
+      "leafState": {
+       "file": "Target.md",
+       "linksCollapsed": false,
+       "unlinkedCollapsed": false
+      },
+      "files": [
+       "Alpha.md",
+       "Beta.md",
+       "Delta.md",
+       "Gamma.md",
+       "Target.md"
+      ],
+      "windows": null,
+      "popouts": 0,
+      "modals": []
+     },
+     "internals": {
+      "viewKeys": [
+       "_loaded",
+       "_events",
+       "_children",
+       "icon",
+       "navigation",
+       "app",
+       "leaf",
+       "containerEl",
+       "canDropAnywhere",
+       "leftSidebarToggleEl",
+       "headerEl",
+       "contentEl",
+       "backButtonEl",
+       "forwardButtonEl",
+       "titleParentEl",
+       "titleEl",
+       "titleContainerEl",
+       "actionsEl",
+       "moreOptionsButtonEl",
+       "allowNoFile",
+       "requestUpdate",
+       "outgoingLink",
+       "file"
+      ],
+      "viewProto": [
+       "constructor",
+       "getDisplayText",
+       "getViewType",
+       "canAcceptExtension",
+       "getState",
+       "setState",
+       "onResize",
+       "update",
+       "isLeafBoundToFile",
+       "load",
+       "onLoadFile",
+       "onUnloadFile",
+       "onFileOpen",
+       "onGroupChange",
+       "renderBreadcrumbs",
+       "createBreadcrumb",
+       "onload",
+       "syncState",
+       "receiveSyncState",
+       "onClose",
+       "loadFile",
+       "onRename",
+       "onDelete",
+       "updateNavButtons",
+       "handleDrop",
+       "addAction",
+       "onMoreOptions",
+       "onPaneMenu",
+       "onTabMenu",
+       "onMoreOptionsMenu",
+       "open",
+       "close",
+       "onOpen",
+       "getEphemeralState",
+       "setEphemeralState",
+       "getIcon",
+       "onHeaderMenu",
+       "getSideTooltipPlacement",
+       "handleCut",
+       "handleCopy",
+       "handlePaste",
+       "unload",
+       "onunload",
+       "addChild",
+       "removeChild",
+       "register",
+       "registerEvent",
+       "registerDomEvent",
+       "registerScopeEvent",
+       "registerInterval"
+      ],
+      "scopeKeys": null,
+      "k:_events": {
+       "keys": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+       ],
+       "proto": [
+        "length",
+        "constructor",
+        "at",
+        "concat",
+        "copyWithin",
+        "fill",
+        "find",
+        "findIndex",
+        "findLast",
+        "findLastIndex",
+        "lastIndexOf",
+        "pop",
+        "push",
+        "reverse",
+        "shift",
+        "unshift",
+        "slice",
+        "sort",
+        "splice",
+        "includes",
+        "indexOf",
+        "join",
+        "keys",
+        "entries",
+        "values",
+        "forEach",
+        "filter",
+        "flat",
+        "flatMap",
+        "map",
+        "every",
+        "some",
+        "reduce",
+        "reduceRight",
+        "toReversed",
+        "toSorted",
+        "toSpliced",
+        "with",
+        "toLocaleString",
+        "toString",
+        "first",
+        "last",
+        "contains",
+        "remove",
+        "shuffle",
+        "unique"
+       ]
+      },
+      "k:_children": {
+       "keys": [
+        "0"
+       ],
+       "proto": [
+        "length",
+        "constructor",
+        "at",
+        "concat",
+        "copyWithin",
+        "fill",
+        "find",
+        "findIndex",
+        "findLast",
+        "findLastIndex",
+        "lastIndexOf",
+        "pop",
+        "push",
+        "reverse",
+        "shift",
+        "unshift",
+        "slice",
+        "sort",
+        "splice",
+        "includes",
+        "indexOf",
+        "join",
+        "keys",
+        "entries",
+        "values",
+        "forEach",
+        "filter",
+        "flat",
+        "flatMap",
+        "map",
+        "every",
+        "some",
+        "reduce",
+        "reduceRight",
+        "toReversed",
+        "toSorted",
+        "toSpliced",
+        "with",
+        "toLocaleString",
+        "toString",
+        "first",
+        "last",
+        "contains",
+        "remove",
+        "shuffle",
+        "unique"
+       ]
+      },
+      "k:outgoingLink": {
+       "keys": [
+        "_loaded",
+        "_events",
+        "_children",
+        "showSearch",
+        "outgoingFile",
+        "linksCollapsed",
+        "linksHeaderEl",
+        "linksCountEl",
+        "linksQueue",
+        "unlinkedFile",
+        "unlinkedCollapsed",
+        "unlinkedHeaderEl",
+        "unlinkedCountEl",
+        "unlinksQueue",
+        "unlinkedDomInfo",
+        "requestUpdate",
+        "app",
+        "outgoingLinkDom",
+        "outgoingLinkInfinityScroller",
+        "unlinkedDom",
+        "file",
+        "tooltipPlacement"
+       ],
+       "proto": [
+        "constructor",
+        "onload",
+        "onResize",
+        "toggleLinksCollapsed",
+        "setLinksCollapsed",
+        "toggleUnlinkedCollapsed",
+        "setUnlinkedCollapsed",
+        "updateHeaderTooltip",
+        "setSectionCollapsed",
+        "onFileResolved",
+        "onFileDeleted",
+        "update",
+        "recomputeLinks",
+        "recomputeUnlinked",
+        "processInfo",
+        "renderMatch",
+        "load",
+        "unload",
+        "onunload",
+        "addChild",
+        "removeChild",
+        "register",
+        "registerEvent",
+        "registerDomEvent",
+        "registerScopeEvent",
+        "registerInterval"
+       ]
+      },
+      "k:file": {
+       "keys": [
+        "parent",
+        "deleted",
+        "vault",
+        "path",
+        "name",
+        "basename",
+        "extension",
+        "saving",
+        "stat"
+       ],
+       "proto": [
+        "constructor",
+        "setPath",
+        "getShortName",
+        "getNewPathAfterRename",
+        "cache",
+        "updateCacheLimit",
+        "toString"
+       ]
+      }
+     }
+    },
+    "s02-clicks-outgoing-link": {
+     "ok": true,
+     "ms": 21027,
+     "tab": {
+      "where": {
+       "x": 1432,
+       "y": 7,
+       "w": 28,
+       "h": 25,
+       "cx": 1446,
+       "cy": 19.5
+      },
+      "before": {
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "emptySpace": {
+      "where": {
+       "x": 1300,
+       "y": 40,
+       "w": 300,
+       "h": 960,
+       "cx": 1450,
+       "cy": 520
+      },
+      "before": {
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "section:Links": {
+      "where": {
+       "x": 1312,
+       "y": 52,
+       "w": 276,
+       "h": 24.890625,
+       "cx": 1450,
+       "cy": 64.4453125
+      },
+      "before": {
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Links [c]",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": true,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links [c]",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": true,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links [c]",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": true,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "section:Unlinked mentions": {
+      "where": {
+       "x": 1312,
+       "y": 194.015625,
+       "w": 276,
+       "h": 24.890625,
+       "cx": 1450,
+       "cy": 206.4609375
+      },
+      "before": {
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "linkRow": {
+      "where": {
+       "x": 1313,
+       "y": 82.984375,
+       "w": 274,
+       "h": 24.890625,
+       "cx": 1450,
+       "cy": 95.4296875
+      },
+      "before": {
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Target",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to Target.Seco"
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 0,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Target",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to Target.Seco"
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 1,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Target",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Alpha.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "AlphaFirst link to Target.Seco"
+       },
+       "md": [
+        {
+         "file": "Alpha.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 2,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Alpha.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "matchRow": {
+      "where": {
+       "x": 1313,
+       "y": 229.09375,
+       "w": 274,
+       "h": 77.78125,
+       "cx": 1450,
+       "cy": 267.984375
+      },
+      "before": {
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       }
+      },
+      "after": {
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions",
+        "match:Gamma and Delta are named here without l",
+        "match:Gamma and Delta are named here without l"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 4,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions",
+        "match:Gamma and Delta are named here without l",
+        "match:Gamma and Delta are named here without l"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "down2": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions",
+        "match:Gamma and Delta are named here without l",
+        "match:Gamma and Delta are named here without l"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     }
+    },
+    "s03-walk-outgoing-link": {
+     "ok": true,
+     "ms": 14301,
+     "log": [
+      {
+       "key": "(tab clicked)",
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "Home",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "End",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "PageUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "PageDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "note": "fresh pane"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      }
+     ]
+    },
+    "s03-walk-outgoing-link-unlinked-open": {
+     "ok": true,
+     "ms": 16653,
+     "log": [
+      {
+       "key": "(tab clicked)",
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions",
+        "match:Gamma and Delta are named here without l",
+        "match:Gamma and Delta are named here without l"
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "Home",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "End",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "PageUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "PageDown",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "note": "fresh pane"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "ring": [],
+       "activeLeaf": "outgoing-link",
+       "activeFile": "Target.md"
+      }
+     ]
+    },
+    "s06-escape-tab-outgoing-link": {
+     "ok": true,
+     "ms": 11114,
+     "Escape": {
+      "down": {
+       "ring": []
+      },
+      "pressed": {
+       "key": "Escape",
+       "seen": [
+        {
+         "key": "Escape",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "after": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": true,
+         "target": "DIV.cm-content.cm-lineWrapping"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "Tab": {
+      "down": {
+       "ring": []
+      },
+      "pressed": {
+       "key": "Tab",
+       "seen": [
+        {
+         "key": "Tab",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BUTTON",
+        "cls": "clickable-icon",
+        "leafType": "markdown",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "after": {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BUTTON.clickable-icon"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BUTTON",
+        "cls": "clickable-icon",
+        "leafType": "markdown",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     },
+     "leaveAndReturn": {
+      "ringed": [],
+      "editor": {
+       "ring": [],
+       "rows": [
+        "section:Links",
+        "link:Alpha",
+        "link:HeadBeta",
+        "link:Missing",
+        "section:Unlinked mentions [c]"
+       ],
+       "activeLeaf": "markdown",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "linksCollapsed": false,
+        "unlinkedCollapsed": true
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      "typedInEditor": {
+       "activeLeaf": "markdown",
+       "ring": [],
+       "cursor": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": true,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ]
+      },
+      "back": {
+       "ring": [],
+       "activeLeaf": "outgoing-link"
+      },
+      "backDown": {
+       "ring": []
+      }
+     }
+    },
+    "s08-listeners-backlink": {
+     "ok": true,
+     "ms": 3119,
+     "listeners": {
+      "0:DIV.tree-item-self.is-clickable": {
+       "click": 1
+      },
+      "4:DIV.workspace-leaf.mod-active": {
+       "focusin": 1
+      },
+      "6:DIV.workspace-tabs.mod-top.mod-top-right-space": {
+       "click": 1
+      },
+      "window": {
+       "keydown": 3,
+       "focus": 1,
+       "focusin": 1
+      },
+      "document": {},
+      "viewScope": null,
+      "tabindexed": []
+     }
+    },
+    "s08-listeners-outgoing-link": {
+     "ok": true,
+     "ms": 3117,
+     "listeners": {
+      "0:DIV.tree-item-self.is-clickable": {
+       "click": 1
+      },
+      "4:DIV.workspace-leaf.mod-active": {
+       "focusin": 1
+      },
+      "6:DIV.workspace-tabs.mod-top.mod-top-right-space": {
+       "click": 1
+      },
+      "window": {
+       "keydown": 3,
+       "focus": 1,
+       "focusin": 1
+      },
+      "document": {},
+      "viewScope": null,
+      "tabindexed": []
+     }
+    },
+    "s08-filter-backlink": {
+     "ok": true,
+     "ms": 12432,
+     "log": [
+      {
+       "key": "(filter shown)",
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "INPUT",
+        "cls": "",
+        "leafType": "backlink",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": true,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "INPUT."
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "INPUT",
+        "cls": "",
+        "leafType": "backlink",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": true,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "INPUT."
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "INPUT",
+        "cls": "",
+        "leafType": "backlink",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": true,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "INPUT."
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "INPUT",
+        "cls": "",
+        "leafType": "backlink",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": true,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowUp",
+       "seen": [
+        {
+         "key": "ArrowUp",
+         "prevented": false,
+         "target": "INPUT."
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "INPUT",
+        "cls": "",
+        "leafType": "backlink",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": true,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowLeft",
+       "seen": [
+        {
+         "key": "ArrowLeft",
+         "prevented": false,
+         "target": "INPUT."
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "INPUT",
+        "cls": "",
+        "leafType": "backlink",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": true,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowRight",
+       "seen": [
+        {
+         "key": "ArrowRight",
+         "prevented": false,
+         "target": "INPUT."
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "INPUT",
+        "cls": "",
+        "leafType": "backlink",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": true,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "Enter",
+       "seen": [
+        {
+         "key": "Enter",
+         "prevented": false,
+         "target": "INPUT."
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "INPUT",
+        "cls": "",
+        "leafType": "backlink",
+        "text": ""
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": true,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "(typed link)",
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "l",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        },
+        {
+         "key": "i",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        },
+        {
+         "key": "n",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        },
+        {
+         "key": "k",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        },
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "ArrowDown",
+       "seen": [
+        {
+         "key": "ArrowDown",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      },
+      {
+       "key": "Enter",
+       "seen": [
+        {
+         "key": "Enter",
+         "prevented": false,
+         "target": "BODY.theme-dark.mod-linux"
+        }
+       ],
+       "ring": [],
+       "rows": [
+        "section:Linked mentions",
+        "file:Alpha",
+        "match:First link to [[Target]].",
+        "match:Second link to [[Target]] here.",
+        "file:Beta",
+        "match:Beta links [[Target]] once.",
+        "section:Unlinked mentions",
+        "file:Delta",
+        "match:Target again.Link",
+        "match:And target once more.Link",
+        "file:Gamma",
+        "match:Gamma names Target without a link.Link"
+       ],
+       "activeLeaf": "backlink",
+       "activeFile": "Target.md",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.yv"
+       },
+       "md": [
+        {
+         "file": "Target.md",
+         "inRoot": true,
+         "active": false,
+         "cursor": {
+          "line": 5,
+          "ch": 0
+         },
+         "mode": "source"
+        }
+       ],
+       "leafState": {
+        "file": "Target.md",
+        "collapseAll": false,
+        "extraContext": false,
+        "sortOrder": "alphabetical",
+        "showSearch": false,
+        "searchQuery": "",
+        "backlinkCollapsed": false,
+        "unlinkedCollapsed": false
+       },
+       "files": [
+        "Alpha.md",
+        "Beta.md",
+        "Delta.md",
+        "Gamma.md",
+        "Target.md"
+       ],
+       "windows": null,
+       "popouts": 0,
+       "modals": []
+      }
+     ]
+    }
+   },
+   "order": [
+    "s06-escape-tab-backlink",
+    "s01-structure-outgoing-link",
+    "s02-clicks-outgoing-link",
+    "s03-walk-outgoing-link",
+    "s03-walk-outgoing-link-unlinked-open",
+    "s06-escape-tab-outgoing-link",
+    "s08-listeners-backlink",
+    "s08-listeners-outgoing-link",
+    "s08-filter-backlink"
+   ],
+   "elapsedMs": 97595,
+   "versionAtStart": {
+    "title": "New tab - scoria-probe-vault.yvVUli - Obsidian 1.15.1",
+    "app": "1.15.1",
+    "apiVersion": null,
+    "platform": "linux"
+   },
+   "vaultPath": "/run/user/1000/blk-keys/t/scoria-probe-vault.yvVUli",
+   "versionAtEnd": {
+    "title": "Target - scoria-probe-vault.yvVUli - Obsidian 1.15.1",
+    "app": "1.15.1",
+    "apiVersion": null,
+    "platform": "linux"
+   },
+   "finishedAt": "2026-12-25T00:23:36.173Z"
+  },
+  "fixtures:^s09": {
+   "startedAt": "2026-12-25T00:24:46.970Z",
+   "steps": {},
+   "order": [],
+   "elapsedMs": 4,
+   "files": [
+    ".obsidian",
+    "Alpha.md",
+    "Beta.md",
+    "Delta.md",
+    "Gamma.md",
+    "Target.md"
+   ]
+  },
+  "run:^s09": {
+   "startedAt": "2026-12-25T00:24:49.510Z",
+   "steps": {
+    "s09-from-editor-backlink": {
+     "ok": true,
+     "ms": 8938,
+     "log": [
+      {
+       "key": "(editor clicked)",
+       "prevented": null,
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        true
+       ],
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "(tab clicked)",
+       "prevented": [],
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "End",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "Enter",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "Space",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "Escape",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        true
+       ],
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "(section header clicked)",
+       "prevented": [],
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "backlink",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "Escape",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      }
+     ]
+    },
+    "s09-from-editor-outgoing-link": {
+     "ok": true,
+     "ms": 9109,
+     "log": [
+      {
+       "key": "(editor clicked)",
+       "prevented": null,
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        true
+       ],
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "(tab clicked)",
+       "prevented": [],
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowUp",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "End",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "Enter",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "Space",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "Escape",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        true
+       ],
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "(section header clicked)",
+       "prevented": [],
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "ArrowDown",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "outgoing-link",
+       "activeEl": {
+        "tag": "BODY",
+        "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+        "leafType": null,
+        "text": "Target - scoria-probe-vault.kF"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      },
+      {
+       "key": "Escape",
+       "prevented": [
+        false
+       ],
+       "activeLeaf": "markdown",
+       "activeEl": {
+        "tag": "DIV",
+        "cls": "cm-content cm-lineWrapping",
+        "leafType": "markdown",
+        "text": "TargetOut to Alpha and Beta#He"
+       },
+       "ring": [],
+       "cursor": [
+        {
+         "line": 5,
+         "ch": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "order": [
+    "s09-from-editor-backlink",
+    "s09-from-editor-outgoing-link"
+   ],
+   "elapsedMs": 18140,
+   "versionAtStart": {
+    "title": "New tab - scoria-probe-vault.kFjrbW - Obsidian 1.15.1",
+    "app": "1.15.1",
+    "apiVersion": null,
+    "platform": "linux"
+   },
+   "vaultPath": "/run/user/1000/blk-keys/t/scoria-probe-vault.kFjrbW",
+   "versionAtEnd": {
+    "title": "Target - scoria-probe-vault.kFjrbW - Obsidian 1.15.1",
+    "app": "1.15.1",
+    "apiVersion": null,
+    "platform": "linux"
+   },
+   "finishedAt": "2026-12-25T00:25:07.649Z"
+  }
+ },
+ "notes": [
+  "Three sessions on 2026-12-24 in a private headless sway, each a fresh scratch vault, one --user-data-dir whose obsidian.json held updateDisabled: true before the first launch; the window title read Obsidian 1.15.1 at the start and end of every session (versionAtStart, versionAtEnd).",
+  "run: s01-s03 for the Backlinks pane, then stopped by hand during s04: with no row ever ringed, every s04/s05 case would only have timed out walking to its row.",
+  "run:^s0[1-3]-.*outgoing|^s06|^s08: the same steps for the Outgoing links pane, Escape and Tab in both, the listeners, the Backlinks search filter. The second half of s08-filter-backlink did not land (the reset reopened the leaf without its field, so the typed letters went to the body) and says nothing.",
+  "run:^s09: from the editor holding the keyboard: the dock tab, the keys, Escape, a section header."
+ ]
+}

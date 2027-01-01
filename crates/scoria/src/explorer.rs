@@ -28,9 +28,10 @@
 //! [`ExplorerEvent::RenameTo`] and the workspace closes the field only if
 //! the rename went through.
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
-use crate::file_menu::{self, CopyAs, Menu, Pick, Target};
+use crate::file_menu::{self, CopyAs, Menu, Pick, PluginRow, Target};
 use crate::inline_field;
 use crate::theme::{Theme, ICON_SIZE};
 use gpui::{
@@ -631,6 +632,12 @@ pub enum ExplorerEvent {
     SearchInFolder(String),
     /// Escape in the tree: the keyboard goes back to the main area.
     LeaveFocus,
+    /// The menu opened on a file or folder row: the workspace asks the
+    /// community plugins for their rows and hands them to
+    /// [`FileExplorer::set_plugin_rows`].
+    MenuOpened(Target),
+    /// A row a community plugin added to that menu was clicked.
+    PluginRow(PluginRow),
 }
 
 /// The [`ExplorerEvent`] a menu row's pick stands for, on the row the menu
@@ -677,6 +684,7 @@ fn event_for(pick: Pick, target: &Target) -> Option<ExplorerEvent> {
         | Pick::ToggleBacklinksInDocument
         | Pick::SplitRight
         | Pick::SplitDown
+        | Pick::CopyScreenshot
         | Pick::RenameProperty
         | Pick::DeleteProperty
         | Pick::SetPropertyType(_)
@@ -685,6 +693,13 @@ fn event_for(pick: Pick, target: &Target) -> Option<ExplorerEvent> {
         | Pick::BookmarkActiveTab
         | Pick::NewBookmarkGroup
         | Pick::AddLink
+        | Pick::EditLink
+        | Pick::OpenLinkInBrowser
+        | Pick::CopyUrl
+        | Pick::CopyLinkText
+        | Pick::NotBuilt
+        | Pick::Table(_)
+        | Pick::CreateFile
         | Pick::AddExternalLink
         | Pick::SearchForSelection
         | Pick::Cut
@@ -697,6 +712,8 @@ fn event_for(pick: Pick, target: &Target) -> Option<ExplorerEvent> {
         | Pick::AddToDictionary
         | Pick::OpenLinkedView
         | Pick::LinkedView(_)
+        // A plugin's row is told by the menu's own rows, which this has not.
+        | Pick::Plugin(_)
         | Pick::Command(_) => return None,
     })
 }
@@ -1235,12 +1252,8 @@ impl FileExplorer {
                 true => Target::Folder(row.path),
                 false => Target::File(row.path),
             };
-            self.menu = Some(Menu {
-                position,
-                submenu: Default::default(),
-                anchor: gpui::Anchor::TopLeft,
-                target,
-            });
+            self.menu = Some(Menu::new(position, gpui::Anchor::TopLeft, target.clone()));
+            cx.emit(ExplorerEvent::MenuOpened(target));
             cx.notify();
         }
     }
@@ -1251,10 +1264,25 @@ impl FileExplorer {
         self.menu = Some(Menu {
             position,
             submenu: Default::default(),
+            plugin_rows: Vec::new(),
             anchor: gpui::Anchor::TopLeft,
             target: Target::Blank,
         });
         cx.notify();
+    }
+
+    /// The rows community plugins add to the menu open on `target`; a menu
+    /// closed or opened on another row since keeps its own.
+    pub fn set_plugin_rows(
+        &mut self,
+        target: &Target,
+        rows: Vec<PluginRow>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(menu) = self.menu.as_mut().filter(|menu| menu.target == *target) {
+            menu.plugin_rows = rows;
+            cx.notify();
+        }
     }
 
     fn close_menu(&mut self, cx: &mut Context<Self>) {
@@ -1269,6 +1297,7 @@ impl FileExplorer {
         let menu = self.menu.as_ref()?;
         let theme = cx.global::<Theme>().clone();
         let target = menu.target.clone();
+        let rows = menu.plugin_rows.clone();
         let focus = self.menu_focus.handle.clone();
         // The explorer sits at the window's left, so its submenus open to
         // the right; no window is at hand here and none is needed.
@@ -1280,7 +1309,11 @@ impl FileExplorer {
             cx,
             |this, cx| this.close_menu(cx),
             move |_, pick, _, cx| {
-                if let Some(event) = event_for(pick, &target) {
+                if let Pick::Plugin(ix) = pick {
+                    if let Some(row) = rows.get(ix as usize) {
+                        cx.emit(ExplorerEvent::PluginRow(row.clone()));
+                    }
+                } else if let Some(event) = event_for(pick, &target) {
                     cx.emit(event);
                 }
             },
@@ -1299,7 +1332,9 @@ impl FileExplorer {
     /// 4 px radius. Its icon is `--icon-color` at `--icon-opacity` until
     /// the pointer is over it (`--icon-color-hover`, opaque); an
     /// `is-active` one sits on the hover wash in `--icon-color-focused`
-    /// (probe of 2026-11-02, `clickable-icon.active`).
+    /// (probe of 2026-11-02, `clickable-icon.active`). For assistive
+    /// technology it is a button named by its label, Obsidian's
+    /// `aria-label`.
     fn header_button(
         id: &'static str,
         icon_name: &'static str,
@@ -1310,6 +1345,7 @@ impl FileExplorer {
         let t = &theme.tokens;
         div()
             .id(id)
+            .a11y_button(label)
             .group(id)
             .flex_shrink_0()
             .w(px(28.))
@@ -1410,6 +1446,9 @@ impl FileExplorer {
                     self.auto_reveal,
                     &theme,
                 )
+                // The one header button that stays down: Obsidian marks it
+                // with the `is-active` class alone.
+                .a11y_toggle_button("Auto-reveal current file", self.auto_reveal)
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_reveal(cx))),
             )
             .child(
@@ -1605,11 +1644,18 @@ impl FileExplorer {
     fn render_rows(
         &mut self,
         range: Range<usize>,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<gpui::Stateful<gpui::Div>> {
         let theme = cx.global::<Theme>().clone();
         let focused_ix = self.focused_ix();
+        // Only the rows on screen are drawn, so each is told where it sits
+        // among its siblings; that takes every row's depth, and is only
+        // worked out while assistive technology is listening.
+        let sets = window
+            .is_a11y_active()
+            .then(|| crate::a11y::set_positions(self.tree.rows().map(|r| r.depth)));
+        let keyboard = self.focus_handle.is_focused(window);
         range
             .filter_map(|ix| {
                 let row = self.tree.row(ix)?;
@@ -1624,6 +1670,8 @@ impl FileExplorer {
                 });
                 let name: SharedString = row.name.clone().into();
                 let renaming = self.renaming.as_ref().is_some_and(|e| e.path == row.path);
+                let expanded = row.is_folder.then(|| !self.tree.is_collapsed(&row.path));
+                let set = sets.as_ref().and_then(|sets| sets.get(ix).copied());
                 let tag: Option<SharedString> = row.tag.clone().map(Into::into);
                 // A drag in progress: the dragged row is `is-being-dragged`
                 // (the accent fill, white text); the target folder's whole
@@ -1707,6 +1755,16 @@ impl FileExplorer {
                         .pr(px(6.))
                         .rounded(px(8.))
                         .cursor_pointer()
+                        // A tree item: the open file is the selected one,
+                        // the ringed row the one the keyboard is on, and a
+                        // file's extension tag is its description.
+                        .a11y_tree_item(row.depth + 1, expanded, active)
+                        .when_some(set, |d, set| {
+                            d.a11y_tree_row(name.clone(), set, focused && keyboard)
+                        })
+                        .when_some(tag.clone(), |d, tag| {
+                            d.aria_description(crate::a11y::said(tag))
+                        })
                         .text_size(px(13.))
                         .text_color(if active {
                             t.nav_item_color_active
@@ -1969,7 +2027,12 @@ impl Render for FileExplorer {
         }
         let menu = self.render_menu(cx);
         let header = self.render_header(cx);
+        // The pane holds the keyboard, header and all, so it is the pane
+        // that has a node for the focus to be on; the keyboard's row is
+        // told through it.
         let root = div()
+            .id("files-pane")
+            .a11y_pane()
             .size_full()
             .flex()
             .flex_col()
@@ -1999,6 +2062,8 @@ impl Render for FileExplorer {
             // stops propagation so only one of the two menus opens.
             .child(
                 div()
+                    .id("files-tree")
+                    .a11y_tree()
                     .flex_1()
                     .w_full()
                     .min_h(px(0.))
@@ -2365,8 +2430,12 @@ mod menu_tests {
             ExplorerEvent::RenameTo { path, .. } | ExplorerEvent::MoveInto { path, .. } => {
                 Some(path)
             }
+            ExplorerEvent::MenuOpened(target) => Some(target.path()),
+            // The row names its plugin; what it acts on is the menu's
+            // target, which the workspace keeps.
             ExplorerEvent::NewNoteFromHeader
             | ExplorerEvent::LeaveFocus
+            | ExplorerEvent::PluginRow(_)
             | ExplorerEvent::Hover { .. } => None,
         }
     }

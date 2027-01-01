@@ -1,0 +1,1 @@
+default-src 'self'; script-src 'self' https://cdn.example.com 'nonce-abc123' 'unsafe-inline'; object-src 'none'; img-src * data:; upgrade-insecure-requests; report-uri /csp-report

@@ -1,0 +1,27 @@
+{* A Smarty comment *}
+{config_load file="test.conf" section="setup"}
+{include file="header.tpl" title="foo"}
+<html>
+<body>
+<h1 class="title">{$title|upper|default:"No title"}</h1>
+{if $user.name == 'Fred' && $smarty.now > 0}
+  <p>Hello {$user.name}, it is {$smarty.now|date_format:"%Y-%m-%d"}</p>
+{elseif $count >= 3 or $flag eq true}
+  <p>{$count * 2 + 1}</p>
+{else}
+  <p>Nobody</p>
+{/if}
+<ul>
+{foreach from=$items item=item key=k name=loop}
+  <li id="item-{$k}">{$item@index}: {$item.text|escape}</li>
+{foreachelse}
+  <li>none</li>
+{/foreach}
+</ul>
+{literal}
+  <script>function f() { return {a: 1}; }</script>
+{/literal}
+{assign var="x" value="a `$y` b"}
+{php}echo "embedded";{/php}
+</body>
+</html>

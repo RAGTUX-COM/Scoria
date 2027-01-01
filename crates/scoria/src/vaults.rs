@@ -323,8 +323,13 @@ impl VaultManager {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(row.id.to_string()));
             }
             RowItem::Reveal => cx.reveal_path(&row.path),
-            RowItem::Forget => match forget(&row.id) {
-                Ok(()) => self.refresh(cx),
+            RowItem::Forget => match forget(&row.id, &row.path) {
+                Ok(left) => {
+                    self.refresh(cx);
+                    if !left.is_empty() {
+                        self.report(left_answers(&left), cx);
+                    }
+                }
                 Err(err) => self.report(format!("Could not change the list: {err}"), cx),
             },
         }
@@ -803,14 +808,33 @@ fn read_rows() -> Vec<Row> {
 }
 
 /// "Remove from list": the entry goes, the folder stays.
-fn forget(id: &str) -> std::io::Result<()> {
-    let Some(mut registry) = VaultRegistry::open()? else {
-        return Ok(());
-    };
-    if registry.forget(id) {
-        registry.save()?;
+///
+/// The answer about Restricted mode goes with it, as Obsidian's does, whose
+/// switch hangs on the id its list gave the vault: a folder opened there
+/// later, this one or another, starts restricted. So does the answer that
+/// Git may run there. An answer that cannot be removed does not keep the
+/// entry: which one, and the reason, is what comes back.
+fn forget(id: &str, root: &std::path::Path) -> std::io::Result<Vec<(&'static str, String)>> {
+    if let Some(mut registry) = VaultRegistry::open()? {
+        if registry.forget(id) {
+            registry.save()?;
+        }
     }
-    Ok(())
+    let answers = [
+        ("Restricted mode", scoria_vault::restricted::forget(root)),
+        ("Git", scoria_vault::git_consent::withdraw(root)),
+    ];
+    Ok((answers.into_iter())
+        .filter_map(|(about, gone)| Some((about, gone.err()?)))
+        .collect())
+}
+
+/// What is said of answers that [`forget`] could not remove.
+fn left_answers(left: &[(&str, String)]) -> String {
+    let left: Vec<String> = (left.iter())
+        .map(|(about, why)| format!("its {about} answer may still be kept: {why}"))
+        .collect();
+    format!("The vault is off the list, but {}", left.join("; "))
 }
 
 /// A path as the list shows it, free to wrap after any separator. Line
@@ -839,6 +863,19 @@ fn home_dir() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn answers_that_stay_behind_are_told_apart() {
+        let left = [
+            ("Restricted mode", "a".to_string()),
+            ("Git", "b".to_string()),
+        ];
+        assert_eq!(
+            left_answers(&left),
+            "The vault is off the list, but its Restricted mode answer may still be kept: a; \
+             its Git answer may still be kept: b"
+        );
+    }
 
     /// Obsidian's manager window sorts the list by `ts` descending, where
     /// its switcher menu keeps the registry's key order (probe of

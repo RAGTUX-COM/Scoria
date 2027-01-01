@@ -1,0 +1,5651 @@
+{
+ "probe": "bases-cell-escape",
+ "startedAt": "2026-12-25T04:15:09.404Z",
+ "steps": {
+  "s01-text": {
+   "ok": true,
+   "escape": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged",
+    "shown": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "escapeTwice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged",
+    "shown": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "escapeThrice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged",
+    "shown": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enter": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todonew",
+      "pills": [],
+      "input": [
+       "todonew"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todonew\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enterTwice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todonew",
+      "pills": [],
+      "input": [
+       "todonew"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todonew",
+      "pills": [],
+      "input": [
+       "todonew"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.metadata-input-longtext",
+      "suggestions": [
+       "todonew"
+      ]
+     }
+    ],
+    "note": "---\nstatus: todonew\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todonew"
+     ]
+    }
+   },
+   "tab": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Tab",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "todonew",
+      "pills": [],
+      "input": [
+       "todonew"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todonew\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "shiftTab": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Shift+Tab",
+      "cursor": [
+       0,
+       0
+      ],
+      "text": "todonew",
+      "pills": [],
+      "input": [
+       "todonew"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todonew\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      0
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "clickOutside": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "click",
+      "cursor": [
+       3,
+       3
+      ],
+      "text": "todonew",
+      "pills": [],
+      "input": [
+       "todonew"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue",
+       "green",
+       "red"
+      ]
+     }
+    ],
+    "note": "---\nstatus: todonew\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      3,
+      3
+     ],
+     "text": "todonew",
+     "pills": [],
+     "input": [
+      "todonew"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    }
+   },
+   "ms": 65803
+  },
+  "s01-textMatching": {
+   "ok": true,
+   "escapeTwice": {
+    "typed": "do",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "tododo",
+     "pills": [],
+     "input": [
+      "tododo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged",
+    "shown": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enter": {
+    "typed": "do",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "tododo",
+     "pills": [],
+     "input": [
+      "tododo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "tododo",
+      "pills": [],
+      "input": [
+       "tododo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: tododo\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "tododo",
+     "pills": [],
+     "input": [
+      "tododo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "tab": {
+    "typed": "do",
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "tododo",
+     "pills": [],
+     "input": [
+      "tododo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Tab",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "tododo",
+      "pills": [],
+      "input": [
+       "tododo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: tododo\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "tododo",
+     "pills": [],
+     "input": [
+      "tododo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "ms": 24389
+  },
+  "s01-number": {
+   "ok": true,
+   "escape": {
+    "typed": "7",
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged",
+    "shown": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "escapeTwice": {
+    "typed": "7",
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged",
+    "shown": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "escapeThrice": {
+    "typed": "7",
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged",
+    "shown": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enter": {
+    "typed": "7",
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.57"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.57\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enterTwice": {
+    "typed": "7",
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.57"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.57"
+      ],
+      "focusInCell": true,
+      "focus": "INPUT.metadata-input metadata-input-number",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.57\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    }
+   },
+   "tab": {
+    "typed": "7",
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Tab",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.57"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.57\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "shiftTab": {
+    "typed": "7",
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Shift+Tab",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.57"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.57\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "clickOutside": {
+    "typed": "7",
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "click",
+      "cursor": [
+       3,
+       3
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.57"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue",
+       "green",
+       "red"
+      ]
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.57\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      3,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    }
+   },
+   "ms": 65404
+  },
+  "s01-list": {
+   "ok": true,
+   "escape": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green",
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "escapeTwice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green",
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "escapeThrice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green",
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enter": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ]
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green",
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    }
+   },
+   "enterTwice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ]
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ]
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green",
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    }
+   },
+   "tab": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Tab",
+      "cursor": [
+       1,
+       0
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      1,
+      0
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green",
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "shiftTab": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Shift+Tab",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green",
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "clickOutside": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "click",
+      "cursor": [
+       3,
+       3
+      ],
+      "text": "redgreennew",
+      "pills": [
+       "red",
+       "green",
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue",
+       "green",
+       "red"
+      ]
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      3,
+      3
+     ],
+     "text": "redgreennew",
+     "pills": [
+      "red",
+      "green",
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    }
+   },
+   "ms": 65776
+  },
+  "s01-listMatching": {
+   "ok": true,
+   "escapeTwice": {
+    "typed": "bl",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenbl",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "bl"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenbl",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "bl"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenbl",
+      "pills": [
+       "red",
+       "green",
+       "bl"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - bl\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenbl",
+     "pills": [
+      "red",
+      "green",
+      "bl"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enter": {
+    "typed": "bl",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenbl",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "bl"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenblue",
+      "pills": [
+       "red",
+       "green",
+       "blue"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - blue\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenblue",
+     "pills": [
+      "red",
+      "green",
+      "blue"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    }
+   },
+   "tab": {
+    "typed": "bl",
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenbl",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "bl"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Tab",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenblue",
+      "pills": [
+       "red",
+       "green",
+       "blue"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - blue\n---\nAlpha body.\n",
+    "shown": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenblue",
+     "pills": [
+      "red",
+      "green",
+      "blue"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    }
+   },
+   "ms": 24399
+  },
+  "s01-listEmpty": {
+   "ok": true,
+   "escape": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+    "shown": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "escapeTwice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+    "shown": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "escapeThrice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+    "shown": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enter": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue",
+       "green",
+       "red"
+      ]
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+    "shown": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    }
+   },
+   "enterTwice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue",
+       "green",
+       "red"
+      ]
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue",
+       "green",
+       "red"
+      ]
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+    "shown": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    }
+   },
+   "tab": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Tab",
+      "cursor": [
+       3,
+       0
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+    "shown": {
+     "cursor": [
+      3,
+      0
+     ],
+     "text": "new",
+     "pills": [
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "shiftTab": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Shift+Tab",
+      "cursor": [
+       2,
+       2
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+    "shown": {
+     "cursor": [
+      2,
+      2
+     ],
+     "text": "new",
+     "pills": [
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "clickOutside": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "click",
+      "cursor": [
+       2,
+       3
+      ],
+      "text": "new",
+      "pills": [
+       "new"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue",
+       "green",
+       "red"
+      ]
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+    "shown": {
+     "cursor": [
+      2,
+      3
+     ],
+     "text": "new",
+     "pills": [
+      "new"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "green",
+      "red"
+     ]
+    }
+   },
+   "ms": 65780
+  },
+  "s01-textNoFrontmatter": {
+   "ok": true,
+   "escapeTwice": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "doing",
+      "done",
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       3,
+       1
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       3,
+       1
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged",
+    "shown": {
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "enter": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "doing",
+      "done",
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       3,
+       1
+      ],
+      "text": "new",
+      "pills": [],
+      "input": [
+       "new"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: new\n---\nDelta has no frontmatter.\n",
+    "shown": {
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "tab": {
+    "typed": "new",
+    "opened": {
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "doing",
+      "done",
+      "todo"
+     ]
+    },
+    "afterTyping": {
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": []
+    },
+    "bytesWhileTyping": "unchanged",
+    "presses": [
+     {
+      "key": "Tab",
+      "cursor": [
+       3,
+       2
+      ],
+      "text": "new",
+      "pills": [],
+      "input": [
+       "new"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: new\n---\nDelta has no frontmatter.\n",
+    "shown": {
+     "cursor": [
+      3,
+      2
+     ],
+     "text": "new",
+     "pills": [],
+     "input": [
+      "new"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "ms": 24490
+  },
+  "s02": {
+   "ok": true,
+   "comma": {
+    "keys": [
+     {
+      "key": "x",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": ",",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx,",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x,"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     }
+    ],
+    "note": "unchanged"
+   },
+   "commaMore": {
+    "keys": [
+     {
+      "key": "x",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": ",",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx,",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x,"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": "y",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx,y",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x,y"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     }
+    ],
+    "note": "unchanged"
+   },
+   "commaEnter": {
+    "keys": [
+     {
+      "key": "x",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": ",",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx,",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x,"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": "y",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx,y",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x,y"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx,y",
+      "pills": [
+       "red",
+       "green",
+       "x,y"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ],
+      "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - x,y\n---\nAlpha body.\n"
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - x,y\n---\nAlpha body.\n"
+   },
+   "commaSpaceEnter": {
+    "keys": [
+     {
+      "key": "x",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": ",",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx,",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x,"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": " ",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx,",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x,"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": "y",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx, y",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x, y"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx, y",
+      "pills": [
+       "red",
+       "green",
+       "x, y"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ],
+      "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - x, y\n---\nAlpha body.\n"
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - x, y\n---\nAlpha body.\n"
+   },
+   "commaAlone": {
+    "keys": [
+     {
+      "key": ",",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen,",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ","
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     }
+    ],
+    "note": "unchanged"
+   },
+   "commaAloneEnter": {
+    "keys": [
+     {
+      "key": ",",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen,",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ","
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen,",
+      "pills": [
+       "red",
+       "green",
+       ","
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ],
+      "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - \",\"\n---\nAlpha body.\n"
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - \",\"\n---\nAlpha body.\n"
+   },
+   "tabEmpty": {
+    "keys": [
+     {
+      "key": "Tab",
+      "cursor": [
+       1,
+       0
+      ],
+      "text": "redgreen",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": [],
+      "note": "unchanged"
+     }
+    ],
+    "note": "unchanged"
+   },
+   "backspaceOnce": {
+    "keys": [
+     {
+      "key": "Backspace",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-pill",
+      "suggestions": [],
+      "note": "unchanged"
+     }
+    ],
+    "note": "unchanged"
+   },
+   "backspaceTwice": {
+    "keys": [
+     {
+      "key": "Backspace",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-pill",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": "Backspace",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "red",
+      "pills": [
+       "red"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-pill",
+      "suggestions": [],
+      "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n---\nAlpha body.\n"
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n---\nAlpha body.\n"
+   },
+   "twoItems": {
+    "keys": [
+     {
+      "key": "x",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       "x"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "unchanged"
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenx",
+      "pills": [
+       "red",
+       "green",
+       "x"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ],
+      "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - x\n---\nAlpha body.\n"
+     },
+     {
+      "key": "y",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenxy",
+      "pills": [
+       "red",
+       "green",
+       "x"
+      ],
+      "input": [
+       "y"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [],
+      "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - x\n---\nAlpha body.\n"
+     },
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreenxy",
+      "pills": [
+       "red",
+       "green",
+       "x",
+       "y"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ],
+      "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - x\n  - y\n---\nAlpha body.\n"
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - x\n  - y\n---\nAlpha body.\n"
+   },
+   "removeButton": {
+    "button": {
+     "x": 620.6,
+     "y": 156.4,
+     "w": 14,
+     "h": 14
+    },
+    "after": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "green",
+     "pills": [
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue",
+      "red"
+     ]
+    },
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - green\n---\nAlpha body.\n"
+   },
+   "ms": 89754
+  },
+  "s03": {
+   "ok": true,
+   "list": {
+    "before": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "clicked": {
+     "x": 705.7,
+     "y": 183.9,
+     "w": 110.4,
+     "h": 28.9,
+     "text": "blue"
+    },
+    "after": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenblue",
+     "pills": [
+      "red",
+      "green",
+      "blue"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - blue\n---\nAlpha body.\n",
+    "typedAfter": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenblueq",
+     "pills": [
+      "red",
+      "green",
+      "blue"
+     ],
+     "input": [
+      "q"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    }
+   },
+   "listTyped": {
+    "before": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenbl",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "bl"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ]
+    },
+    "clicked": {
+     "x": 705.7,
+     "y": 183.9,
+     "w": 110.4,
+     "h": 28.9,
+     "text": "blue"
+    },
+    "after": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenblue",
+     "pills": [
+      "red",
+      "green",
+      "blue"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - blue\n---\nAlpha body.\n",
+    "typedAfter": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreenblueq",
+     "pills": [
+      "red",
+      "green",
+      "blue"
+     ],
+     "input": [
+      "q"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    }
+   },
+   "text": {
+    "before": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "pills": [],
+     "input": [
+      "do"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "done",
+      "doing",
+      "todo"
+     ]
+    },
+    "clicked": {
+     "x": 459,
+     "y": 187.9,
+     "w": 110.4,
+     "h": 28.9,
+     "text": "done"
+    },
+    "after": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "done",
+     "pills": [],
+     "input": [
+      "done"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "note": "---\nstatus: done\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+    "typedAfter": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "done",
+     "pills": [],
+     "input": [
+      "done"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    }
+   },
+   "ms": 25881
+  },
+  "s07": {
+   "ok": true,
+   "status-enter-Escape": {
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "pills": [],
+     "input": [
+      "do"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "done",
+      "doing",
+      "todo"
+     ]
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "do",
+      "pills": [],
+      "input": [
+       "do"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.metadata-input-longtext",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "status-enter-Escape Escape": {
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "pills": [],
+     "input": [
+      "do"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "done",
+      "doing",
+      "todo"
+     ]
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "do",
+      "pills": [],
+      "input": [
+       "do"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.metadata-input-longtext",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "status-enter-Enter": {
+    "opened": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "todo"
+     ],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "pills": [],
+     "input": [
+      "do"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      "done",
+      "doing",
+      "todo"
+     ]
+    },
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "done",
+      "pills": [],
+      "input": [
+       "done"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: done\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n"
+   },
+   "status-type-Escape": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "status-type-Escape Escape": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "status-type-Enter": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "pills": [],
+     "input": [
+      "todo"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       1
+      ],
+      "text": "todo",
+      "pills": [],
+      "input": [
+       "todo"
+      ],
+      "focusInCell": true,
+      "focus": "DIV.metadata-input-longtext",
+      "suggestions": [
+       "todo"
+      ]
+     }
+    ],
+    "note": "unchanged"
+   },
+   "price-enter-Escape": {
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "price-enter-Escape Escape": {
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "price-enter-Enter": {
+    "opened": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.57"
+     ],
+     "focusInCell": true,
+     "focus": "INPUT.metadata-input metadata-input-number",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.57"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.57\nitems:\n  - red\n  - green\n---\nAlpha body.\n"
+   },
+   "price-type-Escape": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "price-type-Escape Escape": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "price-type-Enter": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "",
+     "pills": [],
+     "input": [
+      "1.5"
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       2
+      ],
+      "text": "",
+      "pills": [],
+      "input": [
+       "1.5"
+      ],
+      "focusInCell": true,
+      "focus": "INPUT.metadata-input metadata-input-number",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "items-enter-Escape": {
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen7",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "7"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen7",
+      "pills": [
+       "red",
+       "green",
+       "7"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - \"7\"\n---\nAlpha body.\n"
+   },
+   "items-enter-Escape Escape": {
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen7",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "7"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen7",
+      "pills": [
+       "red",
+       "green",
+       "7"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen7",
+      "pills": [
+       "red",
+       "green",
+       "7"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - \"7\"\n---\nAlpha body.\n"
+   },
+   "items-enter-Enter": {
+    "opened": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": [
+      "blue"
+     ],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen7",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      "7"
+     ],
+     "focusInCell": true,
+     "focus": "DIV.multi-select-input",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen7",
+      "pills": [
+       "red",
+       "green",
+       "7"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ]
+     }
+    ],
+    "note": "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - \"7\"\n---\nAlpha body.\n"
+   },
+   "items-type-Escape": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "items-type-Escape Escape": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     },
+     {
+      "key": "Escape",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": false,
+      "focus": "DIV.bases-table-container node-insert-event",
+      "suggestions": []
+     }
+    ],
+    "note": "unchanged"
+   },
+   "items-type-Enter": {
+    "afterFirstKey": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "selection": ""
+    },
+    "typed": {
+     "cursor": [
+      0,
+      3
+     ],
+     "text": "redgreen",
+     "pills": [
+      "red",
+      "green"
+     ],
+     "input": [
+      ""
+     ],
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": []
+    },
+    "presses": [
+     {
+      "key": "Enter",
+      "cursor": [
+       0,
+       3
+      ],
+      "text": "redgreen",
+      "pills": [
+       "red",
+       "green"
+      ],
+      "input": [
+       ""
+      ],
+      "focusInCell": true,
+      "focus": "DIV.multi-select-input",
+      "suggestions": [
+       "blue"
+      ]
+     }
+    ],
+    "note": "unchanged"
+   },
+   "ms": 163643
+  },
+  "s04": {
+   "ok": true,
+   "opened": true,
+   "rowsAtOnce": 1,
+   "row": {
+    "menu": {
+     "x": 870,
+     "y": 114.3,
+     "w": 520,
+     "h": 372.2
+    },
+    "row": {
+     "x": 881,
+     "y": 194.3,
+     "w": 498,
+     "h": 93.6
+    },
+    "container": {
+     "cls": "multi-select-container",
+     "x": 1083.4,
+     "y": 194.3,
+     "w": 235.6,
+     "h": 93.6,
+     "wrap": "wrap",
+     "overflow": "hidden",
+     "maxHeight": "none"
+    },
+    "pills": [
+     {
+      "text": "red",
+      "x": 1091.4,
+      "y": 198.3,
+      "w": 36.4,
+      "h": 16.9
+     },
+     {
+      "text": "green",
+      "x": 1133.8,
+      "y": 198.3,
+      "w": 51.8,
+      "h": 16.9
+     },
+     {
+      "text": "blue",
+      "x": 1191.6,
+      "y": 198.3,
+      "w": 42.7,
+      "h": 16.9
+     },
+     {
+      "text": "a rather long value one",
+      "x": 1091.4,
+      "y": 221.2,
+      "w": 157.8,
+      "h": 16.9
+     },
+     {
+      "text": "a rather long value two",
+      "x": 1091.4,
+      "y": 244.1,
+      "w": 157.3,
+      "h": 16.9
+     },
+     {
+      "text": "ochre",
+      "x": 1254.7,
+      "y": 244.1,
+      "w": 50.6,
+      "h": 16.9
+     },
+     {
+      "text": "violet",
+      "x": 1091.4,
+      "y": 267,
+      "w": 49.2,
+      "h": 16.9
+     }
+    ],
+    "input": {
+     "x": 1146.6,
+     "y": 267,
+     "w": 7.4,
+     "h": 16.9
+    }
+   },
+   "base": "unchanged",
+   "ms": 5910
+  },
+  "s05": {
+   "ok": true,
+   "opened": true,
+   "start": {
+    "list": null,
+    "menuText": "GroupGroup bystatusA → Z",
+    "headings": [
+     "statusdoing",
+     "statusdone",
+     "statustodo",
+     "statusNone"
+    ],
+    "rows": 5
+   },
+   "directions": [
+    "A → Z",
+    "Z → A",
+    "Manual"
+   ],
+   "pickedManual": true,
+   "manual": {
+    "list": {
+     "items": [
+      {
+       "text": "doing1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden is-selected"
+      },
+      {
+       "text": "done1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "None1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "todo1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "Add group",
+       "checked": null,
+       "cls": "suggestion-item bases-toolbar-menu-item"
+      },
+      {
+       "text": "Show all",
+       "checked": null,
+       "cls": "suggestion-item bases-toolbar-menu-item"
+      }
+     ],
+     "actions": []
+    },
+    "menuText": "GroupGroup bystatusManualdoing1done1None1todo1Add groupShow all",
+    "headings": [],
+    "rows": 1
+   },
+   "manualBase": "filters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder: []\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n",
+   "tick": {
+    "x": 1062.2,
+    "y": 203.6,
+    "w": 16,
+    "h": 16
+   },
+   "ticked": {
+    "list": {
+     "items": [
+      {
+       "text": "doing1",
+       "checked": true,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row is-selected"
+      },
+      {
+       "text": "done1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "None1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "todo1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "Add group",
+       "checked": null,
+       "cls": "suggestion-item bases-toolbar-menu-item"
+      },
+      {
+       "text": "Hide all",
+       "checked": null,
+       "cls": "suggestion-item bases-toolbar-menu-item"
+      }
+     ],
+     "actions": []
+    },
+    "menuText": "GroupGroup bystatusManualdoing1done1None1todo1Add groupHide all",
+    "headings": [
+     "statusdoing"
+    ],
+    "rows": 2
+   },
+   "tickedBase": "filters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder:\n      - doing\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n",
+   "actions": [
+    {
+     "label": "Hide all",
+     "clicked": true,
+     "list": {
+      "items": [
+       {
+        "text": "doing1",
+        "checked": false,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden is-selected"
+       },
+       {
+        "text": "done1",
+        "checked": false,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+       },
+       {
+        "text": "None1",
+        "checked": false,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+       },
+       {
+        "text": "todo1",
+        "checked": false,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+       },
+       {
+        "text": "Add group",
+        "checked": null,
+        "cls": "suggestion-item bases-toolbar-menu-item"
+       },
+       {
+        "text": "Show all",
+        "checked": null,
+        "cls": "suggestion-item bases-toolbar-menu-item"
+       }
+      ],
+      "actions": []
+     },
+     "menuText": "GroupGroup bystatusManualdoing1done1None1todo1Add groupShow all",
+     "headings": [],
+     "rows": 1,
+     "base": "filters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder: []\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n"
+    },
+    {
+     "label": "Show all",
+     "clicked": true,
+     "list": {
+      "items": [
+       {
+        "text": "doing1",
+        "checked": true,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row is-selected"
+       },
+       {
+        "text": "done1",
+        "checked": true,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row"
+       },
+       {
+        "text": "None1",
+        "checked": true,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row"
+       },
+       {
+        "text": "todo1",
+        "checked": true,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row"
+       },
+       {
+        "text": "Add group",
+        "checked": null,
+        "cls": "suggestion-item bases-toolbar-menu-item"
+       },
+       {
+        "text": "Hide all",
+        "checked": null,
+        "cls": "suggestion-item bases-toolbar-menu-item"
+       }
+      ],
+      "actions": []
+     },
+     "menuText": "GroupGroup bystatusManualdoing1done1None1todo1Add groupHide all",
+     "headings": [
+      "statusdoing",
+      "statusdone",
+      "statusNone",
+      "statustodo"
+     ],
+     "rows": 5,
+     "base": "filters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder:\n      - doing\n      - done\n      - \n      - todo\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n"
+    },
+    {
+     "label": "Hide all",
+     "clicked": true,
+     "list": {
+      "items": [
+       {
+        "text": "doing1",
+        "checked": false,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden is-selected"
+       },
+       {
+        "text": "done1",
+        "checked": false,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+       },
+       {
+        "text": "None1",
+        "checked": false,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+       },
+       {
+        "text": "todo1",
+        "checked": false,
+        "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+       },
+       {
+        "text": "Add group",
+        "checked": null,
+        "cls": "suggestion-item bases-toolbar-menu-item"
+       },
+       {
+        "text": "Show all",
+        "checked": null,
+        "cls": "suggestion-item bases-toolbar-menu-item"
+       }
+      ],
+      "actions": []
+     },
+     "menuText": "GroupGroup bystatusManualdoing1done1None1todo1Add groupShow all",
+     "headings": [],
+     "rows": 1,
+     "base": "filters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder: []\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n"
+    }
+   ],
+   "reopened": {
+    "list": null,
+    "menuText": "",
+    "headings": [],
+    "rows": 1
+   },
+   "reopenedPanel": {
+    "list": {
+     "items": [
+      {
+       "text": "doing1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden is-selected"
+      },
+      {
+       "text": "done1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "None1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "todo1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "Add group",
+       "checked": null,
+       "cls": "suggestion-item bases-toolbar-menu-item"
+      },
+      {
+       "text": "Show all",
+       "checked": null,
+       "cls": "suggestion-item bases-toolbar-menu-item"
+      }
+     ],
+     "actions": []
+    },
+    "menuText": "GroupGroup bystatusManualdoing1done1None1todo1Add groupShow all",
+    "headings": [],
+    "rows": 1
+   },
+   "tickedAgain": {
+    "list": {
+     "items": [
+      {
+       "text": "doing1",
+       "checked": true,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row is-selected"
+      },
+      {
+       "text": "done1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "None1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "todo1",
+       "checked": false,
+       "cls": "suggestion-item bases-toolbar-menu-item bases-group-row mod-hidden"
+      },
+      {
+       "text": "Add group",
+       "checked": null,
+       "cls": "suggestion-item bases-toolbar-menu-item"
+      },
+      {
+       "text": "Hide all",
+       "checked": null,
+       "cls": "suggestion-item bases-toolbar-menu-item"
+      }
+     ],
+     "actions": []
+    },
+    "menuText": "GroupGroup bystatusManualdoing1done1None1todo1Add groupHide all",
+    "headings": [
+     "statusdoing"
+    ],
+    "rows": 2,
+    "base": "filters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder:\n      - doing\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n"
+   },
+   "ms": 28836
+  },
+  "s06": {
+   "ok": true,
+   "untouched": {
+    "page": {
+     "text": "priceEdit new summarySummary nameFormulavalues.reduce( ... )Valid formula",
+     "icons": [
+      {
+       "icon": "lucide-more-vertical",
+       "aria": null,
+       "x": 699,
+       "y": 307.4,
+       "w": 28,
+       "h": 24.9
+      },
+      {
+       "icon": "lucide-x",
+       "aria": null,
+       "x": 727,
+       "y": 307.4,
+       "w": 24,
+       "h": 24.9
+      },
+      {
+       "icon": "lucide-help-circle",
+       "aria": null,
+       "x": 587.8,
+       "y": 405.1,
+       "w": 22,
+       "h": 18
+      }
+     ]
+    },
+    "menu": [
+     {
+      "title": "Delete summary",
+      "icon": null,
+      "section": "danger"
+     }
+    ]
+   },
+   "filled": {
+    "base": "filters:\n  and:\n    - file.inFolder(\"cells\")\nsummaries:\n  Doubled: values.length\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n    summaries:\n      price: Doubled\n",
+    "menu": [
+     {
+      "title": "Delete summary",
+      "icon": null,
+      "section": "danger"
+     }
+    ]
+   },
+   "rows": {
+    "Delete summary": {
+     "clicked": true,
+     "base": "filters:\n  and:\n    - file.inFolder(\"cells\")\nsummaries: {}\nviews:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n    summaries: {}\n",
+     "ui": {
+      "menus": [
+       "priceAverage8.38Empty1Filled3Max30Median2Min1.5Range28.5Stddev13.32Sum33.5Unique4Add summary"
+      ],
+      "modals": [],
+      "footer": ""
+     }
+    }
+   },
+   "ms": 31117
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.8E8q - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Cells - v.8E8q - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T04:18:20.196Z"
+}

@@ -10,7 +10,14 @@
 //! are made of do: Shift with a motion extends it, Mod+A takes all of it,
 //! Mod+C/X/V go through the system clipboard (Mod is Cmd on macOS, Ctrl
 //! elsewhere), and typing replaces it.
+//!
+//! To assistive technology the field is a text input (a search box when
+//! [`TextInput::set_search`] says so) named by its placeholder, holding its
+//! text, with the caret and the selection in it; it is the node that has the
+//! focus while the field has the keyboard, and a client can move the caret
+//! and the selection.
 
+use crate::a11y::{Accessible, ListFocus, TextField};
 use crate::theme::Theme;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, ClipboardItem, Context,
@@ -63,8 +70,24 @@ pub fn bind_keys(cx: &mut App) {
 /// on macOS, where Cmd+arrow goes to an end and Ctrl+A and Ctrl+E are the
 /// field's own ends too.
 pub(crate) fn keys() -> Vec<crate::keys::Key> {
-    use crate::keys::key;
     let ctx = Some("TextInput");
+    let mut keys = field_keys(ctx);
+    // Obsidian swallows Ctrl+E inside a text input: it neither moves the
+    // caret to the end of the field nor toggles reading view (see
+    // [[Specification#Ctrl+E inside a text input does nothing]]). Binding
+    // it to End was a divergence, and leaving it unbound is another --
+    // the chord would reach the workspace and toggle the mode -- so the
+    // field eats it. The chord is `markdown:toggle-preview`'s Mod+E, so
+    // on macOS it is Cmd+E, and Ctrl+E is the Mac's End below.
+    keys.push(crate::keys::key("mod-e", Swallow, ctx));
+    keys
+}
+
+/// The editing keys of a one-line field, in the key context `ctx`: what an
+/// input has, and what a note's inline title has beside it, which is no
+/// input and leaves Mod+E to the workspace.
+pub(crate) fn field_keys(ctx: Option<&'static str>) -> Vec<crate::keys::Key> {
+    use crate::keys::key;
     vec![
         key("left", Left, ctx),
         key("right", Right, ctx),
@@ -93,14 +116,6 @@ pub(crate) fn keys() -> Vec<crate::keys::Key> {
         key("mac:alt-shift-left", SelectWordLeft, ctx),
         key("mac:alt-shift-right", SelectWordRight, ctx),
         key("mod-a", SelectAll, ctx),
-        // Obsidian swallows Ctrl+E inside a text input: it neither moves the
-        // caret to the end of the field nor toggles reading view (see
-        // [[Specification#Ctrl+E inside a text input does nothing]]). Binding
-        // it to End was a divergence, and leaving it unbound is another --
-        // the chord would reach the workspace and toggle the mode -- so the
-        // field eats it. The chord is `markdown:toggle-preview`'s Mod+E, so
-        // on macOS it is Cmd+E, and Ctrl+E is the Mac's End above.
-        key("mod-e", Swallow, ctx),
         key("backspace", Backspace, ctx),
         key("delete", Delete, ctx),
         key("pc:ctrl-backspace", DeleteWordBackward, ctx),
@@ -176,9 +191,9 @@ impl Content {
     }
 
     fn move_to(&mut self, to: usize, extend: bool) {
-        self.cursor = to;
+        self.cursor = self.boundary_at(to);
         if !extend {
-            self.anchor = to;
+            self.anchor = self.cursor;
         }
     }
 
@@ -193,9 +208,11 @@ impl Content {
                 sel.start
             }
         } else if forward {
-            self.next_boundary(self.cursor)
+            // The arrows step by grapheme cluster; Backspace and Delete
+            // keep stepping by character.
+            scoria_text::next_grapheme_boundary(&self.text, self.cursor)
         } else {
-            self.prev_boundary(self.cursor)
+            scoria_text::prev_grapheme_boundary(&self.text, self.cursor)
         };
         self.move_to(to, extend);
     }
@@ -238,6 +255,12 @@ impl Content {
         } else {
             self.word_left(self.cursor)..self.cursor
         }
+    }
+
+    /// `at`, inside the text and moved back to the start of the grapheme
+    /// cluster it falls inside, so the caret never splits one.
+    fn boundary_at(&self, at: usize) -> usize {
+        scoria_text::floor_grapheme_boundary(&self.text, at)
     }
 
     fn prev_boundary(&self, at: usize) -> usize {
@@ -310,6 +333,17 @@ pub struct TextInput {
     content: Content,
     marked: Option<Range<usize>>,
     placeholder: SharedString,
+    /// Obsidian's `<input type="search">`, which assistive technology is
+    /// told is a search box.
+    search: bool,
+    /// The list the field's Up and Down move through, for the owners that
+    /// have one: assistive technology is told the field controls it and
+    /// which of its rows is highlighted.
+    a11y_list: Option<ListFocus>,
+    /// The name and the description assistive technology is told in place
+    /// of the placeholder, for a field that stands in a labelled row: a
+    /// setting's title and the text under it.
+    a11y_label: Option<(SharedString, SharedString)>,
     pad_left: Pixels,
     pad_right: Pixels,
     /// The box's height; 30 px is Obsidian's `--input-height`, and the
@@ -336,6 +370,9 @@ impl TextInput {
             content: Content::default(),
             marked: None,
             placeholder: placeholder.into(),
+            search: false,
+            a11y_list: None,
+            a11y_label: None,
             pad_left: px(8.),
             pad_right: px(8.),
             height: px(30.),
@@ -357,6 +394,25 @@ impl TextInput {
 
     pub fn set_placeholder(&mut self, placeholder: impl Into<SharedString>) {
         self.placeholder = placeholder.into();
+    }
+
+    /// Marks the field as a search box, for the fields Obsidian makes an
+    /// `<input type="search">`: the panes' filters and the Search pane's.
+    pub fn set_search(&mut self) {
+        self.search = true;
+    }
+
+    /// Ties the field to the list its Up and Down move through; the owner
+    /// draws `list`'s probe before the field (see [`ListFocus`]).
+    pub fn set_a11y_list(&mut self, list: ListFocus) {
+        self.a11y_list = Some(list);
+    }
+
+    /// Names the field for assistive technology by the row it stands in
+    /// (`None` goes back to the placeholder, the name Obsidian's fields
+    /// have). The placeholder is still told as the placeholder.
+    pub fn set_a11y_label(&mut self, label: Option<(SharedString, SharedString)>) {
+        self.a11y_label = label;
     }
 
     /// Room at the left for a glyph the owner draws over the field, the
@@ -384,6 +440,17 @@ impl TextInput {
 
     pub fn select_all(&mut self, cx: &mut Context<Self>) {
         self.content.select_all();
+        cx.notify();
+    }
+
+    /// Puts the selection where assistive technology asked for it. The
+    /// offsets were counted in the text of the frame it read, which may be a
+    /// frame old, so they are held to the text there is now.
+    fn select(&mut self, anchor: usize, head: usize, cx: &mut Context<Self>) {
+        self.content.anchor = self.content.boundary_at(anchor);
+        self.content.cursor = self.content.boundary_at(head);
+        self.marked = None;
+        self.blink.restart();
         cx.notify();
     }
 
@@ -554,11 +621,8 @@ impl TextInput {
     fn offset_for_x(&self, x: Pixels) -> Option<usize> {
         let line = self.layout.line.as_ref()?;
         let rel = x - self.layout.bounds.origin.x + self.layout.scroll_x;
-        let mut ix = line.closest_index_for_x(rel).min(self.content.text.len());
-        while !self.content.text.is_char_boundary(ix) {
-            ix -= 1;
-        }
-        Some(ix)
+        let ix = line.closest_index_for_x(rel);
+        Some(self.content.boundary_at(ix))
     }
 
     fn click(
@@ -747,9 +811,30 @@ impl Render for TextInput {
         let theme = cx.global::<Theme>().clone();
         let entity = cx.entity();
         let paint_entity = entity.clone();
+        let select_entity = entity.clone();
         div()
+            // An id, so the field can have a node in the accessibility
+            // tree; the view's own id above it keeps two fields apart.
+            .id("text-input")
             .key_context("TextInput")
             .track_focus(&self.focus_handle)
+            .a11y_text_field(
+                TextField {
+                    search: self.search,
+                    name: self.placeholder.clone(),
+                    text: self.content.text.clone(),
+                    anchor: self.content.anchor,
+                    head: self.content.cursor,
+                    list: self.a11y_list.clone(),
+                },
+                move |anchor, head, _, cx| {
+                    select_entity.update(cx, |input, cx| input.select(anchor, head, cx))
+                },
+            )
+            .when_some(self.a11y_label.clone(), |d, (name, description)| {
+                d.aria_label(crate::a11y::said(name))
+                    .a11y_described(description)
+            })
             .on_action(cx.listener(Self::left))
             .on_action(cx.listener(Self::right))
             .on_action(cx.listener(Self::home))
@@ -1041,6 +1126,35 @@ mod tests {
         assert_eq!(c.word_at(10), 6..10);
         assert_eq!(c.word_at(16), 11..16);
         assert_eq!(content("").word_at(0), 0..0);
+    }
+
+    #[test]
+    fn an_offset_from_outside_is_held_to_the_text_and_its_characters() {
+        let c = content("caf\u{e9}s");
+        assert_eq!(c.boundary_at(2), 2);
+        // Inside the two bytes of the e-acute: back to its start.
+        assert_eq!(c.boundary_at(4), 3);
+        assert_eq!(c.boundary_at(99), c.text.len());
+    }
+
+    /// The arrows and every placement step over a grapheme cluster whole;
+    /// Backspace still takes one character, as it did.
+    #[test]
+    fn the_caret_never_lands_inside_a_grapheme_cluster() {
+        let flag = "\u{1f1eb}\u{1f1f7}";
+        let mut c = content(&format!("a{flag}e\u{301}"));
+        assert_eq!(c.boundary_at(5), 1);
+        c.move_to(5, false);
+        assert_eq!(c.cursor, 1);
+        c.step(true, false);
+        assert_eq!(c.cursor, 1 + flag.len());
+        c.step(true, false);
+        assert_eq!(c.cursor, c.text.len());
+        c.step(false, false);
+        assert_eq!(c.cursor, 1 + flag.len());
+        c.move_to_edge(true, false);
+        let range = c.backspace_range();
+        assert_eq!(&c.text[range], "\u{301}");
     }
 
     #[test]

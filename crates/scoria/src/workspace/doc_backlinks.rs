@@ -1147,6 +1147,7 @@ mod tests {
             doc_backlinks: doc,
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         };
         let mut leaf = leaf_json(&tab);
         tab.doc_backlinks.write(&mut leaf, false);

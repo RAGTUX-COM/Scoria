@@ -12,6 +12,9 @@
 //! the modal, says `PDF Saved to <absolute path>` and opens the PDF in the
 //! system's viewer. Cancelled at the dialog, nothing is written and the
 //! modal stays open.
+//!
+//! The graph's **Copy screenshot** is here too: the view drawn by
+//! `scoria-export` ([`scoria_export::graph`]) and put on the clipboard.
 
 use super::*;
 use crate::export_modals::{ImageExportEvent, PdfExportEvent};
@@ -21,6 +24,88 @@ use scoria_export as ex;
 use scoria_formats::config::PdfExportSettings;
 
 impl Workspace {
+    /// **Copy screenshot** on the graph's More options, a local graph tab's
+    /// or the dock's Local graph tab: the view as drawn, a PNG of its size
+    /// in device pixels on a transparent ground, on the clipboard, and the
+    /// notice Obsidian 1.15.1 gave, "Screenshot copied to the clipboard."
+    /// (`graph-screenshot-ribbon-drag.mjs`, `s01`).
+    ///
+    /// A large graph takes seconds to draw, so it says "Copying the
+    /// screenshot…" first, and a second pick while one is under way is
+    /// ignored. The dock's pane is copied only while it is on screen: its
+    /// view keeps the box it was last painted in, which a collapsed dock or
+    /// another tab leaves stale.
+    pub(super) fn copy_graph_screenshot(
+        &mut self,
+        target: &file_menu::Target,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.copying_screenshot {
+            return;
+        }
+        let view = match target {
+            file_menu::Target::SideTab { shown, .. } => {
+                let showing =
+                    *shown && self.right_visible && self.right_tab == RightTab::LocalGraph;
+                if !showing {
+                    self.report("Show the local graph to copy its screenshot.", cx);
+                    return;
+                }
+                Some(self.local_graph.clone())
+            }
+            file_menu::Target::Leaf {
+                local_graph: true, ..
+            } => self.active_local_graph_view(),
+            _ => Some(self.graph.clone()),
+        };
+        let theme = cx.global::<Theme>().clone();
+        let ratio = window.scale_factor();
+        let line_height = f32::from(window.line_height());
+        let Some(shot) = view.and_then(|v| v.read(cx).screenshot(&theme, ratio, line_height))
+        else {
+            return;
+        };
+        if let Err(why) = ex::graph::checked_size(&shot) {
+            self.report(format!("Could not copy the screenshot: {why}"), cx);
+            return;
+        }
+        if shot.is_slow() {
+            self.report("Copying the screenshot…", cx);
+        }
+        self.copying_screenshot = true;
+        cx.spawn(async move |this, cx| {
+            let made = cx
+                .background_executor()
+                .spawn(async move {
+                    let fonts = ex::Fonts::new(crate::assets::export_fonts());
+                    let png = ex::graph_png(&shot, &fonts)?;
+                    let written = crate::clipboard_extra::write_png(&png);
+                    Ok::<_, String>((png, written))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                use crate::clipboard_extra::Written;
+                this.copying_screenshot = false;
+                let written = made.and_then(|(png, written)| match written {
+                    Written::Gpui => {
+                        let image = gpui::Image::from_bytes(gpui::ImageFormat::Png, png);
+                        cx.write_to_clipboard(ClipboardItem::new_image(&image));
+                        Ok(())
+                    }
+                    Written::Done => Ok(()),
+                    Written::Failed(why) => Err(why),
+                });
+                match written {
+                    Ok(()) => this.report("Screenshot copied to the clipboard.", cx),
+                    Err(why) => this.report(format!("Could not copy the screenshot: {why}"), cx),
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// The exports' check callbacks; `None` for any other id.
     pub(super) fn exports_can_run(&self, id: &str, cx: &App) -> Option<bool> {
         match id {
@@ -71,6 +156,7 @@ impl Workspace {
             .map(|s| pdf_settings(s.app().pdf_export_settings.as_ref()))
             .unwrap_or_default();
         let name = basename(&path);
+        self.make_way(Modal::PdfExport, window, cx);
         self.pdf_export
             .update(cx, |m, cx| m.open(name, settings, cx));
         self.modal = Modal::PdfExport;
@@ -160,6 +246,8 @@ impl Workspace {
                     this.close_modal(window, cx);
                     let shown = target.canonicalize().unwrap_or(target.clone());
                     this.report(format!("PDF Saved to {}", shown.display()), cx);
+                    // The file Scoria just wrote, where the person said.
+                    #[allow(clippy::disallowed_methods)]
                     cx.open_url(&format!("file://{}", shown.display()));
                 }
                 Err(err) => this.report(format!("Could not write {}: {err}", target.display()), cx),
@@ -178,6 +266,7 @@ impl Workspace {
         };
         let canvas = view.scene.canvas.clone();
         let area = view.view_area();
+        self.make_way(Modal::ImageExport, window, cx);
         self.image_export
             .update(cx, |m, cx| m.open(basename(&path), canvas, area, cx));
         self.modal = Modal::ImageExport;
@@ -448,7 +537,8 @@ fn inlines(text: &RichText, theme: &Theme, palette: &ex::Palette) -> Vec<ex::Inl
         }
         // A picture among the words is printed there, the way the reading
         // view draws it; one paper cannot show (remote, missing) is its
-        // alt text, muted, as a block one is.
+        // alt text, muted, as a block one is. So is a note embedded in a
+        // heading, a cell or a callout's title: its name, not the note.
         if let Some((_, embed)) = text.images.iter().find(|(r, _)| *r == (a..b)) {
             let read = match &embed.kind {
                 EmbedKind::Image(path) => std::fs::read(path).ok(),
@@ -626,6 +716,7 @@ fn export_block(block: &RBlock, theme: &Theme, palette: &ex::Palette, out: &mut 
             fold,
         } => out.push(ex::Block::Callout {
             color: color(theme.callout_color(kind)),
+            icon: callout_icon_svg(kind),
             title: inlines(title, theme, palette),
             // A folded callout prints folded, as the reading view shows it.
             children: if *fold == Some(false) {
@@ -742,6 +833,15 @@ fn export_block(block: &RBlock, theme: &Theme, palette: &ex::Palette, out: &mut 
     }
 }
 
+/// The Lucide drawing the reading view puts in a callout's title row
+/// (see [`crate::assets::callout_icon`]), as the SVG the export draws.
+fn callout_icon_svg(kind: &str) -> Option<String> {
+    use gpui::AssetSource;
+    let path = format!("icons/{}.svg", crate::assets::callout_icon(kind));
+    let bytes = crate::assets::Assets.load(&path).ok()??;
+    String::from_utf8(bytes.into_owned()).ok()
+}
+
 fn muted_line(text: &str, palette: &ex::Palette) -> ex::Block {
     ex::Block::Paragraph(vec![ex::Inline::styled(
         text,
@@ -759,6 +859,30 @@ mod tests {
     #[test]
     fn export_pdf_is_runnable() {
         assert!(RUNNABLE.contains(&"workspace:export-pdf"));
+    }
+
+    #[test]
+    fn a_callout_carries_the_icon_the_reading_view_draws() {
+        let theme = Theme::dark();
+        let palette = export_palette(&theme);
+        for kind in ["note", "warning", "todo", "quote"] {
+            let block = RBlock::Callout {
+                kind,
+                title: RichText::default(),
+                children: Vec::new(),
+                fold: None,
+            };
+            let mut out = Vec::new();
+            export_block(&block, &theme, &palette, &mut out);
+            let ex::Block::Callout { icon, .. } = &out[0] else {
+                panic!("{out:?}");
+            };
+            let want = format!("icons/{}.svg", crate::assets::callout_icon(kind));
+            let bytes = gpui::AssetSource::load(&crate::assets::Assets, &want)
+                .unwrap()
+                .unwrap();
+            assert_eq!(icon.as_deref().map(str::as_bytes), Some(&*bytes), "{kind}");
+        }
     }
 
     #[test]

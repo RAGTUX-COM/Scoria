@@ -1,0 +1,16 @@
+# a comment
+define e = Character("Eileen", color="#c8ffc8")
+image bg room = "room.png"
+label start:
+    scene bg room
+    show eileen happy
+    e "Hello, world!"
+    $ points = 10
+    menu:
+        "Yes":
+            $ points += 1
+            jump good
+        "No":
+            return
+label good:
+    e "You have [points] points."

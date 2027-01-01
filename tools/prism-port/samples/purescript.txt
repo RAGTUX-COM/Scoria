@@ -1,0 +1,13 @@
+module Main where
+-- a comment
+import Prelude
+import Effect.Console (log)
+{- block -}
+data Shape = Circle Number | Square Number
+area :: Shape -> Number
+area (Circle r) = 3.14 * r * r
+area (Square s) = s * s
+main :: Effect Unit
+main = do
+  let xs = [1, 2, 3] <#> \x -> x * 2
+  log $ "Hello " <> show xs

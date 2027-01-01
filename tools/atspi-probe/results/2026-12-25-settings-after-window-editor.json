@@ -1,0 +1,2432 @@
+[
+ {
+  "role": "application",
+  "name": "scoria",
+  "states": [],
+  "interfaces": [
+   "Accessible",
+   "Application"
+  ],
+  "children": [
+   {
+    "role": "frame",
+    "name": "Alpha - v2 - Scoria",
+    "states": [
+     "enabled",
+     "focusable",
+     "sensitive",
+     "showing",
+     "visible"
+    ],
+    "extents": [
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "interfaces": [
+     "Accessible",
+     "Component"
+    ],
+    "children": [
+     {
+      "role": "toggle button",
+      "name": "Toggle left sidebar",
+      "states": [
+       "enabled",
+       "pressed",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       8,
+       7,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "tool bar",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "vertical",
+       "visible"
+      ],
+      "extents": [
+       0,
+       40,
+       44,
+       960
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component",
+       "Selection"
+      ],
+      "children": [
+       {
+        "role": "button",
+        "name": "Open quick switcher",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         48,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Open graph view",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         78,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Create new canvas",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         108,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Open today's daily note",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         138,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Insert template",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         168,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Open command palette",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         198,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Create new base",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         228,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       }
+      ]
+     },
+     {
+      "role": "page tab list",
+      "states": [
+       "enabled",
+       "horizontal",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "extents": [
+       44,
+       0,
+       300,
+       40
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component",
+       "Selection"
+      ],
+      "children": [
+       {
+        "role": "page tab",
+        "name": "Files",
+        "states": [
+         "enabled",
+         "selectable",
+         "selected",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "3",
+         "posinset": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         52,
+         7,
+         28,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "page tab",
+        "name": "Search",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "2",
+         "setsize": "3"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         83,
+         7,
+         28,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "page tab",
+        "name": "Bookmarks",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "3",
+         "setsize": "3"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         114,
+         7,
+         28,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       }
+      ]
+     },
+     {
+      "role": "panel",
+      "states": [
+       "enabled",
+       "focusable",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "extents": [
+       44,
+       40,
+       300,
+       920
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component"
+      ],
+      "children": [
+       {
+        "role": "button",
+        "name": "New note",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         120,
+         48,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "New folder",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         150,
+         48,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Change sort order",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         180,
+         48,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Auto-reveal current file",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         210,
+         48,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Expand all",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         240,
+         48,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "tree",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "extents": [
+         44,
+         80,
+         300,
+         880
+        ],
+        "interfaces": [
+         "Accessible",
+         "Component",
+         "Selection"
+        ],
+        "children": [
+         {
+          "role": "tree item",
+          "name": "Rocks",
+          "states": [
+           "enabled",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "1"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           48,
+           80,
+           292,
+           25
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "tree item",
+          "name": "Templates",
+          "states": [
+           "enabled",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "2"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           48,
+           105,
+           292,
+           25
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "tree item",
+          "name": "Alpha",
+          "states": [
+           "enabled",
+           "selectable",
+           "selected",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "3"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           48,
+           130,
+           292,
+           25
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "tree item",
+          "name": "Beta",
+          "states": [
+           "enabled",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "4"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           48,
+           155,
+           292,
+           25
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "page tab list",
+      "states": [
+       "enabled",
+       "horizontal",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "extents": [
+       344,
+       0,
+       156,
+       40
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component",
+       "Selection"
+      ],
+      "children": [
+       {
+        "role": "page tab",
+        "name": "Alpha",
+        "states": [
+         "enabled",
+         "selectable",
+         "selected",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "1",
+         "posinset": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         352,
+         6,
+         60,
+         34
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ],
+        "children": [
+         {
+          "role": "button",
+          "name": "Close",
+          "states": [
+           "enabled",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "setsize": "1"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           385,
+           11,
+           20,
+           20
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         }
+        ]
+       },
+       {
+        "role": "button",
+        "name": "New tab",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         420,
+         9,
+         24,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Toggle right sidebar",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         474,
+         8,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       }
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Navigate back",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       356,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Navigate forward",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       384,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Current view: editing Click to read Ctrl+Click to open to the right",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       458,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "More options",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       488,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "page tab list",
+      "states": [
+       "enabled",
+       "horizontal",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "extents": [
+       508,
+       0,
+       284,
+       39
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component",
+       "Selection"
+      ],
+      "children": [
+       {
+        "role": "page tab",
+        "name": "Backlinks",
+        "states": [
+         "enabled",
+         "selectable",
+         "selected",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "5",
+         "posinset": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         508,
+         7,
+         28,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "page tab",
+        "name": "Outgoing links",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "5",
+         "posinset": "2"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         539,
+         7,
+         28,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "page tab",
+        "name": "Tags",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "3",
+         "setsize": "5"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         570,
+         7,
+         28,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "page tab",
+        "name": "All properties",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "5",
+         "posinset": "4"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         601,
+         7,
+         28,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "page tab",
+        "name": "Outline",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "5",
+         "setsize": "5"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         632,
+         7,
+         28,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       }
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Collapse results",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       591,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Show more context",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       621,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Change sort order",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       651,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Show search filter",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       681,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     }
+    ]
+   },
+   {
+    "role": "frame",
+    "name": "Settings",
+    "states": [
+     "active",
+     "enabled",
+     "sensitive",
+     "showing",
+     "visible"
+    ],
+    "extents": [
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "interfaces": [
+     "Accessible",
+     "Component"
+    ],
+    "children": [
+     {
+      "role": "panel",
+      "states": [
+       "enabled",
+       "focusable",
+       "focused",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       0,
+       0,
+       800,
+       1000
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ],
+      "children": [
+       {
+        "role": "page tab list",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "vertical",
+         "visible"
+        ],
+        "extents": [
+         0,
+         0,
+         220,
+         1000
+        ],
+        "interfaces": [
+         "Accessible",
+         "Component",
+         "Selection"
+        ],
+        "children": [
+         {
+          "role": "page tab",
+          "name": "General",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "1",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           94,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Appearance",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "setsize": "18",
+           "posinset": "2"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           125,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Interface",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "setsize": "18",
+           "posinset": "3"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           156,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Editor",
+          "states": [
+           "enabled",
+           "selectable",
+           "selected",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "4",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           187,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Files and links",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "5",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           218,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Hotkeys",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "6",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           249,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Core plugins",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "7",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           280,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Community plugins",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "setsize": "18",
+           "posinset": "8"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           311,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Backlinks",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "9",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           376,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Canvas",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "10",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           407,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Command palette",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "11",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           438,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Daily notes",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "setsize": "18",
+           "posinset": "12"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           469,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "File recovery",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "13",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           500,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Note composer",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "14",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           531,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Page preview",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "15",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           562,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Quick switcher",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "16",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           593,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Sync",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "setsize": "18",
+           "posinset": "17"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           624,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         },
+         {
+          "role": "page tab",
+          "name": "Templates",
+          "states": [
+           "enabled",
+           "selectable",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "attributes": {
+           "posinset": "18",
+           "setsize": "18"
+          },
+          "actions": [
+           "click"
+          ],
+          "extents": [
+           8,
+           655,
+           203,
+           31
+          ],
+          "interfaces": [
+           "Accessible",
+           "Action",
+           "Component"
+          ]
+         }
+        ]
+       },
+       {
+        "role": "combo box",
+        "name": "Default view for new tabs",
+        "description": "The default view that a new Markdown tab gets opened in.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         674,
+         120,
+         102,
+         27
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component",
+         "Selection"
+        ],
+        "children": [
+         {
+          "role": "menu item",
+          "name": "Editing view",
+          "states": [
+           "enabled",
+           "selectable",
+           "selected",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "extents": [
+           674,
+           120,
+           102,
+           27
+          ],
+          "interfaces": [
+           "Accessible",
+           "Component"
+          ]
+         }
+        ]
+       },
+       {
+        "role": "combo box",
+        "name": "Default editing mode",
+        "description": "The default editing mode a new tab will start with.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         671,
+         185,
+         105,
+         27
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component",
+         "Selection"
+        ],
+        "children": [
+         {
+          "role": "menu item",
+          "name": "Live Preview",
+          "states": [
+           "enabled",
+           "selectable",
+           "selected",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "extents": [
+           671,
+           185,
+           105,
+           27
+          ],
+          "interfaces": [
+           "Accessible",
+           "Component"
+          ]
+         }
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Show editing mode in status bar",
+        "description": "Show the editing mode toggle in the status bar.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         254,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "heading",
+        "name": "Display",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "extents": [
+         244,
+         296,
+         532,
+         48
+        ],
+        "interfaces": [
+         "Accessible",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Inline title",
+        "description": "Display the filename as an editable title inline with the file contents.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         367,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Readable line length",
+        "description": "Limit maximum line length. Less content fits onscreen, but long blocks of text are more readable.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         441,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Strict line breaks",
+        "description": "Markdown specs ignore single line breaks in reading view. Turn this off to make single line breaks visible.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         525,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "combo box",
+        "name": "Properties in document",
+        "description": "Choose how properties are displayed at the top of notes. Select \u201csource\u201d to show properties as raw YAML.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         705,
+         606,
+         71,
+         27
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component",
+         "Selection"
+        ],
+        "children": [
+         {
+          "role": "menu item",
+          "name": "Visible",
+          "states": [
+           "enabled",
+           "selectable",
+           "selected",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "extents": [
+           705,
+           606,
+           71,
+           27
+          ],
+          "interfaces": [
+           "Accessible",
+           "Component"
+          ]
+         }
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Fold heading",
+        "description": "Lets you fold all content under a heading.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         684,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Fold indent",
+        "description": "Lets you fold part of an indentation, such as lists.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         749,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Line numbers",
+        "description": "Show line numbers in the gutter.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         814,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Indentation guides",
+        "description": "Show vertical relationship lines between list items.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         879,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Right-to-left (RTL)",
+        "description": "Sets the default text direction of notes to right-to-left.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         944,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "heading",
+        "name": "Behavior",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "extents": [
+         244,
+         986,
+         532,
+         48
+        ],
+        "interfaces": [
+         "Accessible",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Spellcheck",
+        "description": "Turn on the spellchecker.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         1057,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "combo box",
+        "name": "Spellcheck languages",
+        "description": "Choose the languages for the spellchecker to use.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         750,
+         1118,
+         26,
+         27
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component",
+         "Selection"
+        ],
+        "children": [
+         {
+          "role": "menu item",
+          "name": "+",
+          "states": [
+           "enabled",
+           "selectable",
+           "selected",
+           "sensitive",
+           "showing",
+           "visible"
+          ],
+          "extents": [
+           750,
+           1118,
+           26,
+           27
+          ],
+          "interfaces": [
+           "Accessible",
+           "Component"
+          ]
+         }
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Auto-pair brackets",
+        "description": "Pair brackets and quotes automatically.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         1187,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Auto-pair Markdown syntax",
+        "description": "Pair symbols automatically for bold, italic, code, and more.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         1252,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Smart lists",
+        "description": "Automatically set indentation and place list items correctly.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         1317,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Indent using tabs",
+        "description": "Use tabs to indent by pressing the \u201cTab\u201d key. Turn this off to indent using 4 spaces.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         1391,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "slider",
+        "name": "Indent visual width",
+        "description": "Number of spaces a tab character will render as.",
+        "states": [
+         "enabled",
+         "horizontal",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "value": {
+         "current": 4.0,
+         "minimum": 2.0,
+         "maximum": 8.0,
+         "increment": 1.0
+        },
+        "extents": [
+         641,
+         1469,
+         119,
+         14
+        ],
+        "interfaces": [
+         "Accessible",
+         "Component",
+         "Value"
+        ]
+       },
+       {
+        "role": "heading",
+        "name": "Advanced",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "extents": [
+         244,
+         1508,
+         532,
+         48
+        ],
+        "interfaces": [
+         "Accessible",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Convert pasted HTML to Markdown",
+        "description": "Automatically convert HTML to Markdown when pasting and drag-and-drop from web pages.",
+        "states": [
+         "enabled",
+         "pressed",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         1588,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "toggle button",
+        "name": "Vim key bindings",
+        "description": "Use Vim key bindings when editing.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         740,
+         1663,
+         36,
+         20
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,18 @@
+h1. A heading
+
+p(intro). Some *strong* text, _emphasis_, @code@ and a "link":https://example.com.
+
+* one
+** two
+# numbered
+
+|_. Name |_. Age |
+| Alice | 30 |
+
+bq. A quote.
+
+!image.png(alt text)!
+
+notextile. <b>raw</b>
+
+fn1. A footnote.[1]

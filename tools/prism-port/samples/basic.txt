@@ -1,0 +1,10 @@
+10 REM A comment
+20 PRINT "Hello, world"
+30 LET X = 3.5 * 2
+40 FOR I = 1 TO 10 STEP 2
+50   IF I > 5 THEN GOTO 80
+60   PRINT I; " squared is "; I ^ 2
+70 NEXT I
+80 INPUT "Name"; N$
+90 DIM A(10)
+100 END

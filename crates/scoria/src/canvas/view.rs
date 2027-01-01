@@ -15,8 +15,9 @@
 //! Sections: state, input, painting, persistence.
 
 use crate::assets::icon;
-use crate::canvas::cards::{Cards, TaskOrigin};
+use crate::canvas::cards::{self, Cards, TaskOrigin};
 use crate::canvas::menu::{self, ListItem};
+use crate::colour_picker::{normalize_hex, ColourPicker, PICKER_SQUARE};
 use crate::editor::{Editor, EditorEvent};
 use crate::file_menu::{CopyAs, Pick};
 use crate::reading::TaskMarker;
@@ -30,7 +31,9 @@ use gpui::{
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent, Pixels,
     Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
 };
+use scoria_canvas::card_session::CardSession;
 use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
+use scoria_canvas::note_edit::{same_note, DiskChange, NoteEdit, NoteWrite};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
 use scoria_canvas::{
     anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
@@ -40,6 +43,7 @@ use scoria_canvas::{
     ZOOM_THRESHOLD,
 };
 use scoria_formats::canvas::{Canvas, Edge, Node, NodeType, Side};
+use scoria_formats::FileKind;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -98,6 +102,11 @@ const MENU_RISE: f32 = 10.0;
 /// The colour swatches of the "Set color" picker.
 const SWATCH: f32 = 18.0;
 const PALETTE_GAP: f32 = 6.0;
+/// The eight of them in their box, its padding and border included.
+const PALETTE_WIDTH: f32 = 8.0 * SWATCH + 9.0 * PALETTE_GAP + 2.0;
+/// The custom colour's box: the picker's square, its padding and border,
+/// and the height of its three rows.
+const CUSTOM_BOX: (f32, f32) = (PICKER_SQUARE.0 + 26.0, 230.0);
 /// Space a group made around a selection leaves around its members, in
 /// canvas units. OBSERVE.
 const GROUP_PADDING: f64 = 40.0;
@@ -211,6 +220,21 @@ pub enum CanvasEvent {
     /// ("Enter URL", holding this one) and hands it back to
     /// [`CanvasView::change_link_url`].
     ChangeUrl(String),
+    /// *Edit* or a double click on a Markdown file card: the note at this
+    /// vault path is about to open in the card. The workspace first writes
+    /// any editor that holds the note with unsaved edits, so the card reads
+    /// them, and answers with [`CanvasView::open_note`].
+    EditNote(String),
+    /// The note in a card's editor changed: the workspace starts its save
+    /// timer and writes what [`CanvasView::note_write`] hands it.
+    NoteEdited,
+    /// A card's editor closed holding an edit not yet written: the note's
+    /// vault path and the write, which the workspace carries out at once
+    /// (observed: leaving the card writes the note without waiting). With
+    /// the card's id when the editor was closed on a canvas that stays: the
+    /// workspace answers with [`CanvasView::note_close_settled`], and a
+    /// refused write opens the editor again with the edit still in it.
+    SaveNote(String, NoteWrite, Option<String>),
 }
 
 /// Which files a vault pick offers. `Note` and `Media` make a card and go
@@ -337,6 +361,11 @@ pub struct CanvasView {
     edge_label_hits: std::cell::RefCell<Vec<(String, Bounds<Pixels>)>>,
     /// The "Set color" swatches are open under the floating menu.
     palette_open: bool,
+    /// The custom colour's picker, under those swatches.
+    custom: Option<CustomColour>,
+    /// That picker went, and its field with the keyboard: the next render
+    /// gives the keyboard back to the canvas.
+    refocus: bool,
     /// Where each group's label pill was painted this frame, in window
     /// pixels, so a press on it selects the group (its body is background).
     label_hits: std::cell::RefCell<Vec<(String, Bounds<Pixels>)>>,
@@ -369,15 +398,51 @@ pub struct CanvasView {
     link_armed: bool,
     /// That press's link has been followed, by whichever path saw it first.
     link_fired: bool,
+    /// The note card asked to open for editing, with the double click that
+    /// asked (none for *Edit*), until the workspace answers
+    /// ([`CanvasEvent::EditNote`]).
+    note_request: Option<(String, Option<gpui::Point<Pixels>>)>,
+    /// The double click the note editor about to open puts its caret at.
+    note_click: Option<gpui::Point<Pixels>>,
+    /// Note editors closed with a write the workspace has not yet answered
+    /// ([`CanvasEvent::SaveNote`]), oldest first. Kept, not dropped, until
+    /// the write lands: a refused one comes back into its card.
+    closing_notes: Vec<CardEditor>,
+    /// A note editor whose closing write was refused, waiting for the next
+    /// frame to put it back in its card with the keyboard.
+    refused_note: Option<CardEditor>,
 }
 
-/// A text card being typed into: a Live Preview editor laid out in the
-/// card's frame. Its text is copied into the node on every edit, so the
-/// autosave writes it while the session's single undo step stays open.
+/// A card being typed into: a Live Preview editor laid out in the card's
+/// frame. A text card's text is copied into the node on every edit, so the
+/// autosave writes it while the session's single undo step stays open. A
+/// file card's editor is over its note instead (`note`): nothing of it
+/// reaches the scene, its history, or the `.canvas`.
 struct CardEditor {
     id: String,
     editor: Entity<Editor>,
+    note: Option<NoteSession>,
     _subscriptions: Vec<Subscription>,
+}
+
+impl CardEditor {
+    /// The note's path, the editor's text and the write that puts it in the
+    /// file, when there is one to make.
+    fn note_write(&self, cx: &App) -> Option<(String, String, NoteWrite)> {
+        let note = self.note.as_ref()?;
+        let editor = self.editor.read(cx);
+        let text = editor.text().to_string();
+        let mut write = note.edit.write(&text)?;
+        write.withheld = editor.is_withheld();
+        Some((note.path.clone(), text, write))
+    }
+}
+
+/// The note a file card's editor is over: where it is in the vault, and
+/// what of it the editor holds.
+struct NoteSession {
+    path: String,
+    edit: NoteEdit,
 }
 
 /// An edge's curve with its two anchors: the point on each card and the
@@ -417,6 +482,21 @@ struct LabelEdit {
     input: Entity<TextInput>,
     /// The field has not had the keyboard yet: the next render gives it.
     focus: bool,
+    _subscription: Subscription,
+}
+
+/// The custom colour's picker, open from the eighth swatch of *Set color*.
+/// A pick shows on the selection as it is made and is one undo step once the
+/// button is let go; Enter or a press elsewhere shuts it, Escape shuts it
+/// with the colours it opened on.
+struct CustomColour {
+    picker: ColourPicker,
+    /// The hex as text; it has the keyboard while the picker is open.
+    input: Entity<TextInput>,
+    focus: bool,
+    /// What it was opened for, and the colours that had.
+    selection: Selection,
+    before: Vec<(String, Option<String>)>,
     _subscription: Subscription,
 }
 
@@ -475,6 +555,8 @@ impl CanvasView {
             row_origin: std::cell::Cell::new(None),
             edge_label_hits: std::cell::RefCell::new(Vec::new()),
             palette_open: false,
+            custom: None,
+            refocus: false,
             label_hits: std::cell::RefCell::new(Vec::new()),
             card_editor: None,
             guides: Vec::new(),
@@ -486,6 +568,10 @@ impl CanvasView {
             pending_target: None,
             link_armed: false,
             link_fired: false,
+            note_request: None,
+            note_click: None,
+            closing_notes: Vec::new(),
+            refused_note: None,
         }
     }
 
@@ -709,13 +795,10 @@ impl CanvasView {
     /// window the editor needs, so a double click, Enter, the menus and an
     /// edge dropped on empty space all just set `editing`.
     fn sync_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let wanted = self.editing.clone().filter(|id| {
-            !self.read_only
-                && self
-                    .scene
-                    .node(id)
-                    .is_some_and(|n| n.kind == NodeType::Text)
-        });
+        let wanted = self
+            .editing
+            .clone()
+            .filter(|id| !self.read_only && self.scene.card_session(id).is_some());
         if self.card_editor.as_ref().map(|c| &c.id) == wanted.as_ref() {
             return;
         }
@@ -726,6 +809,22 @@ impl CanvasView {
             self.editing = None;
             return;
         };
+        // A note editor whose write was refused as it closed comes back as
+        // it was, the edit, the caret and the history in it.
+        if let Some(card) = self.refused_note.take() {
+            if card.id == id {
+                window.focus(&card.editor.focus_handle(cx), cx);
+                self.card_editor = Some(card);
+                return;
+            }
+            self.refused_note = Some(card);
+        }
+        if self.scene.card_session(&id) == Some(CardSession::Note) {
+            if !self.open_note_editor(id, window, cx) {
+                self.editing = None;
+            }
+            return;
+        }
         let text = self
             .scene
             .node(&id)
@@ -743,6 +842,7 @@ impl CanvasView {
         }
         editor.update(cx, |e, cx| {
             e.set_readable_line_length(false);
+            e.set_pinch_font_size(false);
             e.set_live_preview(true, cx);
             e.set_text(name, text, cx);
         });
@@ -752,8 +852,8 @@ impl CanvasView {
             move |this, editor, event: &EditorEvent, cx| match event {
                 EditorEvent::Edited => {
                     let text = editor.read(cx).text().to_string();
-                    this.scene.set_text(&card, &text);
-                    this.scene.mark_dirty();
+                    this.scene
+                        .card_session_edited(CardSession::Text, &card, &text);
                     this.edited(cx);
                 }
                 EditorEvent::OpenLink(target) | EditorEvent::OpenLinkInNewTab(target) => {
@@ -763,13 +863,403 @@ impl CanvasView {
             },
         )];
         // The session is one undo step, closed when the editor goes.
-        self.scene.begin();
+        self.scene.begin_card_session(CardSession::Text);
         window.focus(&editor.focus_handle(cx), cx);
         self.card_editor = Some(CardEditor {
             id,
             editor,
+            note: None,
             _subscriptions: subscriptions,
         });
+    }
+
+    /// The note a file card shows, read from the vault for editing: its
+    /// path, the title the editor draws, and the part of it the card's
+    /// `subpath` names (all of it without one). `None` when the card's file
+    /// is not a note in the vault, cannot be read, or has no such heading
+    /// or block.
+    fn note_parts(&self, node: &Node) -> Option<(NoteSession, SharedString)> {
+        let state = self.state.as_ref()?;
+        let (path, kind) = cards::locate(state, node.file.as_deref()?)?;
+        if kind != FileKind::Markdown {
+            return None;
+        }
+        let raw = std::fs::read_to_string(state.vault().absolute(&path)).ok()?;
+        let subpath = node.subpath.as_deref().filter(|s| !s.is_empty());
+        let (edit, title) = match subpath {
+            None => (
+                NoteEdit::whole(&raw),
+                crate::reading::view::inline_title(&path)
+                    .unwrap_or_default()
+                    .to_string(),
+            ),
+            Some(subpath) => {
+                let linktext = cards::subpath_linktext(subpath);
+                let sub = scoria_markdown::parse_linktext(&linktext).subpath?;
+                let text = NoteEdit::file_text(&raw);
+                let (title, span) = crate::reading::model::section_span(&text, &sub)?;
+                (NoteEdit::part(&raw, span)?, title)
+            }
+        };
+        Some((NoteSession { path, edit }, title.into()))
+    }
+
+    /// Opens the note of file card `id` in the card: a Live Preview editor
+    /// set up as a tab's is, over the note or the part the card shows, with
+    /// the note's name (a section's heading) as a title that is not a field.
+    /// Nothing of the session touches the scene: what is typed goes to the
+    /// note's file through the workspace, and the canvas has nothing to
+    /// undo. False when there is no note to open.
+    fn open_note_editor(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let click = self.note_click.take();
+        let Some(state) = self.state.clone() else {
+            return false;
+        };
+        let Some((session, title)) = self.scene.node(&id).and_then(|n| self.note_parts(n)) else {
+            return false;
+        };
+        let editor = cx.new(|cx| Editor::new(window, cx));
+        crate::workspace::Workspace::give_editor_the_vault(&editor, &state, cx);
+        crate::workspace::Workspace::configure_editor(&editor, &state, cx);
+        let app = state.app();
+        let (inline_title, live) = (
+            app.show_inline_title.unwrap_or(true),
+            app.live_preview.unwrap_or(true),
+        );
+        drop(app);
+        let text = session.edit.text().to_string();
+        // *Edit* leaves the caret at the start of the text, past a
+        // properties block (observed: line 5 of a note with four lines of
+        // frontmatter and its two fences).
+        let start = if session.edit.offset() == 0 {
+            scoria_cache::index_markdown(&text)
+                .frontmatter_position
+                .map(|p| (p.end.offset + 1).min(text.len()))
+                .filter(|at| text.is_char_boundary(*at))
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        editor.update(cx, |e, cx| {
+            e.set_readable_line_length(false);
+            e.set_pinch_font_size(false);
+            e.set_show_inline_title(inline_title);
+            e.set_fixed_title(Some(title));
+            e.set_live_preview(live, cx);
+            e.set_text(session.path.clone(), text, cx);
+            e.set_selection_range(start, start, window, cx);
+        });
+        let card = id.clone();
+        let subscriptions = vec![cx.subscribe(
+            &editor,
+            move |this, editor, event: &EditorEvent, cx| match event {
+                EditorEvent::Edited => {
+                    this.scene.card_session_edited(
+                        CardSession::Note,
+                        &card,
+                        editor.read(cx).text(),
+                    );
+                    cx.emit(CanvasEvent::NoteEdited);
+                    cx.notify();
+                }
+                EditorEvent::OpenLink(target) => cx.emit(CanvasEvent::OpenLink(target.clone())),
+                EditorEvent::OpenLinkInNewTab(target) => {
+                    cx.emit(CanvasEvent::OpenLinkInNewTab(target.clone()))
+                }
+                _ => {}
+            },
+        )];
+        self.scene.begin_card_session(CardSession::Note);
+        window.focus(&editor.focus_handle(cx), cx);
+        // A double click puts the caret where it landed in the editor's own
+        // layout, once there is one (observed: the editor's `posAtCoords`
+        // of the click, which is not the line the rendered card had there).
+        if let Some(position) = click {
+            crate::workspace::Workspace::caret_when_laid_out(
+                editor.downgrade(),
+                position,
+                4,
+                window,
+            );
+        }
+        self.card_editor = Some(CardEditor {
+            id,
+            editor,
+            note: Some(session),
+            _subscriptions: subscriptions,
+        });
+        true
+    }
+
+    /// *Edit* or a double click on file card `id`: selects it and asks the
+    /// workspace to open its note in it. Nothing when the canvas is
+    /// read-only (observed), the card is not over a note, or it is the card
+    /// being edited already.
+    fn request_note_edit(
+        &mut self,
+        id: &str,
+        click: Option<gpui::Point<Pixels>>,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.editable() || self.card_editor.as_ref().is_some_and(|c| c.id == id) {
+            return;
+        }
+        let Some(path) = self
+            .scene
+            .node(id)
+            .filter(|n| menu_lists::is_note(n))
+            .and_then(|n| n.file.as_deref())
+            .and_then(|file| self.state.as_ref().and_then(|s| cards::locate(s, file)))
+            .map(|(path, _)| path)
+        else {
+            return;
+        };
+        self.scene.selection = Selection::only_node(id);
+        self.note_request = Some((id.to_string(), click));
+        cx.emit(CanvasEvent::EditNote(path));
+        cx.notify();
+    }
+
+    /// The workspace's answer to [`CanvasEvent::EditNote`]: every editor
+    /// holding the note has been written, and the card opens it.
+    pub fn open_note(&mut self, cx: &mut Context<Self>) {
+        let Some((id, click)) = self.note_request.take() else {
+            return;
+        };
+        if !self.editable() || self.scene.node(&id).is_none() {
+            return;
+        }
+        self.note_click = click;
+        self.editing = Some(id);
+        cx.notify();
+    }
+
+    /// The note open in a card, and the write that would put its editor's
+    /// text in the file: `None` when no note is open or nothing in it has
+    /// changed. With the write comes the text it was made from, which
+    /// [`CanvasView::note_saved`] takes back once the bytes are on disk.
+    pub fn note_write(&self, cx: &App) -> Option<(String, String, NoteWrite)> {
+        self.card_editor.as_ref()?.note_write(cx)
+    }
+
+    /// Every note a card holds an unwritten edit of, with its write: the
+    /// one open, and those whose closing write is not answered or refused.
+    pub fn held_notes(&self, cx: &App) -> Vec<(String, String, NoteWrite)> {
+        let cards = self.card_editor.iter().chain(&self.closing_notes);
+        cards
+            .chain(&self.refused_note)
+            .filter_map(|card| card.note_write(cx))
+            .collect()
+    }
+
+    /// Whether [`CanvasView::merge_note`] can be done.
+    pub fn can_merge_note(&self, path: &str, on_disk: &str, cx: &App) -> bool {
+        let cards = self.card_editor.iter().chain(&self.closing_notes);
+        let mut cards = cards.chain(&self.refused_note);
+        cards
+            .find_map(|c| Some((c, c.note.as_ref().filter(|n| same_note(&n.path, path))?)))
+            .is_some_and(|(card, note)| {
+                let editor = card.editor.read(cx);
+                !editor.is_withheld() && note.edit.merge(on_disk, editor.text()).is_some()
+            })
+    }
+
+    /// Takes what another program wrote to the note at `path` in beside the
+    /// edit a card holds of it: [`NoteEdit::merge`]. False when that cannot
+    /// be done, with nothing changed.
+    pub fn merge_note(&mut self, path: &str, on_disk: &str, cx: &mut Context<Self>) -> bool {
+        let cards = self.card_editor.iter_mut().chain(&mut self.closing_notes);
+        for card in cards.chain(&mut self.refused_note) {
+            let Some(note) = card.note.as_mut().filter(|n| same_note(&n.path, path)) else {
+                continue;
+            };
+            let editor = card.editor.read(cx);
+            if editor.is_withheld() {
+                return false;
+            }
+            let Some(merged) = note.edit.merge(on_disk, editor.text()) else {
+                return false;
+            };
+            note.edit = merged.edit;
+            card.editor
+                .update(cx, |e, cx| e.take_outside(merged.edits, cx));
+            cx.notify();
+            return true;
+        }
+        false
+    }
+
+    /// Whether the note open in a card is being typed into in a way a merge
+    /// has to wait for ([`Editor::is_mid_input`]).
+    pub fn note_mid_input(&self, cx: &App) -> bool {
+        self.card_editor
+            .as_ref()
+            .is_some_and(|c| c.editor.read(cx).is_mid_input())
+    }
+
+    /// Gives up the edits cards hold of the note at `path`: an open card
+    /// takes the note as the file has it, and closes when there is none.
+    pub fn give_up_note(&mut self, path: &str, cx: &mut Context<Self>) {
+        let of_path = |c: &CardEditor| c.note.as_ref().is_some_and(|n| same_note(&n.path, path));
+        self.closing_notes.retain(|c| !of_path(c));
+        if self.refused_note.as_ref().is_some_and(of_path) {
+            self.refused_note = None;
+            self.editing = None;
+        }
+        if let Some(card) = self.card_editor.as_ref().filter(|c| of_path(c)) {
+            let fresh = self.scene.node(&card.id).and_then(|n| self.note_parts(n));
+            match (fresh, self.card_editor.as_mut()) {
+                (Some((session, title)), Some(card)) => {
+                    let text = session.edit.text().to_string();
+                    card.editor.update(cx, |e, cx| {
+                        e.set_fixed_title(Some(title));
+                        e.reload(text, cx);
+                    });
+                    card.note = Some(session);
+                }
+                // Let go of here, not by the next frame's `close_editor`,
+                // which would send what it holds off to be written.
+                _ => {
+                    self.card_editor = None;
+                    self.editing = None;
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// The canvas's own edits are given up: what the view shows is not to be
+    /// saved. Its owner loads or releases it next.
+    pub fn discard_edits(&mut self) {
+        self.scene.mark_saved();
+    }
+
+    /// Files were renamed in Scoria: the canvas, and a note open in a card,
+    /// follow theirs with what they hold, to where `after` says each is.
+    pub fn renamed(&mut self, after: &dyn Fn(&str) -> Option<String>, cx: &mut Context<Self>) {
+        if let Some(new) = self.path.as_deref().and_then(after) {
+            self.path = Some(new);
+            self.cards.set_canvas_path(self.path.clone());
+        }
+        let cards = self.card_editor.iter_mut().chain(&mut self.closing_notes);
+        for card in cards.chain(&mut self.refused_note) {
+            if let Some(note) = card.note.as_mut() {
+                if let Some(new) = after(note.path.as_str()) {
+                    note.path = new.clone();
+                    card.editor.update(cx, |e, _| e.set_name(new));
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// `contents`, the write a card's editor made of the note at `path`, is
+    /// in the file.
+    pub fn note_saved(&mut self, path: &str, contents: &str, cx: &mut Context<Self>) {
+        let cards = self.card_editor.iter_mut().chain(&mut self.closing_notes);
+        for card in cards.chain(&mut self.refused_note) {
+            let held = card.note_write(cx);
+            let Some((_, text, _)) =
+                held.filter(|(p, _, write)| same_note(p, path) && write.contents == contents)
+            else {
+                continue;
+            };
+            if let Some(note) = card.note.as_mut() {
+                note.edit.saved(&text, contents);
+            }
+            // Undo from here on is a change to the file as it is now.
+            card.editor.update(cx, |e, _| e.end_withholding());
+        }
+        cx.notify();
+    }
+
+    /// The workspace's answer to a [`CanvasEvent::SaveNote`] that carried
+    /// card `id`: the editor closed then is let go once its write landed,
+    /// and opened again in its card, with the edit, when it was refused. A
+    /// canvas that has moved on, or a card since removed, keeps nothing to
+    /// open it in.
+    pub fn note_close_settled(&mut self, id: &str, saved: bool, cx: &mut Context<Self>) {
+        let Some(ix) = self.closing_notes.iter().position(|c| c.id == id) else {
+            return;
+        };
+        let card = self.closing_notes.remove(ix);
+        if saved || !self.editable() || self.scene.node(id).is_none() {
+            return;
+        }
+        self.scene.selection = Selection::only_node(id);
+        self.editing = Some(id.to_string());
+        self.refused_note = Some(card);
+        cx.notify();
+    }
+
+    /// The vault path of the note open in a card, if one is.
+    pub fn editing_note(&self) -> Option<&str> {
+        self.card_editor
+            .as_ref()
+            .and_then(|c| c.note.as_ref())
+            .map(|n| n.path.as_str())
+    }
+
+    /// Lets go of a note's editor without a window: the view is about to
+    /// show something else. What it held unwritten goes to the workspace.
+    fn end_note_session(&mut self, cx: &mut Context<Self>) {
+        self.note_request = None;
+        self.note_click = None;
+        self.closing_notes.clear();
+        self.refused_note = None;
+        if self.card_editor.as_ref().is_some_and(|c| c.note.is_some()) {
+            if let Some((path, _, write)) = self.note_write(cx) {
+                cx.emit(CanvasEvent::SaveNote(path, write, None));
+            }
+            self.card_editor = None;
+            self.editing = None;
+        }
+    }
+
+    /// The note open in a card changed on disk: a tab or another card wrote
+    /// it (the workspace says so as the write lands), or another app did
+    /// (the watcher says so). A session with nothing unwritten takes the
+    /// file as it is now, the caret kept, and closes when its heading or
+    /// block is gone; one with unwritten edits keeps them, and its save will
+    /// find the file changed and say so rather than write over it
+    /// ([`NoteEdit::on_disk_change`]).
+    fn note_file_changed(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some((id, editor, held)) = self.card_editor.as_ref().and_then(|c| {
+            let note = c.note.as_ref()?;
+            same_note(&note.path, path).then(|| (c.id.clone(), c.editor.clone(), note.edit.clone()))
+        }) else {
+            return;
+        };
+        let on_disk = self
+            .state
+            .as_ref()
+            .and_then(|s| std::fs::read_to_string(s.vault().absolute(path)).ok());
+        if held.on_disk_change(on_disk.as_deref(), editor.read(cx).text()) != DiskChange::Reread {
+            return;
+        }
+        let fresh = on_disk
+            .and_then(|_| self.scene.node(&id))
+            .and_then(|n| self.note_parts(n));
+        match fresh {
+            Some((session, title)) => {
+                let text = session.edit.text().to_string();
+                editor.update(cx, |e, cx| {
+                    e.set_fixed_title(Some(title));
+                    e.reload(text, cx);
+                });
+                if let Some(card) = self.card_editor.as_mut() {
+                    card.note = Some(session);
+                }
+            }
+            // Nothing to edit any more, and nothing unwritten: the next
+            // frame closes the editor.
+            None => self.editing = None,
+        }
     }
 
     /// Ends the editing session: the card keeps the final text, an emptied
@@ -780,20 +1270,62 @@ impl CanvasView {
             return;
         };
         let text = card.editor.read(cx).text().to_string();
-        if text.trim().is_empty() {
-            let keep = std::mem::take(&mut self.scene.selection);
-            self.scene.selection = Selection::only_node(&card.id);
-            self.scene.delete_selection();
-            self.scene.selection = keep;
-            self.scene.selection.retain_present(&self.scene.canvas);
-        } else {
-            self.scene.set_text(&card.id, &text);
+        // A note's editor: the scene has nothing to take. What is not yet
+        // in the file goes there now, and a note emptied here is an empty
+        // file whose card stays (observed, both).
+        if let Some(note) = &card.note {
+            self.scene
+                .end_card_session(CardSession::Note, &card.id, &text);
+            let write = card.note_write(cx).map(|(_, _, write)| write);
+            if card.editor.read(cx).focus_handle_ref().is_focused(window) {
+                window.focus(&self.focus_handle, cx);
+            }
+            // The editor is held until the write is answered: one refused
+            // (the file changed on disk, a tab holds unsaved edits, the note
+            // is gone) must not take the edit with it.
+            if let Some(write) = write {
+                cx.emit(CanvasEvent::SaveNote(
+                    note.path.clone(),
+                    write,
+                    Some(card.id.clone()),
+                ));
+                self.closing_notes.push(card);
+            }
+            cx.notify();
+            return;
         }
-        self.scene.commit();
+        self.scene
+            .end_card_session(CardSession::Text, &card.id, &text);
         if card.editor.read(cx).focus_handle_ref().is_focused(window) {
             window.focus(&self.focus_handle, cx);
         }
         self.edited(cx);
+    }
+
+    /// [`Editor::commit_open_fields`] for the editor open in a card. A text
+    /// card takes the text here: its editor's own word of the change is
+    /// heard after whoever asked has saved the canvas. Says whether a field
+    /// was open.
+    pub fn commit_open_fields(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(card) = self.card_editor.as_ref() else {
+            return false;
+        };
+        let (id, editor, text_card) = (card.id.clone(), card.editor.clone(), card.note.is_none());
+        let open = editor.update(cx, |e, cx| e.commit_open_fields(cx));
+        if open && text_card {
+            let text = editor.read(cx).text().to_string();
+            self.scene
+                .card_session_edited(CardSession::Text, &id, &text);
+            self.edited(cx);
+        }
+        open
+    }
+
+    /// [`Editor::drop_open_fields`] for the editor open in a card.
+    pub fn drop_open_fields(&mut self, cx: &mut Context<Self>) {
+        if let Some(card) = self.card_editor.as_ref() {
+            card.editor.update(cx, |e, cx| e.drop_open_fields(cx));
+        }
     }
 
     /// The editor open in a card, for the socket's typing.
@@ -850,6 +1382,10 @@ impl CanvasView {
     fn clear_selection(&mut self, _: &ClearSelection, _: &mut Window, cx: &mut Context<Self>) {
         // An open context menu goes first, one layer per press.
         self.pending_connect = None;
+        if self.custom.is_some() {
+            self.cancel_custom(cx);
+            return;
+        }
         if self.context_menu.take().is_some() | self.popup.take().is_some() {
             cx.notify();
             return;
@@ -1134,6 +1670,15 @@ impl CanvasView {
         self.scene.node(id)?.file.clone()
     }
 
+    /// Whether *Swap file...* was asked for on a note's card: its list is
+    /// the vault's notes, and an image card's never holds one (1.15.1).
+    pub fn swapping_note(&self) -> bool {
+        self.pending_target
+            .as_ref()
+            .and_then(|(_, id)| self.scene.node(id))
+            .is_some_and(menu_lists::is_note)
+    }
+
     /// *Narrow to heading...*'s and *Narrow to block...*'s rows (1.15.1):
     /// *Show entire file* first, its note the card's path, then the note's
     /// headings with their level (`H2`) or its blocks in document order,
@@ -1217,7 +1762,18 @@ impl CanvasView {
         self.scene.begin();
         match pick {
             FilePick::Background => self.scene.set_group_background(&id, Some(value)),
-            FilePick::Swap => self.scene.swap_file(&id, value),
+            FilePick::Swap => {
+                self.scene.swap_file(&id, value);
+                // An image is fitted to the box the old one had, its size
+                // read from the header, as one undo step with the swap.
+                let image = (FileKind::from_path(value) == FileKind::Image)
+                    .then_some(self.state.as_ref())
+                    .flatten()
+                    .and_then(|s| image::image_dimensions(s.vault().absolute(value)).ok());
+                if let Some(image) = image {
+                    self.scene.fit_to_image(&id, image);
+                }
+            }
             FilePick::Heading | FilePick::Block => self.scene.set_subpath(&id, subpath.as_deref()),
             FilePick::Note | FilePick::Media => {}
         }
@@ -1542,6 +2098,12 @@ impl CanvasView {
                 if let [id] = self.scene.selection.nodes.as_slice() {
                     self.editing = Some(id.clone());
                     cx.notify();
+                }
+            }
+            "edit-note" => {
+                if let [id] = self.scene.selection.nodes.as_slice() {
+                    let id = id.clone();
+                    self.request_note_edit(&id, None, cx);
                 }
             }
             "convert" => {
@@ -1908,6 +2470,12 @@ impl CanvasView {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus_handle, cx);
+        // A press outside the custom colour's picker shuts it and does
+        // nothing else: the selection stays (observed).
+        if self.custom.is_some() {
+            self.accept_custom(cx);
+            return;
+        }
         // The reader has the canvas now: a later resize keeps their view.
         self.open_fit.settle();
         let local = self.local(event.position);
@@ -1990,6 +2558,24 @@ impl CanvasView {
             let is_text = self.scene.canvas.nodes[ix].kind == NodeType::Text;
             if self.editing.as_deref().is_some_and(|e| e != id) {
                 self.editing = None;
+            }
+            // A press in the note being edited is its editor's.
+            if self
+                .card_editor
+                .as_ref()
+                .is_some_and(|c| c.id == id && c.note.is_some())
+            {
+                return;
+            }
+            // A double click on a Markdown file card opens its note in the
+            // card, the caret where the click lands; read-only, it selects
+            // the card like any press (observed, both).
+            if event.click_count == 2
+                && self.editable()
+                && menu_lists::is_note(&self.scene.canvas.nodes[ix])
+            {
+                self.request_note_edit(&id, Some(event.position), cx);
+                return;
             }
             if event.click_count == 2 && is_text && self.editable() {
                 // The text editing hook: see the field.
@@ -2330,6 +2916,183 @@ impl CanvasView {
         self.scene.set_selection_color(color);
         self.scene.commit();
         self.edited(cx);
+    }
+
+    /// A press on the eighth swatch: the picker, on the selection's own
+    /// custom colour or else on black, as Obsidian's control opens.
+    fn open_custom(&mut self, cx: &mut Context<Self>) {
+        if !self.editable() || self.custom.is_some() {
+            return;
+        }
+        let stored = match self.shared_color() {
+            Some(color @ Color::Hex(_)) => color.to_file(),
+            _ => None,
+        }
+        .unwrap_or_else(|| "#000000".into());
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new("#rrggbb", cx);
+            input.set_text(stored.clone(), cx);
+            input.select_all(cx);
+            input
+        });
+        let subscription = cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
+            InputEvent::Submit => this.accept_custom(cx),
+            InputEvent::Cancel => this.cancel_custom(cx),
+            _ => {}
+        });
+        self.custom = Some(CustomColour {
+            picker: ColourPicker::new(&stored, gpui::black()),
+            input,
+            focus: true,
+            selection: self.scene.selection.clone(),
+            before: self.scene.selection_colors(),
+            _subscription: subscription,
+        });
+        cx.notify();
+    }
+
+    /// The colour every selected object shares, which Obsidian marks
+    /// `is-active` (the default swatch on an uncoloured selection).
+    fn shared_color(&self) -> Option<Color> {
+        let colors = self.scene.selection_colors();
+        let mut colors = colors.iter().map(|(_, c)| Color::parse(c.as_deref()));
+        let first = colors.next()?;
+        colors.all(|c| c == first).then_some(first)
+    }
+
+    /// The picker stands somewhere else: the selection takes the colour at
+    /// once, inside the undo step the release closes.
+    fn custom_picked(&mut self, cx: &mut Context<Self>) {
+        let Some(custom) = &mut self.custom else {
+            return;
+        };
+        if let Some(hex) = custom.picker.take_pick() {
+            custom
+                .input
+                .update(cx, |input, cx| input.set_text(hex.clone(), cx));
+            self.scene.begin();
+            self.scene.set_selection_color(Color::parse(Some(&hex)));
+        }
+        cx.notify();
+    }
+
+    /// The pointer moved with the picker open: whether the picker took it.
+    fn custom_drag(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) -> bool {
+        let Some(custom) = &mut self.custom else {
+            return false;
+        };
+        if event.pressed_button != Some(MouseButton::Left) {
+            // Let go outside the window.
+            self.custom_release(cx);
+            return false;
+        }
+        if !custom.picker.drag_to(event.position) {
+            return false;
+        }
+        self.custom_picked(cx);
+        true
+    }
+
+    /// The button let go: what the drag picked is one undo step, and the
+    /// file is saved as after any other edit.
+    fn custom_release(&mut self, cx: &mut Context<Self>) {
+        let dragged = self.custom.as_mut().and_then(|c| c.picker.drag.take());
+        if dragged.is_some() {
+            self.scene.commit();
+            self.edited(cx);
+        }
+    }
+
+    /// Enter, or a press elsewhere: the picker goes, and the swatches, and
+    /// a hex typed since the last pick is one more.
+    fn accept_custom(&mut self, cx: &mut Context<Self>) {
+        self.custom_release(cx);
+        let Some(custom) = self.custom.take() else {
+            return;
+        };
+        self.palette_open = false;
+        self.refocus = true;
+        let hex = normalize_hex(custom.input.read(cx).text());
+        if !hex.is_empty() && hex != custom.picker.from {
+            self.set_color(Color::parse(Some(&hex)), cx);
+        }
+        cx.notify();
+    }
+
+    /// Escape: every object has the colour it had when the picker opened,
+    /// spelled as it was. Obsidian leaves the control's opening value
+    /// instead, so that a red card picked over and escaped from turns
+    /// black; Scoria does not write a colour nobody chose.
+    fn cancel_custom(&mut self, cx: &mut Context<Self>) {
+        self.custom_release(cx);
+        if let Some(custom) = self.custom.take() {
+            self.refocus = true;
+            self.scene.begin();
+            self.scene.set_colors(&custom.before);
+            self.scene.commit();
+            self.edited(cx);
+        }
+        cx.notify();
+    }
+
+    /// The picker's box: under the swatches, inside the view.
+    fn render_custom(&self, theme: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let custom = self.custom.as_ref()?;
+        let row = self.row_origin.get()? - self.bounds.origin;
+        let (width, height) = CUSTOM_BOX;
+        let (view_w, view_h) = (
+            f32::from(self.bounds.size.width),
+            f32::from(self.bounds.size.height),
+        );
+        let items = menu_lists::floating_row(&self.scene, self.read_only).len();
+        // From the eighth swatch rightwards, as the browser's popup hangs.
+        let right_of_row = f32::from(row.x) + (menu::icon_row_width(items) + PALETTE_WIDTH) / 2.0;
+        let left = (right_of_row - SWATCH - PALETTE_GAP).clamp(0.0, (view_w - width).max(0.0));
+        let below = f32::from(row.y) + menu::icon_row_height() + SWATCH + 4.0 * PALETTE_GAP;
+        let top = below.min(view_h - height).max(0.0);
+        let [square, bar] = custom.picker.controls(
+            "canvas-custom",
+            |this: &mut CanvasView| this.custom.as_mut().map(|c| &mut c.picker),
+            |this, cx| this.custom_picked(cx),
+            cx,
+        );
+        Some(
+            div()
+                .id("canvas-custom-picker")
+                .occlude()
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .w(px(width))
+                .flex()
+                .flex_col()
+                .gap_2()
+                .p_3()
+                .bg(theme.tokens.background_secondary)
+                .border_1()
+                .border_color(theme.tokens.background_modifier_border)
+                .rounded_md()
+                .shadow_lg()
+                .child(square)
+                .child(bar)
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .child(div().flex_1().min_w_0().child(custom.input.clone()))
+                        .child(
+                            div()
+                                .size(px(22.))
+                                .rounded_full()
+                                .bg(custom.picker.hsv.hsla())
+                                .border_1()
+                                .border_color(theme.tokens.background_modifier_border),
+                        ),
+                )
+                .into_any_element(),
+        )
     }
 
     // ---- painting ----
@@ -3207,11 +3970,19 @@ impl CanvasView {
         let width = menu::icon_row_width(items.len());
         let height = menu::icon_row_height();
         let view_w = f32::from(self.bounds.size.width);
+        // The swatches are wider than most rows; both are centred on the
+        // selection, so opening them does not move the row.
+        let palette = self.palette_open && !self.read_only;
+        let across = if palette {
+            width.max(PALETTE_WIDTH)
+        } else {
+            width
+        };
         let left =
-            ((r.x + r.width / 2.0) as f32 - width / 2.0).clamp(0.0, (view_w - width).max(0.0));
+            ((r.x + r.width / 2.0) as f32 - across / 2.0).clamp(0.0, (view_w - across).max(0.0));
         let top = (r.y as f32 - MENU_RISE - height).max(0.0);
         self.row_origin.set(Some(point(
-            self.bounds.origin.x + px(left),
+            self.bounds.origin.x + px(left + (across - width) / 2.0),
             self.bounds.origin.y + px(top),
         )));
         let mut column = div()
@@ -3223,24 +3994,8 @@ impl CanvasView {
             .items_center()
             .gap(px(PALETTE_GAP))
             .child(menu::icon_row("canvas-menu", &items, theme, cx));
-        if self.palette_open && !self.read_only {
-            // The colour every selected object shares, which Obsidian marks
-            // `is-active` (the default swatch on an uncoloured selection).
-            let colors: Vec<Color> = nodes
-                .iter()
-                .filter_map(|id| self.scene.node(id))
-                .map(|n| Color::parse(n.color.as_deref()))
-                .chain(
-                    edges
-                        .iter()
-                        .filter_map(|id| self.scene.edge(id))
-                        .map(|e| Color::parse(e.color.as_deref())),
-                )
-                .collect();
-            let active = colors
-                .first()
-                .copied()
-                .filter(|c| colors.iter().all(|x| x == c));
+        if palette {
+            let active = self.shared_color();
             let swatch = |ix: usize,
                           color: Color,
                           fill_color: Hsla,
@@ -3292,18 +4047,45 @@ impl CanvasView {
                 let c = theme.canvas.preset(n).unwrap_or(theme.canvas.card_border);
                 row = row.child(swatch(n as usize, Color::Preset(n), c, theme, cx));
             }
-            // The eighth, `canvas-color-picker-custom`: a colour of one's
-            // own, which needs a picker Scoria does not have yet. Drawn
-            // hollow and inert.
+            // The eighth, `canvas-color-picker-custom`: the selection's own
+            // colour when it has one that is no preset, a colour wheel when
+            // not. It opens the picker.
+            let own = match active {
+                Some(Color::Hex(v)) => Some(Hsla::from(gpui::rgb(v))),
+                _ => None,
+            };
+            let t = &theme.tokens;
+            let wheel = [
+                t.color_red,
+                t.color_yellow,
+                t.color_green,
+                t.color_blue,
+                t.color_purple,
+            ];
             row = row.child(
                 div()
                     .id("canvas-swatch-custom")
                     .w(px(SWATCH))
                     .h(px(SWATCH))
                     .rounded_full()
+                    .cursor_pointer()
                     .border_2()
-                    .border_color(theme.tokens.text_faint)
-                    .tooltip(menu::tooltip(format!("Custom color\n({})", menu::NOT_YET))),
+                    .border_color(if own.is_some() {
+                        t.text_normal
+                    } else {
+                        t.background_primary
+                    })
+                    .map(|d| match own {
+                        Some(own) => d.bg(own),
+                        None => d.child(
+                            canvas(
+                                |_, _, _| {},
+                                move |b, _, window, _| paint_wheel(b, &wheel, window),
+                            )
+                            .size_full(),
+                        ),
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| this.open_custom(cx))),
             );
             column = column.child(row);
         }
@@ -3349,6 +4131,7 @@ impl CanvasView {
         cx: &mut Context<Self>,
     ) {
         if self.path.as_deref() != Some(path) {
+            self.end_note_session(cx);
             self.editing = None;
             self.drag = None;
             self.hovered = None;
@@ -3403,6 +4186,7 @@ impl CanvasView {
     /// Nothing is on screen: the data goes, so a later load of the same
     /// path reads the file afresh.
     pub fn release(&mut self, cx: &mut Context<Self>) {
+        self.end_note_session(cx);
         self.path = None;
         self.scene = Scene::new(Canvas::default());
         self.saved_text.clear();
@@ -3424,6 +4208,15 @@ impl CanvasView {
         self.scene.is_dirty() && self.error.is_none()
     }
 
+    /// Whether anything here is in no file: the canvas's own edits, or a
+    /// card's edit of its note not yet written, or refused.
+    pub fn holds_unsaved(&self, cx: &App) -> bool {
+        self.is_dirty()
+            || self.note_write(cx).is_some()
+            || !self.closing_notes.is_empty()
+            || self.refused_note.is_some()
+    }
+
     /// The bytes to write, as Obsidian would write them.
     pub fn to_json(&self) -> String {
         self.scene.to_json()
@@ -3438,6 +4231,15 @@ impl CanvasView {
     /// A vault file changed, was renamed or removed: a card showing it is rebuilt.
     pub fn invalidate(&mut self, path: &str, cx: &mut Context<Self>) {
         self.cards.invalidate(path);
+        self.note_file_changed(path, cx);
+        cx.notify();
+    }
+
+    /// Every card is built again as it is next drawn: what draws a code
+    /// block has changed.
+    #[cfg(feature = "plugins")]
+    pub fn redraw_cards(&mut self, cx: &mut Context<Self>) {
+        self.cards.clear();
         cx.notify();
     }
 
@@ -3477,6 +4279,7 @@ impl CanvasView {
             },
             "hovered": self.hovered,
             "editing": self.editing,
+            "editing_note": self.editing_note(),
             "editing_text": self.card_editor.as_ref().map(|c| c.editor.read(cx).text().to_string()),
             "dirty": self.is_dirty(),
             "can_undo": self.scene.can_undo(),
@@ -3523,6 +4326,8 @@ impl CanvasView {
                 LabelTarget::Edge(id) => json!({"edge": id, "text": e.input.read(cx).text()}),
                 LabelTarget::Group(id) => json!({"group": id, "text": e.input.read(cx).text()}),
             }),
+            "palette": self.palette_open,
+            "custom_color": self.custom.as_ref().map(|c| c.picker.hsv.hex()),
             "pending_rect": self.pending_rect.map(|r| [r.x, r.y, r.width, r.height]),
         })
     }
@@ -3536,6 +4341,22 @@ impl Render for CanvasView {
             let handle = edit.input.focus_handle(cx);
             window.focus(&handle, cx);
         }
+        // The picker is for the selection it opened on, under its swatches.
+        if self.custom.as_ref().is_some_and(|c| {
+            !self.palette_open || self.read_only || c.selection != self.scene.selection
+        }) {
+            self.custom_release(cx);
+            self.custom = None;
+            self.refocus = true;
+        }
+        if std::mem::take(&mut self.refocus) {
+            window.focus(&self.focus_handle, cx);
+        }
+        if let Some(custom) = self.custom.as_mut().filter(|c| c.focus) {
+            custom.focus = false;
+            let handle = custom.input.focus_handle(cx);
+            window.focus(&handle, cx);
+        }
         let theme = cx.global::<Theme>().clone();
         let entity = cx.entity();
         let paint_entity = entity.clone();
@@ -3544,6 +4365,7 @@ impl Render for CanvasView {
         let context = self.render_context_menu(&theme, cx);
         let card_menu = (error.is_none()).then(|| self.render_card_menu(&theme, cx));
         let label_edit = self.render_label_edit(&theme);
+        let custom = self.render_custom(&theme, cx);
         div()
             .key_context("CanvasView")
             .track_focus(&self.focus_handle)
@@ -3612,6 +4434,9 @@ impl Render for CanvasView {
                             }
                             let over = hb.is_hovered(window);
                             e.update(cx, |v, cx| {
+                                if v.custom_drag(event, cx) {
+                                    return;
+                                }
                                 if over || v.drag.is_some() {
                                     v.mouse_move(event, cx);
                                 } else if v.hovered.take().is_some() {
@@ -3622,7 +4447,10 @@ impl Render for CanvasView {
                         let e = paint_entity.clone();
                         window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
                             if phase == DispatchPhase::Bubble {
-                                e.update(cx, |v, cx| v.mouse_up(event, cx));
+                                e.update(cx, |v, cx| {
+                                    v.custom_release(cx);
+                                    v.mouse_up(event, cx)
+                                });
                             }
                         });
                         let e = paint_entity.clone();
@@ -3679,11 +4507,47 @@ impl Render for CanvasView {
             .children(label_edit)
             .children(card_menu)
             .child(self.render_controls(&theme, cx))
+            .children(custom)
             .children(context)
     }
 }
 
 // ---- helpers ------------------------------------------------------------------
+
+/// The custom colour's swatch before there is one: `stops` round a disc
+/// from the top clockwise and back to the first, as `conic-gradient` runs
+/// them. gpui has no such gradient, so it is drawn as thin wedges.
+fn paint_wheel(b: Bounds<Pixels>, stops: &[Hsla], window: &mut Window) {
+    const WEDGES: usize = 40;
+    let radius = b.size.width / 2.0;
+    let centre = b.center();
+    let rim = |k: usize| {
+        let a = k as f32 / WEDGES as f32 * std::f32::consts::TAU;
+        point(centre.x + radius * a.sin(), centre.y - radius * a.cos())
+    };
+    for k in 0..WEDGES {
+        let along = (k as f32 + 0.5) / WEDGES as f32 * stops.len() as f32;
+        let (ix, t) = (along as usize, along.fract());
+        let from = stops[ix].to_rgb();
+        let to = stops[(ix + 1) % stops.len()].to_rgb();
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        let color = gpui::Rgba {
+            r: mix(from.r, to.r),
+            g: mix(from.g, to.g),
+            b: mix(from.b, to.b),
+            a: 1.0,
+        };
+        let mut builder = PathBuilder::fill();
+        builder.move_to(centre);
+        builder.line_to(rim(k));
+        // Into the next wedge, which covers it: no seam shows between.
+        builder.line_to(rim(if k + 1 < WEDGES { k + 2 } else { k + 1 }));
+        builder.close();
+        if let Ok(path) = builder.build() {
+            window.paint_path(path, color);
+        }
+    }
+}
 
 /// The top left corner of a card of `size` made at the end of a connector
 /// that left a card's `side` and was dropped at `at`: the new card's facing
@@ -3836,6 +4700,40 @@ fn paint_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every button of the floating row has its icon in the binary, by the
+    /// name it asks for: a missing one draws an empty button.
+    #[test]
+    fn the_floating_rows_icons_are_bundled() {
+        use menu_lists::*;
+        for row in [
+            REMOVE,
+            SET_COLOR,
+            ZOOM,
+            EDIT,
+            EDIT_NOTE,
+            LINE_DIRECTION,
+            REMOVE_LABEL,
+            EDIT_LABEL,
+            CREATE_GROUP,
+            ALIGN,
+            SET_BACKGROUND,
+            EDIT_BACKGROUND,
+        ] {
+            assert!(
+                crate::assets::bundled_icon(row.icon).is_some(),
+                "{}: {}",
+                row.label,
+                row.icon
+            );
+        }
+        // Obsidian's DOM says `lucide-align-start-vertical` and
+        // `lucide-edit`, the older name of `square-pen` (1.15.1).
+        assert_eq!(ALIGN.icon, "align-start-vertical");
+        for edit in [EDIT, EDIT_NOTE, EDIT_LABEL] {
+            assert_eq!(edit.icon, "square-pen");
+        }
+    }
 
     /// The quick settings' *Snap to grid* through the vault's own write
     /// path, as `toggle_snap` runs it: a vault with no `canvas.json` gets

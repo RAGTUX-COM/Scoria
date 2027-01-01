@@ -668,10 +668,14 @@ mod tests {
             match name {
                 "Beta" | "Beta.md" => Some("Beta.md".into()),
                 "Pic.png" => Some("Pic.png".into()),
+                "Bom" => Some("Bom.md".into()),
                 _ => None,
             }
         }
         fn read(&self, path: &str) -> Option<String> {
+            if path == "Bom.md" {
+                return Some("\u{feff}# Bom\n\nUnder bom.\n".to_string());
+            }
             (path == "Beta.md").then(|| {
                 "---\nstatus: draft\n---\n# Beta\n\nFirst.\n\n## Second\n\nUnder second.\n\nA block. ^blk\n\n## Third\n\nLast.\n".to_string()
             })
@@ -686,6 +690,23 @@ mod tests {
             return String::new();
         };
         format!("{blocks:?}")
+    }
+
+    /// A note with a byte order mark previews its first heading as one,
+    /// whole or as the section under it.
+    #[test]
+    fn a_bom_note_previews_its_first_heading() {
+        let opts = BuildOptions::default();
+        for target in ["Bom", "Bom#Bom"] {
+            let (shown, _) = content(&Vault, opts, target, "Alpha.md");
+            let Content::Blocks { blocks } = &shown else {
+                panic!("{target}")
+            };
+            assert!(
+                matches!(&blocks[0], RBlock::Heading { plain, .. } if plain == "Bom"),
+                "{target}: {blocks:?}"
+            );
+        }
     }
 
     #[test]

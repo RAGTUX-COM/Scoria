@@ -349,7 +349,8 @@ impl BasesView {
             return;
         };
         let value = column.key.clone().unwrap_or_default();
-        self.set_property(&drag.path, &key, &value, cx);
+        let absent = self.property_type_of(&key);
+        self.set_property(&drag.path, &key, &value, absent, cx);
         cx.notify();
     }
 

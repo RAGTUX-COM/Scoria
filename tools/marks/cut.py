@@ -7,7 +7,7 @@ and four single-colour cuts, two shaded studies, and the wordmark. This writes o
 mark into `docs/img/marks/`, and six lockups that set the wordmark beside a mark the way the
 sheet does. Run it when the sheet changes:
 
-    just marks                         # or, without just:
+    jig marks                          # or, without jig:
     tools/marks/cut.py [sheet.pdf]
 
 Inkscape imports the PDF (its own importer, not poppler's, which keeps the fills as `#rrggbb`

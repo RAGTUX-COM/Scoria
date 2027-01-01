@@ -4,7 +4,7 @@
 # of mixed use in both apps" (docs/scoria/Development.md, [[#Writer (phase 3)]]).
 #
 # The harness half -- every path from a keystroke to a file's bytes -- is
-# `just roundtrip`. This script is the other half: the baseline snapshots and
+# `jig roundtrip`. This script is the other half: the baseline snapshots and
 # the diffs that make a week of real use measurable rather than remembered.
 # A snapshot is a copy, not a list of hashes, because a hash says a file moved
 # and the next question is always *which bytes*.
@@ -128,7 +128,7 @@ NOTE
     fi
 
     rule "next"
-    echo "attribute anything above, then: just gate-baseline"
+    echo "attribute anything above, then: jig gate-baseline"
 }
 
 cmd_status() {

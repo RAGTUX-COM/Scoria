@@ -8,9 +8,16 @@ Scoria answers, so the clip must not hide a slow answer behind a wait_idle."""
 import json, os, signal, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ctl import Ctl
+import platform_rec as plat
 
 ROOT = os.environ.get("SCORIA_REC_WORK", os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = "HEADLESS-1"
+
+
+def clock():
+    # On macOS the host clock ScreenCaptureKit stamps its frames with (mach_absolute_time), so the
+    # log and the film share one time line.
+    return time.clock_gettime(time.CLOCK_UPTIME_RAW) if plat.MAC else time.monotonic()
 
 
 def ease(t):
@@ -31,6 +38,15 @@ class Live:
 
     # --- the film ------------------------------------------------------
     def start(self):
+        if plat.MAC:
+            plat.front(self.c)
+            # scap films only what changes and stamps every frame with the host clock; it says
+            # where its first frame falls (p0), and compose_live.py lines the log up from that.
+            self.proc = plat.film(os.path.join(self.dir, "raw.mov"))
+            time.sleep(0.5)
+            self.t0 = clock()
+            time.sleep(1.0)
+            return
         raw = os.path.join(self.dir, "raw.mkv")
         if os.path.exists(raw): os.remove(raw)
         self.proc = subprocess.Popen(
@@ -46,6 +62,15 @@ class Live:
         time.sleep(tail)
         self.ev("end")
         time.sleep(0.3)
+        if plat.MAC:
+            out, _ = self.proc.communicate(timeout=60)     # closes stdin: scap stops filming
+            if not self.c.call("window")["active"]:
+                raise RuntimeError("Scoria's window lost focus during the film: its title bar buttons went grey")
+            p0 = json.loads(out.strip().splitlines()[-1])["p0"]
+            json.dump({"win": self.win, "events": self.events, "t0": self.t0, "p0": p0},
+                      open(os.path.join(self.dir, "events.json"), "w"))
+            print(f"{len(self.events)} events, {self.now():.1f} s in {self.dir}")
+            return
         self.proc.send_signal(signal.SIGINT)
         for i in range(100):
             # wf-recorder leaves on the frame after the signal, and a still window sends none:
@@ -59,7 +84,7 @@ class Live:
         print(f"{len(self.events)} events, {self.now():.1f} s in {self.dir}")
 
     def now(self):
-        return time.monotonic() - self.t0 if self.t0 else 0.0
+        return clock() - self.t0 if self.t0 else 0.0
 
     def ev(self, kind, **kw):
         if self.t0 is not None:
@@ -83,11 +108,13 @@ class Live:
 
     def place(self, x, y, w, h):
         self.win = [x, y, w, h]
+        if plat.MAC: plat.place(x, y, w, h); time.sleep(0.3); return
         self.sway(f'[app_id="scoria"] resize set {w} {h}, move position {x} {y}')
 
     def snap(self, name):
         """A still of the output, for working out coordinates while writing a clip."""
         path = os.path.join(self.dir, name + ".png")
+        if plat.MAC: plat.shot(path); return path
         subprocess.run(["grim", "-o", OUTPUT, path], check=True)
         return path
 
@@ -159,16 +186,27 @@ class Live:
         time.sleep(after)
 
     def resize(self, w, h, dur=0.9, after=0.3):
-        """Resizes the window by its bottom-right corner, the pointer riding on it."""
+        """Resizes the window by its bottom-right corner, the pointer riding on it. Each step
+        is taken where the clock says the gesture is, so it lasts `dur` however long one takes."""
         x, y, w0, h0 = self.win
-        n = max(2, int(dur * 60))
+        if plat.MAC:
+            o = plat.origin()
+            sizer = subprocess.Popen([plat.SCAP, "sizes", plat.PID], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.ev("ptr", x=x + w0 - 2, y=y + h0 - 2, down=True, shape="resize")
-        for i in range(1, n + 1):
-            t = ease(i / n)
+        start = time.monotonic()
+        while True:
+            k = min(1.0, (time.monotonic() - start) / dur)
+            t = ease(k)
             wi, hi = round(w0 + (w - w0) * t), round(h0 + (h - h0) * t)
-            self.sway(f'[app_id="scoria"] resize set {wi} {hi}, move position {x} {y}')
+            if plat.MAC:
+                sizer.stdin.write(f"{o[0] + x} {o[1] + y} {wi} {hi}\n"); sizer.stdin.flush(); sizer.stdout.readline()
+            else:
+                self.sway(f'[app_id="scoria"] resize set {wi} {hi}, move position {x} {y}')
             self.ev("ptr", x=x + wi - 2, y=y + hi - 2, down=True, shape="resize")
-            time.sleep(dur / n)
+            if k >= 1.0: break
+            time.sleep(1 / 60)
+        if plat.MAC:
+            sizer.stdin.close(); sizer.wait()
         self.win = [x, y, w, h]
         self.px, self.py = w - 2, h - 2
         self.ev("ptr", x=x + w - 2, y=y + h - 2, down=False, shape="resize")

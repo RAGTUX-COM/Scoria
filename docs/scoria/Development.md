@@ -71,7 +71,7 @@ Preview and Source mode, Ctrl+F and Ctrl+H find and replace in the note,
 Ctrl+Alt+Left and Right walk the tab's history,
 Ctrl+O opens the quick switcher, Ctrl+Shift+F the Search tab, Ctrl+G the
 graph (again to return), Ctrl+, opens Settings, Ctrl+S saves (edits also save
-on their own two seconds after the last keystroke), Ctrl+N creates a note,
+on their own two seconds after the first unsaved one), Ctrl+N creates a note,
 F2 renames the open one, Ctrl+Q quits. A note opens in the vault's
 `defaultViewMode` (editing unless it says `preview`). Every shortcut except
 Ctrl+Q is an Obsidian command bound from its default hotkey, so the vault's
@@ -91,6 +91,23 @@ the branch's upstream, then pushes. Git uses the existing repository configurati
 and credentials. Add files such as local workspace state to `.gitignore` before
 using Commit all changes if they belong only on the current machine.
 
+**Git runs only where it is allowed on this machine.** Git runs programs that a repository's own
+files name (hooks, filters, the ssh command, credential helpers), and a vault received from
+somebody can bring all of that. So the first Git command in a vault asks, and auto-sync does not
+start before the answer: a vault that is set to it opens with a notice instead. **Git: Allow Git in
+this vault...** asks without running anything, and **Git: Stop allowing Git in this vault** takes
+the answer back. The answer is per machine and folder, never in the vault; the rules are in
+[[Specification#Vault Git (Scoria's own)]].
+
+A folder in the vault that holds something named `.git` (a clone among the notes, a submodule) is
+left out as a whole: Commit all changes and Commit and sync name it in their notice and record
+neither a new commit of it nor edits to files in it, tracked before or not, and Git runs nothing in
+it. Commit those from a terminal, or add the folder to `.gitignore` to have it no longer named.
+Pull and sync refuse a merge where both sides moved such a repository. Git 2.27 or later is needed.
+
+A new `std::process::Command::new` fails CI's clippy (`clippy.toml`): each known one carries an
+`allow` with its reason. Git is started by `scoria_git` alone, with a `Permit`.
+
 Enable periodic commit and sync in a vault's local repository config and reopen
 the vault to apply the setting:
 
@@ -98,8 +115,13 @@ the vault to apply the setting:
 git config --local scoria.autoSyncMinutes 15
 ```
 
-Set the interval to `0` and reopen the vault to disable it. Pull can merge divergent
-branches. If a merge conflicts, resolve it with Git before running sync again.
+Set the interval to `0` and reopen the vault to disable it. Scoria reads the setting itself, without
+running Git. Pull can merge divergent
+branches. If a merge conflicts, nothing is pushed and the notice names the first three files in
+conflict. Resolve them and commit in a terminal, or undo the merge there with `git merge --abort`,
+before running sync again. (Until 2026-12-27 the notice gave no reason: Git tells of conflicts on
+its standard output, and only the standard error was shown. Any other failure that Git tells of
+there alone is now shown from there.)
 
 ## Releases
 
@@ -167,7 +189,99 @@ hold more than 200 colors. Windows draws with WARP and macOS with the runner's v
 this catches a crash on start, not a fault on real hardware. Run it locally with
 `tools/ci/launch-check.sh target/release/scoria` (on NixOS inside `nix-shell`, with `xvfb`,
 `openbox`, `xwd` and `imagemagick` on the path, or `SCORIA_LAUNCH_DISPLAY=native` to use your own
-display).
+display); `jig launch-check` builds the debug app and runs it.
+
+The same script then runs `crates/scoria-control/examples/smoke_check.rs` (2026-12-25), which is
+the only automated check of what the app crate does with a key or with another program's write:
+that crate has no gpui test harness, and Ctrl+Q saving nothing shipped in every release until it
+was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app fifteen more
+times (fourteen on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
+reads the files from the disk itself:
+
+| Check (`--only`) | Driven | Has to hold |
+| --- | --- | --- |
+| `quit-note` | a new tab, a note opened in it, `type`, and the quit key through `keys` at once | after the exit the note holds the typing and `workspace.json` names the note |
+| `outside-change` | `type` on the first line, `write_file` changing the last | the merge notice, and the file holds both lines once the autosave has run |
+| | `type` on the first line again, `write_file` changing the first | `state.kept` lists the note as `changed`, the conflict notice, the file is the written bytes |
+| | the note's folder made read-only, the quit key | the "Do that again to lose them" notice, the process still there and answering, the file as written |
+| | the folder writable again, `notice_action` `copy`, `quit` | `Shared 1.md` holds the edits, exit 0, the file still as written |
+| `quit-canvas` | Select all, Right, and the quit key at once | after the exit the card's `x` in the file is right of where it was |
+| `term-note` (Unix) | as `quit-note`, with SIGTERM sent to the process in place of the key | exit 0, the note holds the typing and `workspace.json` names the note |
+| `config-outside` | `app.json` rewritten by the check itself, then `editor:toggle-readable-line-length` at once | the file is the other program's keys in their order with the one key changed, byte for byte |
+| | `bookmarks.json` rewritten with one bookmark, then `bookmarks:bookmark-current-view` and Enter | both bookmarks, the outside one first with its unknown keys |
+| | `hotkeys.json` rewritten with a binding for Toggle bold | `list_commands` gives the command that hotkey, without a restart |
+| | the config folder listed at the end | no `*.scoria-tmp` left by the writes above, each a temporary file renamed over its target |
+| `rename-typed` | `type`, then `workspace:edit-file-title` answered at once | the note open under its new name, saved, the file there holds the typing, no file at the old name and no copy |
+| | `type`, then `file-explorer:move-file` answered at once | the same in the folder it moved to |
+| | `type`, then the folder above it renamed in the Files view (Up to its row, F2, the name, Enter) | the same under the renamed folder, the old folder gone; after `quit` still so |
+| `delete-typed` | `trashOption` `local` and `promptDelete` off, `type`, `app:delete-file` at once | `.trash/` holds the note with the typing, no file left at its name, nothing in `kept` |
+| `pane-deleted` | a note in the right of two panes, the left one active, the note deleted by the check itself, then a mouse down and up low in the right pane | the process still there and answering, and the right pane's group active (the click landed); this click once panicked in `TextBuffer::line_range` |
+| `rename-kept-canvas` | a card nudged, `write_file` changing the canvas, `workspace:edit-file-title` to `Plan` | `state.kept` names `Plan.canvas` and the canvas is still unsaved, no `Board.canvas`, the file the written bytes; `notice_action` `copy` writes `Plan 1.canvas` with the nudged card |
+| `save-failed` | the note made read-only, `type` | `state.kept` lists it as `save-failed` with both buttons once the autosave fails, the file as it was |
+| | the folder made read-only too, the quit key twice in one `keys` | the "Do that again to lose them" notice and the process still there |
+| | both writable again | the note holds the typing by itself and counts as saved; `quit` writes no copy |
+| `pane-reload` | `Alpha.md` in the left pane, `Beta.md` in the right, `alwaysUpdateLinks` on; F2, `Delta`, Enter in the right pane | `Alpha.md` holds `[[Delta]]`, and so does the left group's editor (`groups.items[].editor`) before any click |
+| | `editor:focus-left`, Ctrl+End, `type` under the rewritten line (where a stale pane met a conflict and a refused save) | the file is the rewritten link with the typing under it, nothing in `kept`, no notice naming another program or saying "modified externally" |
+| | `editor:focus-right`, a line appended to `Alpha.md` by the check itself | the left group's editor holds the line, clean, and the file is as written |
+| `restricted-mode` | a vault that arrives with the test guest in it and enabled | the Restricted mode notice, no command of the plugin's, `state.vault.restricted_mode` true |
+| | Settings from the keyboard: "Exit Restricted mode", Enter on the question (Cancel), then again with Tab first | nothing changed by Cancel; then the command is there and the enabled list is the bytes it was |
+| | started again; "Turn on", then off once more | the command is there from the start, gone at once with "Turn on" |
+| | the vault copied beside itself and the copy opened | the notice again and no command, though the first vault is allowed |
+| `git-consent` | a vault that arrives with a `.git` folder asking for auto-sync and naming a hook and a file system monitor in the vault | the notice, `state.vault.git_allowed` false and `git_auto_sync` `waiting` |
+| | `scoria-git:commit`, Enter on the question (Cancel) | as before, and no program of the vault's ran |
+| | again with Tab and Enter in one `keys` | the question still open, the keyboard on Allow, nothing run |
+| | Enter once it takes an answer | the commit made, its hook run, `git_auto_sync` `on`, the notice gone |
+| | `scoria-git:withdraw`, `scoria-git:commit` | `waiting` again, and the question again |
+
+The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,
+as the app binds it. Nothing waits a fixed time: each wait asks `state` or reads the file every
+25 ms for up to 30 s and fails with what was there instead (the notices, `kept`, the file's
+bytes). The read-only folder is tried, not assumed: after `chmod 555` (on Windows an `icacls`
+entry denying everyone the right to add a file, since a folder's read-only attribute stops
+nothing there) the check creates a file in it, and where that works (root, or a Windows runner
+where the entry did not take) the refused quit is skipped with a `SKIPPED` line and the rest
+runs. A merge is not taken in until a second after the other program's write and the autosave
+runs two seconds after the first key, so `outside-change` cannot take under some two and a half
+seconds; the three together took 3.7 s on the debug build under Xvfb and lavapipe here. With the
+`cx.defer` of the Quit handler taken out again, all three fail: the note's bytes without the
+typing and no `workspace.json`, the app gone with exit 0 where the refusal was to be, and the
+card at `x` 0.
+
+The five checks after `config-outside` came on 2026-12-26 for behaviours that had been driven only.
+Each was shown to fail with what it guards taken out of a local build: `delete-typed` without
+`save_before_delete` (the trashed note held the old bytes), `rename-kept-canvas` without
+`kept_renamed` (`kept` emptied and the renamed file loaded in place of the nudge), `save-failed`
+without `save_failed`'s record (no `kept` entry) and with `gives_way` ignoring `REFUSED_FOR` (the app
+went at the second press), `rename-typed` without the `flush_save` before a rename and the editors'
+`set_name` after it (`Renamed.md` without the typing and a `Typed 1.md` beside it; without `set_name` alone it passed,
+the flush having put the typing on disk first), and `pane-deleted` with neither the emptying of
+another group's editor on a deleted note nor `hit_row`'s line check (the panic; without the line
+check alone it passed, the pane being empty by then, so the check fails only when both go). All
+ten took 12.4 to 17.1 s in five runs in a row on the debug build here (the five before them 6.0 to
+8.6 s of that), and 25.6 and 34.7 s with a release build of the app running beside them.
+
+**The app's tests and lint.** The library job tests and lints every crate but the app
+(`--exclude scoria`), since only the app job installs what gpui builds against. After the launch
+the app job therefore runs `cargo test -p scoria --locked` and
+`cargo clippy -p scoria --all-targets --locked`, under the workflow's `-D warnings`, on the Linux
+and Windows runners (since 2026-12-25; before it no job ran the app crate's tests). They are
+steps of that job, not a job of their own, so they fall under the required "App build and launch"
+checks and reuse the dependencies it has just built: a separate job would build gpui a second
+time for the same wall time and keep another cache of over a gigabyte per runner, in a repository
+already past GitHub's ten-gigabyte cache limit. macOS is left out for now: its runners are the
+scarce ones and its jobs the ones cancelled for capacity, and the tests have not been run there.
+None of the tests opens a window, reads the clipboard or reaches the network. `jig ci` runs the
+same cargo steps as the library job and these, without the launch.
+
+**The build without plugins.** `crates/scoria` has one cargo feature, `plugins`, on by default: it
+pulls in `scoria-plugin` (the wasmtime host) and gates it out of the app in some seventy places.
+The other jobs all build with it on, so `ci.yml` has a third job, "App without plugins", that runs
+`cargo clippy -p scoria --no-default-features --all-targets --locked` on the Linux runner alone,
+under the workflow's `-D warnings`: it fails on a gate that no longer compiles and on code only
+the host used. It checks and links nothing: the app job runs the app crate's own tests with the
+feature on, and no CI job runs them without it. `jig clippy-no-plugins` is the same lint with the
+warnings denied by `-- -D warnings`, and `cargo test -p scoria --no-default-features --locked`
+runs the tests.
 
 **Signing, when the certificates exist** (issue #55). macOS: `tools/macos-app/sign.sh` signs
 `Scoria.app` with the hardened runtime and `tools/macos-app/entitlements.plist`, notarizes it
@@ -410,7 +524,7 @@ browse their real vault with no missing content. Passed 2026-10-16, see
 | Quick switcher | done: fuzzy over names, aliases and paths, recent files first, unresolved targets shown as not created; Enter on one creates the note |
 | Graph | done: global and local graphs, filters, color groups, forces and display settings from `graph.json`; zoom, pan, drag, hover, click opens |
 | Command palette | done: Obsidian's command names and hotkeys, pinned commands from `command-palette.json`, this session's recent commands first; lists only the commands Scoria can run |
-| Settings, read-only | done: General, Appearance, Interface, Editor, Files and links, Hotkeys, Core plugins, Community plugins and the Quick switcher and Command palette plugin tabs, every value from `.obsidian/`; nothing is written |
+| Settings, read-only | done: General, Appearance, Interface, Editor, Files and links, Hotkeys, Core plugins, Community plugins and the Quick switcher and Command palette plugin tabs, every value from `.obsidian/`; nothing was written in this phase (the tabs write since phase 3, and the Command palette tab adds, removes and reorders its pinned commands since 2026-12-25, see [[Specification#Observed pinned commands in Settings, Obsidian 1.15.1]] and [[#Pinned commands in Settings, 2026-12-25]]) |
 
 ## Writer (phase 3)
 
@@ -461,7 +575,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Bases: the rest of the view | done: the cards, list and kanban layouts, the toolbar's six panels, editing through the table, the five `bases:*` commands beyond `new-file`, and an embedded `![[x.base]]`, see [[#Bases: the rest of the view, 2026-10-25]]; the toolbar and panels rebuilt to the 2026-11-01 record, see [[#The Bases toolbar and its panels, 2026-11-01]]; the embed as the live view and the leaf's chrome, see [[#The embedded base and the base leaf's chrome, 2026-11-01]]; the header, summaries, cells and keyboard, see [[#The column header, summaries, cells and the table keyboard, 2026-11-01]]; the kanban's drags and menus, see [[#The kanban board, 2026-11-02]] |
 | PDF | done: a `.pdf` opens in a viewer with Obsidian's toolbar, sidebar and find bar, `![[x.pdf]]` embeds and canvas file cards draw the same viewer, see [[#PDF view, 2026-10-26]]; text selection and its copies, `#selection=` links, two-page spreads, Adapt to theme and the password prompt landed 2026-11-15, see [[#PDF selection, spreads, themes and passwords, 2026-11-15]] |
 | Math | done: `$x$` and `$$x$$` typeset on a KaTeX-compatible engine and painted natively in reading view, Live Preview and the math block widget, see [[#Math, 2026-10-26]]; MathJax-only syntax shows as source in red |
-| The themes subset, URI and CLI | the URI landed 2026-11-02 (see [[#Four small entries and a URI, 2026-11-02]]); the theme registry, the CSS loader, the Appearance tab's pickers and syntax highlighting all landed 2026-11-02, and the Bases, canvas, graph and PDF chrome was repointed to its own tokens 2026-11-04, see [[#The theme registry, 2026-11-02]], [[#The plugin chrome repointed, 2026-11-04]], [[#The Appearance tab's pickers, 2026-11-02]], [[#Syntax highlighting, 2026-11-02]] and [[Theming#Progress]] — the subset is done, and highlighting was widened to 85 languages on 2026-11-04, see [[#Syntax highlighting breadth, 2026-11-04]]; the command line and the desktop entry landed 2026-11-02, see [[#The command line, 2026-11-02]]; the rest of the Appearance tab — the three font pages, "Quick font size adjustment" and "Custom app icon" — landed 2026-11-04, see [[#The font pages, quick font size and the app icon, 2026-11-04]] |
+| The themes subset, URI and CLI | the URI landed 2026-11-02 (see [[#Four small entries and a URI, 2026-11-02]]); the theme registry, the CSS loader, the Appearance tab's pickers and syntax highlighting all landed 2026-11-02, and the Bases, canvas, graph and PDF chrome was repointed to its own tokens 2026-11-04, see [[#The theme registry, 2026-11-02]], [[#The plugin chrome repointed, 2026-11-04]], [[#The Appearance tab's pickers, 2026-11-02]], [[#Syntax highlighting, 2026-11-02]] and [[Theming#Progress]] — the subset is done, and highlighting was widened to 85 languages on 2026-11-04, to 171 on 2026-12-24 and to 184 with the templating hooks the same day, see [[#Syntax highlighting breadth, 2026-11-04]], [[#Syntax highlighting's long tail, 2026-12-24]] and [[#The templating hooks and the flair names, 2026-12-24]]; the command line and the desktop entry landed 2026-11-02, see [[#The command line, 2026-11-02]]; the rest of the Appearance tab — the three font pages, "Quick font size adjustment" and "Custom app icon" — landed 2026-11-04, see [[#The font pages, quick font size and the app icon, 2026-11-04]] |
 | Page preview | probed 2026-11-11 on macOS, see [[Specification#Observed page preview, Obsidian 1.15.0]] and [[#Page preview, the probe, 2026-11-11]]; step 1 landed the same day — the popover over links in the reading view and both editing modes, see [[#Page preview, step 1, 2026-11-11]]; step 2 the same day — the tab header and the Files, Bookmarks, Backlinks, Outgoing links and Outline rows, see [[#Page preview, step 2, 2026-11-11]]; step 3 the same day — nested popovers and the click that makes one an editor, see [[#Page preview, step 3, 2026-11-11]]; step 4 the same day — the Bases and Graph sources, the second-link timing and "Click to create", from a second probe pass, see [[#Page preview, step 4, 2026-11-11]] — done; the "Properties view" source followed with the editable File properties pane, see [[#The File properties pane, 2026-11-16]] |
 | The File properties pane | done 2026-11-16: edited through Live Preview's property editor, closable from its tab's menu and with Mod+W, Add alias from Source mode lands in it, its links preview, see [[#The File properties pane, 2026-11-16]] and [[Specification#Observed File properties pane, Obsidian 1.15.1 (installer build 1.13.7)]] |
 | Mermaid diagrams | done 2026-11-15: laid out by limu (a Rust port of Pele, the renderer Obsidian bundles) and painted natively in the reading view, Live Preview, embeds, hover previews and Export to PDF, see [[#Mermaid diagrams, 2026-11-15]] and [[Specification#Observed Mermaid diagrams, Obsidian 1.15.1]] |
@@ -470,7 +584,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Paste and drop | done 2026-11-15: pasted HTML as Markdown, clipboard images and files saved as attachments, files dropped from a file manager, see [[#Paste and drop, 2026-11-15]] and [[Specification#Observed HTML paste and file drops, Obsidian 1.15.0]] |
 | Spellcheck | done 2026-11-15: probed in a headless sway, then `scoria-spell` (spellbook, a bundled `en-US`), squiggles in both editing modes, the corrections and "Add to dictionary" in the editor menu, the custom dictionary page and the languages row, see [[#Spellcheck, 2026-11-15]] and [[Specification#Observed spellcheck, Obsidian 1.15.0 (installer build 1.13.7)]] |
 | Excluded files | done 2026-11-16: `userIgnoreFilters` matched as Obsidian 1.15.1 does and applied to search, the graph, unlinked mentions, the switcher, link autocompletion, the Tags pane and Bases; the Settings row edits it, see [[#Excluded files, 2026-11-16]] and [[Specification#Observed Excluded files, Obsidian 1.15.1]] |
-| Some HTML in notes | 2026-11-15: `<sup>`, `<sub>`, `<small>` and `<big>` at their size and baseline, an inline `style`'s colour, background, weight, slant and line, and a raw table's `colspan`, `rowspan` and `<caption>`, see [[#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]] |
+| Some HTML in notes | 2026-11-15: `<sup>`, `<sub>`, `<small>` and `<big>` at their size and baseline, an inline `style`'s colour, background, weight, slant and line, and a raw table's `colspan`, `rowspan` and `<caption>`, see [[#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]]; 2026-12-24: `<samp>` and `<tt>` monospace, `<var>` italic, `<kbd>` and HTML `<code>` at the code size, and `var(--…)` colours read from the theme, see [[#Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24]]; 2026-12-24: the reading view drops an inline `<script>` or `<style>` with its content and unwraps an unknown tag, as the sanitizer does, see [[#The reading view's HTML sanitizer, 2026-12-24]] |
 | Settings rows and small gaps | done 2026-11-16: Show tab title bar and Always focus new tabs acted on, Ctrl+Enter in an extraction prompt, File recovery's View and Clear, and a file picker for the template rows, see [[#Tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the template picker, 2026-11-16]] and [[Specification#Observed tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the file picker, Obsidian 1.15.0]] |
 | Bases cell ranges and the Search result menu | done 2026-11-16: ranges by Shift and Ctrl+A, copied as tab-separated text, pasted over and emptied; a file row's and a match line's right-click menus, see [[#Bases cell selection and the Search result menu, 2026-11-16]], [[Specification#Observed Bases cell selection, Obsidian 1.15.1]] and [[Specification#Observed Search result menus, Obsidian 1.15.1]] |
 | Bases cell undo | done 2026-11-16: Ctrl+Z and Ctrl+Shift+Z over a paste, a Delete, a typed cell and a checkbox, one step per action, the selection put back, an open note's history taking the writes; see [[#Bases cell undo, 2026-11-16]] and [[Specification#Observed Bases cell undo, Obsidian 1.15.1]] |
@@ -479,9 +593,2680 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | The local graph pane | done 2026-11-22: `graph:open-local` splits the main area with a `localgraph` tab linked to the note's tab (the leaves' `group`), as Obsidian 1.15.1 does, following that tab's file; a right-dock `localgraph` leaf from `workspace.json` follows the active file; both keep their Depth, direction toggles and every other setting in the leaf in Obsidian's bytes, see [[#Local graph pane, 2026-11-22]] and [[Specification#Observed local graph pane, Obsidian 1.15.1]] |
 | A full path in the template pickers | done 2026-11-22: a query is fuzzy-matched against the whole path, `.md` included and case ignored, and only the shown part is highlighted, as Obsidian 1.15.0's template pickers do; Merge file and the quick switcher keep their own matchers, see [[#A full path in the template file pickers, 2026-11-22]] and [[Specification#Observed a full path typed into the file pickers, Obsidian 1.15.0]] |
 | Add alias in reading view | done 2026-11-22: `markdown:add-alias` runs in reading view, typing into the reading view's own properties block when properties are visible and into the File properties pane otherwise, written on Enter or blur, see [[#Add alias in reading view, 2026-11-22]] and [[Specification#Observed Add alias in reading view, Obsidian 1.15.0 (installer build 1.13.7)]] |
+| Properties in reading view | done 2026-12-24: the reading view's block is Live Preview's widget, keys, values, the type menu, pills, checkboxes and Add property edited through the editor holding the note in Live Preview's bytes, see [[#Properties edited in reading view, 2026-12-24]] and [[Specification#Observed properties-in-reading-view behavior, Obsidian 1.14.4]] |
 | Copy path's submenu | done 2026-11-22: as Obsidian URL, from vault folder and from system root, with their notices, on Search results, the Files view (two rows on a folder), the tab and view headers, a wikilink's editor menu, Backlinks rows and reading-view links; a Bases row keeps the flat row, see [[#Copy path's submenu on every file menu, 2026-11-22]] |
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
+| Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed four times; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; since 2026-12-25 the command palette, the quick switcher, the choosers and the editor's suggestion popup are list boxes of options, the highlighted row the focus wherever a field drives the list, the tab headers are tab lists of tabs with the active one selected, the prompts, the open-link question, Settings and the palettes are modal dialogs, and a notice is announced as a polite live region, and (third pass, 2026-12-25) the nine remaining titled modals are dialogs and the Files header, the view header, the sidebar toggles and "Clear search" are named buttons, and (fourth pass, 2026-12-25) Settings' sections are a tab list and every setting row's control, there and in the modals, is a switch, a combo box, a slider, a field or a button named by its row, which Obsidian's are not; the note is still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the lists, the tabs, the modals and the notices, 2026-12-25]], [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
+
+### Image embeds in headings, cells and callout titles, 2026-12-24
+
+GitHub issue #57's last unmeasured cases: an image embed in a heading, a table cell and a
+callout's title. Scoria had drawn the picture there since 2026-12-11, on the strength of the
+corpus's `<p>` rather than a measurement. The truth on `main` first, as tests over the reading
+model, Live Preview's widgets and a heading's Live Preview line: `![[pic.png]]`,
+`![[pic.png|100]]`, `![alt](pic.png)` and `![](https://…)` were already each the picture, at
+its own or hinted size, in every one of the three places and in both views, and a heading that
+is only a picture was the picture.
+
+**The probe.** `tools/obsidian-probe/embeds-headings-cells.mjs` on Obsidian 1.15.1 (the window
+title at the start and the end of the run) in a private headless sway with its own data folder
+(`updateDisabled`), raw results in `results/2026-12-24-embeds-headings-cells.json`, see
+[[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]].
+Obsidian agrees with Scoria everywhere but one place: the reading view, the table widget and the
+callout widget stand the picture's foot on the text's baseline, and a cell's `\|100` is the
+sized picture while an unescaped `|` cuts the cell, as Scoria's parser does. But in a Live
+Preview **line** -- a heading's and a paragraph's alike -- the picture is `vertical-align:
+bottom`: its foot is on the line's foot, the text's baseline the room under a baseline above it,
+and the line exactly as tall as the picture (60 for a 60 px picture in a 24 px line, a 10 px one
+leaving the line 24). Scoria stood it on the baseline and grew the line by that room too (66).
+
+**The change.** `shape_display` grows a line with pictures to the tallest picture's height
+(`picture_lift`), and the paint stands every picture on the row's foot, as the missing-image
+box already stood. Held by `a_live_preview_line_is_as_tall_as_its_tallest_picture`, with
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles` and
+`a_heading_line_draws_every_image_spelling` pinning what was already right.
+
+**Checked in the app**, a debug build on the probe's fixture vault in a private headless sway,
+screenshots by grim: in Live Preview the paragraph's, the headings' and the 20 x 10 picture's
+feet on the line's foot with the words standing a little above it, the table's pictures on the
+baseline; in the reading view every picture's foot on the baseline. The remote image was not
+served during that run, and the callouts were below the fold of both screenshots. **Not
+checked**: Windows and macOS; a note embed in a heading or a cell (still the link to it, not
+probed); Live Preview still grows every wrapped row of a line with a picture, where Obsidian
+grows only the row it is on.
+
+### The round-trip harness over every vault here, 2026-12-24
+
+GitHub issue #4 asks for the Writer harness over more real vaults. It ran, release build, over
+a throwaway copy of each in a temporary folder (the folders themselves were only read), on
+every vault on this machine:
+
+| Vault | Notes | Canvases | Bases | `.obsidian` files | Result |
+| --- | --- | --- | --- | --- | --- |
+| `docs/scoria-demo` | 28 | 1 | 2 | 4 | 25 passed |
+| `docs/scoria` | 12 | 0 | 0 | 5 | 25 passed, 36 s |
+| the corpus vault | 1009 | 0 | 0 | 4 | 25 passed |
+| a private vault | 60 | 3 | 2 | 17 | 25 passed |
+| its newest gate snapshot | 60 | 3 | 2 | 16 | 25 passed |
+| a private vault | 120 | 3 | 2 | 1 (`workspace.json`) | 25 passed |
+| a private vault | 3756 | 60 | 35 | 1 (empty) | 8 failed, then 1 |
+
+The two larger private folders hold far more than notes, so their copies took only what the
+harness reads: `.md`, `.canvas`, `.base` and the top of `.obsidian`. The 60-note vault is the
+first to bring a `command-palette.json`, and it round-trips. The 3756-note one is mostly files
+no person wrote as notes (READMEs, generated test inputs, this repository's own fixtures among
+them), which is what made it worth running: it has the shapes a curated vault does not.
+
+**One real byte loss.** A lone `\r` right before a CRLF ending, in a file whose endings are
+mostly LF (`line\r\r\n`), lost its `\r` on the first save after an edit: `FileText::parse` takes
+the ending's `\r` and leaves the line's, so the text holds `line\r\n`, and an LF join wrote
+exactly that, which reads back as the ending. `FileText::join` now writes such a line with its
+CRLF (`line\r\r\n`), the only spelling that keeps the line's `\r`; every other line still takes
+the dominant ending. Held by `a_lone_carriage_return_survives_an_edited_save` and two fixture
+notes, `Lone cr.md` and `Cr before crlf.md`. A lone `\r` stays a character of its line in
+Scoria, where CodeMirror's default splitting would make it a line break; the bytes are what the
+gate holds, and they are kept either way.
+
+**One write that could never happen.** A zero-byte config file (that vault's
+`core-plugins.json`) was invalid JSON to `Vault::read_config`, so it read as defaults, and
+`write_config` refused it as unparseable, so no Core plugins toggle could ever be saved to that
+vault. An empty file holds nothing a write could lose: it reads as missing now and takes a
+write as a new file would, a lone byte order mark kept
+(`an_empty_config_file_reads_as_missing_and_takes_a_write`). The harness reports such a file
+instead of failing on it, as it already did for an empty canvas or base.
+
+**Three of the harness's own readings**, which looked like writer failures:
+
+- *The buffer holds no `\r` at all.* Wrong for a lone one, which is the line's. It now holds
+  that exactly the endings' `\r`s are gone.
+- *Every cursor typed, counted by the word.* A cursor inside the note's own `mult|iple` splits
+  one "multi" as it types another, so the count came up one short with every cursor having
+  typed. The expected text is built instead (`Inside a word.md` holds the case).
+- *A canvas rewrite may only move keys.* Reading a file also moves its groups to the front of
+  `nodes` (Obsidian's order, `scoria-formats::canvas`), so a canvas written with a group after
+  other nodes, by a plugin, a script, or the API before the file was read, failed. That one
+  reordering is allowed now, and `api.out.canvas` joins the fixtures to hold it.
+
+**Left as it is:** the one failure still standing is `scoria-formats/tests/base/broken-filter.in.base`,
+a probe *input* the 3756-note walk picked up from this repository. It quotes a scalar
+(`'status !!! "done"'`) that Obsidian writes plain, which is what its `.out.base` records and
+what the writer writes; `in_obsidians_base_form` cannot see an unneeded quote, and teaching it
+would mean the harness judging plainness with the writer's own rule.
+
+No vault here has BOM or CRLF notes a person made (the 60-note vault has neither), nor files
+missing where links point beyond the small fixture's. Both shapes are fixtures now instead:
+`crates/scoria-text/tests/real-shapes`, fifteen notes committed byte for byte and spelled out in
+its `build.sh` (Notepad's mark with CRLF and no final ending, a mark before a properties block,
+CRLF in a block, a table, a fence and a callout, endings that change mid-file, lone carriage
+returns, a classic Mac file, and a hub of links to one note by four cases and to files that are
+not there). The harness walks them with every other note and holds a task toggle, a property
+edit, a table cell edit and three renames over them to the bytes each may change; none lost a
+byte. They are built to what those editors write, not taken from a vault someone lived in, so
+what is left of the issue is runs over more real vaults.
+
+### Heading rename in properties, 2026-12-24
+
+Rename this heading left every link to the heading in a note's properties pointing at the old
+name: `heading_link_edits` walked the body's links and embeds and never `frontmatter_links`.
+A probe first (`tools/obsidian-probe/rename-heading-frontmatter.mjs`, Obsidian 1.15.1 in a
+private headless sway with its own `--user-data-dir`, see
+[[Specification#Observed heading rename in properties, Obsidian 1.15.1 (installer build 1.13.7)]]):
+Obsidian rewrites a property value that is one wikilink or one Markdown link to the heading,
+by the body's rules (the alias kept, case ignored, a nested path left alone, `#` to a space,
+`%20` in a bare destination), in the heading's own note and in every note linking to it, a
+note linked only from its properties included. A link inside longer text, two links in one
+value and an embed stay. It writes those notes by re-serialising the whole block: comments
+dropped, quotes made double, flow lists made block lists, a CRLF block's inner lines made LF;
+behind a byte order mark it leaves the block alone and puts the body's edit one character
+early.
+
+`frontmatter_heading_edits` (in `scoria-cache::links`, called from `heading_link_edits`, so
+both the own note and the linking notes get it) takes the links from the parsed block: a
+string value whose one inline, start to end, is a wikilink (not an embed) or an inline Markdown
+link into the vault. Each that names the heading and resolves to the note is found again in
+the YAML as a quoted scalar — the bytes right before and after it the same quote — and only
+its subpath is replaced, which is the file rename's in-place edit narrowed to the subpath. So
+comments, quoting, flow lists, key order, CRLF and a byte order mark stay as written: a
+deliberate difference, the one the properties writer already makes.
+
+One gap was left: Scoria's index listed only wikilinks in properties, so a note whose only link
+to the heading was a Markdown link in a property was not among the backlinks the planner walks.
+Closed the same day, [[#Markdown links in properties, 2026-12-24]].
+
+Checked by five tests in `scoria-cache` over the probe's own notes: the linker's bytes for
+`New`, the space rule for `Two#Words`, the own note's block with comments, single quotes and a
+flow list, the note linked only from a property, and the CRLF and byte-order-mark copies.
+
+### Unsaved canvas and base edits, 2026-12-24
+
+Three ways an open canvas or base could lose work, noticed in review of the dropped save. Each was run
+first in the debug build in a private headless sway over the control socket, on a scratch vault, a note
+beside it as the control:
+
+| Case | Before | Now |
+| --- | --- | --- |
+| Deleted outside under an unsaved edit | canvas and base let go of, the edit with them, no notice; the note kept its buffer | kept on screen under the note's line, not made again; put back, the file takes the edit |
+| The canvas and the note open in its card both deleted | the card's edit lost, with a notice | the canvas stays with the card open |
+| An earlier save put back outside | **base only**: the clean view went on showing the later save, and the next save, or one already waiting, wrote over the file. Canvas and note were right | the base reloads, or its save is refused |
+| Edits kept over an outside change, then a note opened and the canvas or base again | the edits gone; the last notice said they were "still here" | still there |
+| The same, then another canvas, base or note opened in place of it | the same | dropped, as before, and a notice says so |
+
+A card's note was not lost when only its canvas was deleted: letting go of the canvas writes it.
+
+- **Letting go** (`release_canvas`, `release_bases`) asks `keeps_edits`: edits that are in no file stay,
+  as `release_buffer` keeps a dirty buffer, unless the user deleted that file here. With nothing open,
+  `left_on_screen` picks the view that goes on being painted (`detached` names it, whatever its kind),
+  and `holds_screen` keeps one that is behind another file from being painted over it. Such a view's
+  save is still tried, against the same check, but no longer reports each refusal.
+- **The base's last eight saves** are gone. They were kept so that a late event for an older save would
+  not be taken for an outside write, but whoever compares reads the file at that moment, so an older
+  event finds the newest bytes: eight saves in 0.2 s were not reloaded over without them. The canvas
+  and the note only ever knew the last.
+- **Dropping** is named wherever a view takes another file, a group closes or the vault is left or
+  reloaded (`report_discarded`). Leaving a vault also empties the views, so that a file of the same
+  name in the next one cannot meet the last one's edits.
+
+Three tests hold the decisions; that the workspace asks them was driven only.
+
+**The autosave's timer, 2026-12-25.** `schedule_save` started its two seconds again at every edit and
+its comment called that Obsidian's way. It is not
+([[Specification#Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)]]):
+the save comes 2.0 s after the *first* unsaved change. Now an edit while a save is waiting starts
+nothing, for the note, the canvas and the base alike, and so for a note in a canvas card and one edited
+in a page preview, which share the rule and were not probed apart. A note typed into for five seconds
+was on disk at 2.06 and 4.11 s, a canvas and a base edited every 0.3 s at 2.3 s; before, nothing was
+written until the typing stopped.
+
+A save now lands in the middle of typing, so each thing it could disturb was driven in the debug build,
+over the control socket and a real input method in a private headless sway:
+
+- 5 s of typing without a pause, two saves in it: no key lost, the caret after the last one, and one
+  Ctrl+Z took the whole run back, as without a save.
+- The link popup open over the save kept its rows and selection; a table cell stayed open and took the
+  next key; a property field stayed open, and what was typed in it was not written until Enter.
+- **An open composition is written half-typed**: `ni` was in the file while it was being composed, and
+  `你好` two seconds after it was committed. It was so before after two idle seconds: a composition is
+  in the note's text (a table cell's too), only a property field's is held back. It is kept so, because
+  the next save puts it right and holding the save back would leave the typing before it unsaved for as
+  long as the composition is open. The composition itself goes on through the save.
+- **A card dragged while the save lands** is written where it is at that moment. One dragged back to
+  where it began records no step, and until now nothing then wrote the file again; `Scene` remembers a
+  save that caught an operation midway (`saved_midway`, tested).
+- **The autosave says nothing.** Its `… saved` notice would have stood over the text for as long as one
+  types; Obsidian shows none. Ctrl+S and the other asked-for saves still say it.
+
+**A way out for kept edits, 2026-12-25.** A proposal: built, driven, and not yet agreed on. What it
+does is in the paragraph "Scoria, with edits not yet saved" of
+[[Specification#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]; this is how.
+
+- **The merge** is `scoria_text::merge`. No crate in the lock file compares lines, and File recovery's
+  "Show changes" had its own LCS, so that walk moved here (`line_steps`) and both use it. A run of
+  changed lines that can slide (a blank line among blank lines) counts as touching every place it
+  could be. The buffer keeps the text of the bytes last read or written (`disk_text`), where it had
+  only a fingerprint, since that is what both sides are a change to. Line endings and the byte order
+  mark are the outside file's. More than 4000 changed lines a side are one change, not compared.
+  A review the same day found that the slide was not enough: a diff also chooses among equally short
+  tellings that no slide reaches, and one merge in 110 of small texts with many repeated and blank
+  lines came out as `git merge-file` calls a conflict or merges otherwise, or hung on which side was
+  called ours. Now only a line that *every* longest common subsequence pairs the same way counts as
+  untouched (`hunks`). Of 3.2 million random triples, the 964,478 that merge are all byte for byte
+  git's clean merge.
+- **What the review changed besides**, each reproduced first in the debug build. A save that ran out of
+  disk left the file cut short, and the next save merged the cut as somebody's deletion:
+  `write_no_follow` puts the old bytes back. A file written in parts was merged half and saved over
+  while its writer went on: a merge waits until the file has been left alone for a second, for ten
+  at most (`just_written`). A table cell is open for as long as the caret is in the table, and a merge
+  waited for it with no notice and nothing saved: the cell is opened again on its text instead, and
+  what a merge does wait for is named after two seconds. A change to a note the autosave had just
+  made clean reloaded the buffer under an open composition, whose half stayed in the text beside
+  what was committed, and closed an open cell: `Editor::reload` merges then. The Note composer's
+  "Merge" took a source with kept edits from the disk and deleted it, edits and all: it refuses.
+- **Undo.** The step a merge or "Use the version on disk" makes is marked `outside`; undoing one makes
+  the buffer *withheld* (`is_withheld`) and redo ends that. A withheld text is neither saved nor merged
+  again: the first would write over the other program without a word, the second would put back at the
+  next save what the person just took out. Leaving outside changes out of the history was the other
+  way; then Ctrl+Z could not take a bad merge back.
+- **One rule for every view** (`workspace/kept.rs`): `held` asks each view what it has unsaved, `fate`
+  says what the file on disk allows (save, merge, refused and why) and `settle` does it, reading and
+  comparing the file again right before each write, also after a merge. Nothing keeps a list, so a
+  notice comes and goes with the state it describes. Notes are settled before the cards on them.
+- **The notices** are the ones there were, with more than one button and no timer
+  (`Notices::keep_only`). `notice_clear` leaves them up. `state.kept` lists the edits, and the socket's
+  `notice_action` presses a button.
+- **Dropping** goes through `rescue`: settle, else copy (`Vault::write_copy`, made only if nothing has
+  the name, not following a link, and not in a vault folder that is gone), else the text is held without
+  a view (`Loose`). `on_quit` answers whether the app may go. "Reload app without saving" still drops
+  what a save would have written, as Obsidian does, and copies only what it could not have.
+- **An embedded base** whose view was no longer drawn went with its edit. The registry hands such a
+  view to the workspace now (`on_orphan`). Reproduced first: its file deleted, the edit stayed on screen
+  with a notice, and quitting lost it.
+- **Renaming** a canvas or a base in Scoria moves the view's path too (`kept_renamed`). It did not, so
+  the renamed file was loaded in place of the edits.
+  A file another program deleted is in no list of what a rename moved, so edits kept of one stayed at
+  the old path when its folder was renamed or moved, a note's as well, and their copy made the old folder
+  again (`F/In 1.canvas` beside a folder that was `G` by then). `path_after` answers for those from the
+  rename itself, and the tabs, the history and the line over a view whose file is gone go by it too.
+- **Deleting** in Scoria lets go of the edits only once the file is in the trash; it did before, so a
+  failed delete lost them. Since 2026-12-25 it also saves them into the file first, so the trashed
+  copy holds what was typed in the two seconds before the autosave (`save_before_delete`; Obsidian's
+  copy does not, `delete-unsaved.mjs`); what the file cannot take goes to the copy a closing tab
+  writes. A permanent delete saves nothing first. Nothing is let go of before the trash has taken
+  the file: a delete that then fails (a `.trash` that cannot be written to) leaves the edits in
+  their view under their notice, where the first cut had already emptied the view. No "saved"
+  notice is shown for it, as Obsidian shows none. Text kept without a view because no copy of it
+  could be written (`Loose`) no longer goes with a delete of its file or folder
+  (`goes_with_deleted`): it went silently, under a notice saying it was kept. And a note open in
+  a second pane with nothing unsaved is emptied there when it is deleted; that pane went on
+  painting it under a "New tab" tab, and a click into it panicked (`TextBuffer::line_range`): the
+  press makes the pane active, which empties the buffer, and the editor then resolved the press
+  against the lines of the frame before. `Editor::display_hit` now hits nothing on a line the
+  buffer no longer has, which the same click needed when another program had deleted the file.
+
+Driven in the debug build over the control socket, in a private headless sway on scratch vaults, the
+bytes on disk compared each time: a note, a canvas, a base, a card's note, an embedded base and a
+popover, each through the cases that apply of merge, undo and redo, both buttons, F6, deletion outside,
+another file opened, tab, group and popout closed, rename, deletion in Scoria, reload, another vault and
+quitting, and a folder that cannot be written to.
+
+**Not covered:** ~~a quit by signal or a crash~~ (since 2026-12-25 a signal, the session ending and
+the compositor going run the quit's save, and a panic on the main thread copies what is unsaved:
+`workspace/sudden_exit.rs`, [[Specification#Observed when workspace.json is written, Obsidian 1.15.1]]);
+the desktop's own close button, which asks the same
+`on_quit` as "Close window" but was not pressed; ~~the relaunch from Settings; a folder with kept edits
+deleted in Scoria~~ (both driven 2026-12-25: Relaunch with nothing unsaved left one Scoria on the vault,
+and with a quit refused started none and left the notice; a folder trashed with its open note typed in
+a moment before held the typing in `.trash/`); a merge waiting for a composition; a click on a notice's button. ~~The copy written at quit is named in a notice nobody sees~~ (said at the next launch now, below), and
+only the moment between the last comparison and the write is open, as before.
+
+**Quitting, renaming, embeds and cards, driven again the same day** for a canvas and a base, each case
+first in the build as it was, the bytes on disk compared:
+
+- **Ctrl+Q saved nothing**, kept edits or not. The `Quit` action reaches the app while the window that
+  took the key is being updated, and gpui cannot update a window from inside its own update: `on_quit`
+  was asked through the window, the call failed, and the failure was read as "no window, nothing to
+  save". A note typed into less than two seconds before Ctrl+Q lost the typing (`TYPED ` not in the
+  file, with a real key from `wtype` as with the socket's `keys`), a kept canvas or base got no copy, and
+  the layout was not written. It was so on `main` before the kept edits. The action now waits for the
+  dispatch to end (`cx.defer`). The socket's `quit` and "Close window" ask the workspace directly
+  and were right.
+- **The copy at quit is said at the next launch.** `rescue_all` and `rescue_for_reload` list the copies
+  they wrote in `kept-copies/<vault id>.json` under Scoria's configuration folder, where the fold records
+  are, never in the vault; opening the vault reads the list, deletes it and puts up one notice for each
+  copy that is still there ("When this vault was last closed, your unsaved edits to ... They are in
+  ..."). It is the same for a note, whose copy was as unseen. A copy written while the window stays
+  (another file opened, a tab closed) is not listed: its notice was on screen. The notice is an ordinary
+  one and goes after five seconds. The list holds file names of the vault, the edited file's and the
+  copy's, outside the vault, and nothing of their text. It is written in place, not through a temporary
+  file: one cut short reads as no list, and the copies are beside their files either way. A review found
+  that it was believed as it stood: an entry naming `/etc/passwd` was said like a copy, and forty entries
+  made forty notices, the first of them off the top of the window. Now only a file in the vault that is
+  no link is named (`Vault::write_path`), and more than five copies share one notice that counts them
+  and names four (`left_copy_messages`).
+- **A refused quit asked again at once went through.** With a copy that cannot be written (the vault's
+  folder read-only), `rescue_all` refuses once and gives way to the second ask. Ctrl+Q runs it since
+  the fix above, and two presses in one `keys` call, or the real key held for 1.5 s (`wtype -P q`, the
+  key repeating), asked twice before the refusal was drawn: the app went, `TYPED ` was in no file and
+  no copy, and nobody had read "Do that again to lose them". A second ask now gives way only a second
+  or more after the last refusal (`gives_way`, `REFUSED_FOR`), and each refusal starts the second again,
+  so a held key never gets through. Both runs again: the app stayed with the edits under their notice,
+  and "Save a copy" wrote them once the folder took a file. The same holds for the window's close
+  button, the socket's `quit` and leaving the vault, which ask the same.
+- **Renaming and moving** a kept canvas or base, and renaming the folder above it, already took the
+  edits along when the file was there (changed outside). Deleted outside, they did not follow the
+  folder: fixed as above.
+- **An embedded base whose file is deleted or changed**, the edit made through the embed: kept under the
+  notice, copied when the note is left, the tab closed or the app quit. Nothing was lost before either.
+  Renaming the base in Scoria rewrites the embed's link, which makes it another embed: the edits go to
+  a copy beside the new name at once, with the notice.
+- **A note in a canvas card** whose file is deleted or changed: kept, and copied at quit.
+- **Two holders of one note with different edits.** Not reached on one canvas: opening a second card of
+  the note closes the first, whose refused write opens it again in the next frame, so the second never
+  takes a key. A tab and a card, or two canvases, do not diverge while the file takes a save, because
+  starting the second edit writes the first. They do once the first is refused: a card kept over an
+  outside change, the tab then typed into, the note then deleted, left `N 1.md` with the tab's text and
+  `N 2.md` with the card's at quit. Both are copied.
+
+Four tests hold the new decisions (`kept_edits_follow_a_rename_also_of_a_file_that_is_gone`,
+`copies_written_at_quit_are_listed_until_they_are_said`,
+`many_copies_written_at_quit_are_said_in_one_notice`,
+`a_refused_quit_asked_again_at_once_is_refused_again`); the Ctrl+Q path needs a window and was driven
+only. **Seen and left:** a kept canvas or base moved to a new window stays kept in the group it came
+from, behind what that group shows, while the new window shows the file as it is; its copy is written
+at quit. An embedded base whose file was deleted outside is kept only for as long as its note's model
+is not built again: the embed then resolves to no file, the new model has no base in it, and the view
+nothing draws any more hands its edits to their copy (`EmbedViews::sync`, `on_orphan`), with the notice.
+Renaming the note that holds the embed does that (driven: `B 1.base` byte for byte the edit, at once);
+renaming a file the note does not link to, a new file and a change to another file leave the edits
+kept, and so does every one of these when the base was changed outside and not deleted, since the embed
+still resolves. "Reload app without saving" keeps the window, so a copy it writes is said twice, by its
+own notice and by the list's.
+
+**Saves that fail, 2026-12-25.** Three faults of a save the file allows (`Fate::Save`, `Fate::Merge`),
+each reproduced first in the build as it was, in a private headless sway over the control socket, the
+bytes on disk compared: a read-only note, a 512 KiB tmpfs filled to the last block, and a script that
+writes a note in eight parts half a second apart.
+
+- **A failed save was said in a passing notice and then forgotten.** The note stayed dirty with
+  nothing on screen (the notice gone between 8 and 14 s after the edit), and was written again only at
+  the next edit or two seconds after the next change to any file of the vault (`retry_held`), a failed
+  write on a full disk being such a change itself. Now `settle` records the failure (`FailedSaves`, the one list here, because the
+  disk cannot be asked whether a write would work), `review_kept` puts the edits under the kept-edits
+  notice with both buttons for as long as it lasts, and the save is tried again after 2, 4, 8, 16, 32
+  and then every 60 seconds (`retry_after`). A change to the file or its folder since the failure
+  (`seen`: time, length and permissions of both) tries at once; other changes to the vault no longer
+  do, the failed write's own among them. Driven: the notice up from the first failure, 4 tries in 23 s
+  where there was one; `chmod 644` had the bytes on disk and the notice gone within 0.7 s (between
+  1.7 and 4.2 s before); a change in another folder started no try, a new file beside the note did; on the full disk the old 106,000 bytes stayed whole through
+  each failure and the edit was written once the filler was deleted; both buttons; quitting meanwhile
+  wrote `N 1.md`, as it did.
+- **Quitting merged with a file still being written.** `merge_waits_on` waited for nothing once the
+  edits were about to go, so a quit 1.3 s into the writer's four seconds merged the first 1002 of 2670
+  bytes and saved them; the writer's later parts landed in that save, and the file ended up neither
+  program's (`THEIRS ritten by`, five bytes of a line gone). Now such edits wait for nothing open in
+  the note, as before, but are not merged with a file changed less than a second ago (`waits_on`):
+  they go to the copy, which the next launch names. Driven: `N.md` byte for byte the writer's,
+  `N 1.md` the edits. Quitting is not held back for the second: `on_quit` answers at once, in six
+  places, and a wait there would freeze the window or need a quit that can be put off. The cost is a
+  copy where a merge was possible, when the other program had in fact finished within that second;
+  the same goes for a tab closed in that second. Scoria's own save is no such writer: with a note in
+  two panes and an edit in each, the first pane's save at quit is the file's last change when the
+  second merges with it, and as first written the rule sent the second pane's edits to `N 1.md`
+  where the build before merged them. A save notes the file as it left it (`OwnWrite`: time and
+  length), and edits about to go do not wait for a file that is still so. Driven: both edits in
+  `N.md` and no copy.
+- **`write_no_follow` never synced**, so a failure that shows only as the bytes reach the disk or the
+  share went unseen, and a save that was not one counted. 200 saves of a 50 KB file, truncate, write
+  and close, timed with and without `fdatasync` on the reference machine:
+
+  | Filesystem | Plain, mean | Synced, mean | Synced, median / p95 / max |
+  | --- | --- | --- | --- |
+  | tmpfs (`/dev/shm`) | 0.7 ms | 0.6 ms | 0.06 / 0.11 / 37 ms |
+  | ext4 on NVMe (`/tmp`) | 0.2 ms | 6.8 to 8.7 ms | 6.4 to 7.1 / 10 to 14 / 18 to 104 ms |
+  | ZFS (the repository's own mount here, `findmnt -T .`) | 0.1 to 0.2 ms | 3.7 ms | 3.0 / 7.0 / 27 ms |
+
+  That is a few milliseconds for one file and seconds for many, so the choice is by caller, not for
+  all: `write_no_follow_synced` is what `settle` writes with (every save of a note, a canvas, a base
+  and a card's note: one file, a person's edits, at most every two seconds), and the copy was synced
+  already (`Vault::write_copy`). The plain `write_no_follow` stays behind the writes of many files at
+  once (the links a rename rewrites, the frontmatter migration, the Note composer, plugins), where 300
+  files would take two seconds for 50 ms and every file can be made again from the others. A sync that
+  fails is a write that failed: the old bytes go back as for a full disk
+  (`a_write_that_fails_halfway_leaves_the_old_bytes` asks both), and a file that cannot be synced at
+  all (`EINVAL`, unsupported, and by number `ENOTTY` and Windows' `ERROR_INVALID_FUNCTION` and
+  `ERROR_NOT_SUPPORTED`, which have no kind of their own) is not a failure: counted as one, such a
+  mount would refuse every save and put the old bytes back each time. **Not measured:** an SMB or NFS share, and macOS, where
+  `sync_data` is `F_FULLFSYNC` and may cost tens of milliseconds on the thread that draws; if it shows
+  in typing there, sync only the saves that follow a failure and the ones made as edits are dropped.
+
+Six tests hold the rules (`a_file_still_being_written_is_not_merged_with_even_at_quit`,
+`a_file_is_ones_own_write_until_it_is_written_again`, `a_failed_save_is_tried_again_later_each_time`,
+`a_failed_save_sees_its_file_or_folder_change`, `a_synced_write_writes_the_same_bytes`,
+`a_sync_that_fails_puts_the_old_bytes_back`); that the workspace asks them was driven only. The last
+hands the write a sync that fails (`write_whole` takes the sync as an argument): the error comes
+back, the old bytes are whole again, shorter or longer than the new ones, and a file that was not
+there is not left. In the app a sync was made to fail with a preloaded `fdatasync` that answers
+`EIO` while a flag file exists: a note with a byte order mark, CRLF and non-ASCII text kept its old
+bytes at every look through three failed tries (at 2, 4 and 8 s), under the notice with the system's
+words, and was saved within a second of the next try once the sync worked, BOM and line endings as
+they were. Timed the same way on a 1 MB note typed into for 40 s (758 keys, 20 saves, debug build,
+ext4 on NVMe): each `fdatasync` took 4.8 to 11.3 ms, less than a frame. Leaving the vault forgets its
+failed saves and their timer (`forget_failed_saves`); that was read, not driven.
+
+### A folder copy that says what it left out, 2026-12-25
+
+*Make a copy* on a folder left out folders whose names start with a dot, and symbolic links, and said nothing.
+Asked first (`tools/obsidian-probe/folder-copy-hidden.mjs`, 1.15.1,
+[[Specification#Copying a folder, 2026-12-24]]): Obsidian copies the dot folders, follows every link, and ends
+without a word at the first thing it cannot read.
+
+**What changed.** `FolderCopy` (`scoria-vault/src/ops.rs`) replaces the walk. It goes by name order and copies
+every folder. A link is resolved with `canonicalize`, and its target copied in its place, only when
+
+- the target is under the resolved vault folder, so nothing outside is read;
+- no folder being copied at that moment is the target or lies under it, which is what a cycle is: also a link
+  reached through another link, and one to the vault's own top, which holds the copy being written;
+- the target is not in the copy itself (a link to `Sub 1` made before there was one pointed at nothing).
+
+The rest goes into `Copied::left_out` with its reason, and `Copied::shortfall` makes the notice's sentence.
+`copy_new` still opens with `O_NOFOLLOW` and writes with `create_new`, so nothing is written over.
+
+**Half way.** `Vault::duplicate` used to answer a failed folder copy with the error alone: the notice named the
+file, not that a partial copy stood there, and the tree did not show it before the watcher did. Now it answers
+`Ok` with `Copied::stopped`, the changes of what was written are indexed at once, and the notice calls the copy
+incomplete. Only a copy that never began is an `Err`.
+
+**Checked.** Unit tests over links in, out, broken, to themselves, to the parent, the vault's top and the copy;
+a pipe; an unreadable file; a dot folder in a dot folder. **Driven** in the debug build over the control socket in
+a private headless sway: the probe's own `Box`, `Cyc`, `Half` and `Gone` copied from the Files view's menu, the
+notices read from the state dump and the copies from disk.
+
+**Left as it is.** The copy runs on the UI thread, as before. Folders linking to each other without a cycle
+can multiply, as in Obsidian. A copied folder gets the default permissions, its files their own.
+
+### The link rows of the right-click menus, 2026-12-25
+
+*Open link in default browser* and *Copy URL* on an external link or a bare address, *Create this file* on a link
+to a file that is not there. Order, icons and sections were on record; what each does was asked first
+(`tools/obsidian-probe/link-menu-rows.mjs` and `plugin-menu-rows.mjs` `s05`, 1.15.1,
+[[Specification#Open link in default browser, Copy URL and Create this file, 2026-12-25]]).
+
+**What changed.**
+
+- `Spot::OtherLink` stood for every link that names no file. `Spot::External` and `Spot::Dangling` now carry the
+  address or the link's text, and `Spot::of_link` decides, given only a way to resolve a link, so it is tested
+  without a window. `Target::External` and `Target::Dangling` are the reading view's two menus.
+- `Section::Info` holds *Copy URL*. It has `info`'s name and place, so `with_plugin_rows` puts a plugin's `info`
+  rows after it with no new case; *Copy path*, which has no section, keeps its rows above it.
+- The rows open and create by the paths a click takes: `follow_link` and `create_note_for`. The latter now makes a
+  `.base` for a link that names one, as it did for a canvas.
+- **The address was read wrong.** A click on `[p](https://e.com/a_(b))` opened `https://e.com/a_(b`, one on
+  `[s](<https://e.com/a b>)` stopped at the space, and `www.e.com` and `<a@e.com>` were opened without a scheme.
+  `link_span_at` now reads the destination with `edited_part`, which *Edit link* selects by, and `bare_address`
+  adds the scheme, for clicks as well as for the rows.
+
+**Checked.** Unit tests over the probe's own links: the menu each gets and the address, the rows' icons, sections
+and picks, the plugins' rows on both links. **Driven** in the debug build over the control socket in a private
+headless sway, with an `xdg-open` on the app's `PATH` that writes down what it is given: ten external links and
+thirteen others in Live Preview, Source mode and the reading view, every row clicked. The opener got the
+address and nothing else, the files were made where Obsidian makes them and opened in its modes with the keyboard
+in them, and unsaved typing in the note left behind was written. The clipboard's content was not seen: a headless
+seat gives the app no selection to own, so only the notice and the string handed over are checked.
+
+### The harness's real shapes, the system trash and the build without plugins, 2026-12-25
+
+Three changes with no probe behind them. Each is written up where its subject stands; this is what
+landed and where to read it.
+
+**The round-trip harness over the notes editors leave.** GitHub issue #4 named two shapes no vault here
+has: BOM and CRLF notes as a person's editor makes them, and links to files that are not there beyond the
+small fixture's. `crates/scoria-text/tests/real-shapes` holds fifteen such notes byte for byte. Its
+`build.sh` spells every byte with `printf`, `.gitattributes` marks the folder `-text`, and
+`the_real_shapes_are_the_bytes_their_editors_wrote` holds each note to its length, checksum, mark, endings
+and final ending, so a hand edit or a converting checkout fails. The harness's walks take the notes in with
+the corpus, and four writes are held to the bytes each may change, against an expectation built without
+the writer: a task toggle (all 19 tasks), a property edit through the editor and through the path
+a note that is not open takes, a table cell edit, and renames with the links updated (a new name, into a
+folder, by case alone: exactly the 27 spans that name the note change), the hub moved two folders down and
+a note renamed onto the name the missing links use. No byte was lost. Two recorded behaviours are pinned
+on the way: an edit of a note with mixed endings in the editor saves every line in the file's dominant
+ending, and toggling back restores the file's own bytes; a property written to such a note that is not
+open leaves the other endings alone, and the new line takes CRLF when any line of the block has one. The
+fixtures are built to what those editors write, not taken from a vault someone lived in, so the issue
+stays open for runs over more real vaults. See [[#The round-trip harness over every vault here, 2026-12-24]].
+
+**The system trash on macOS and Windows.** With `trashOption` unset or `system`, only the freedesktop.org
+trash existed; the other two systems answered `Unsupported` and every delete went to the vault's
+`.trash/`. `crates/scoria-vault/src/system_trash.rs` now moves the item to the Trash on macOS
+(`NSFileManager`'s `trashItemAtURL`) and to the Recycle Bin on Windows (the shell's `IFileOperation` with
+`FOF_NO_UI | FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE`, on a thread of its own), which is what Electron's
+`shell.trashItem` does for Obsidian. With every window suppressed the Windows shell would delete for good
+what the bin cannot hold, so a progress sink stops the operation in `PreDeleteItem`. `Unsupported` still
+means "no system trash for this item" and `Vault::trash` then uses `.trash/`: a volume without a trash, a
+refused permanent delete, a Windows path of `MAX_PATH` characters or more that the shell does not take.
+Any other error is reported. No crate is new to the lock file. The tests are in `system_trash.rs`,
+compiled only on the two systems, with `a_note_past_max_path_is_still_trashed` in `ops.rs`. It was written
+on Linux and type-checked for both targets there; CI's macOS and Windows library jobs were its first runs.
+**Not covered:** Finder's "Put Back" is not offered for an item trashed this way, as in Obsidian.
+
+**The build without plugins.** Nothing compiled the app with its one cargo feature, `plugins`, off, and
+that build failed clippy under `-D warnings` on one thing: `Flag::NativePlugin`, which only a gated block
+of `community_plugin_items` builds. The variant is allowed dead when the feature is off, the form the crate
+already used for `PluginControl`. `ci.yml` has a third job, "App without plugins (ubuntu-latest)", and
+`jig clippy-no-plugins` runs the same lint; see "The build without plugins" under [[#Releases]]. The job
+only checks: CI still runs none of the app crate's own tests, with the feature or without.
+
+### Vim visual block mode, 2026-12-25
+
+Vim's visual block mode, with block-wise registers and `gv`. Not probed: like the marks it is written from
+codemirror-vim's source and tests (`@replit/codemirror-vim` 6.4.0), the Vim mode Obsidian's editor runs,
+and [[Specification#Vim visual block mode, from codemirror-vim's source]] has the whole of it, with where
+it follows codemirror-vim rather than Vim and the six places it follows neither.
+
+**What was built.**
+
+- `Ctrl-V` in `scoria_text::vim` is a third visual mode whose selection is the buffer's multiple cursors,
+  one a line, between the columns of two corners. The fixed corner keeps a column; the moving one is
+  `vhead`, with the `j`/`k` goal standing in for the column a short line cannot hold and for `$`, which
+  makes the block ragged. `o` and `O` move the corners; `v` and `V` lead in and out.
+- The operators edit every line's part through `edit_many` as one undo step. `I`, `A` and `c` hand the
+  editor a cursor a line and leave the typing to its own multi-cursor path, so the text shows on every
+  line as it is typed, as in codemirror-vim, and Escape keeps the first cursor.
+- A register yanked or deleted in block mode carries a block flag, and `p` and `P` put it back as a block.
+- `gv` restores the last visual selection in its mode, for all three visual modes, from two bookmarks and
+  a kind kept in the buffer's `Marks`.
+- The app's part is one key binding. On Windows and Linux `Ctrl+V` no longer pastes in Vim's normal and
+  visual modes, as in Obsidian, and still pastes in insert mode; with the `/`, `?` or `:` line open it
+  pastes the clipboard's first line into that line. `Ctrl+Shift+V`, the menu and macOS are unchanged.
+  `Ctrl-Q` starts a block on macOS only: elsewhere it is the app's Quit and never reaches Vim.
+- The control socket's `state.editor.vim` reads `visual-block`.
+
+**What a review found**, each fixed with a test: a stale `j`/`$` goal made a new block the whole line, so
+`d` deleted the wrong text; a text object moved one corner of a block only; `h` and `l` from a corner
+resting past a short line's end jumped; and every line of a block but the primary drew its own cursor.
+
+**Checked.** Tests in `vim.rs` and `marks.rs`, the cases with digits being codemirror-vim's own tests with
+its results. **Driven** in the debug build over the control socket in a private headless sway, on a
+scratch vault with `vimMode` on: `Ctrl+V` in normal mode starts a block and pastes nothing with text on the
+clipboard, `j l d` and `u`, `I` typed and seen on three lines before Escape and taken back by one `u`,
+`$ A`, `gv`, a block yanked and put back, and `Ctrl+V` in insert mode pasting. **Not checked:** macOS and
+Windows, and how the block looks on screen. **Not there:** `.` on a visual-mode change, a count before
+`Ctrl-V`, macros and a vimrc; no mode indicator, since Obsidian shows none.
+
+### Accessibility, the lists, the tabs, the modals and the notices, 2026-12-25
+
+The next steps of [[Accessibility#What is next, in order]] after
+[[#Accessibility, the focus and the trees, 2026-12-24]], in two changes the same day. Obsidian 1.15.1 has
+no list box, tab list, tab or dialog anywhere ([[Specification#Observed accessibility tree, Obsidian 1.15.1]]),
+so the roles go past it, as the plan says; the names are Obsidian's.
+
+**A list driven from a text field.** The command palette, the quick switcher, the choosers and the
+editor's suggestion popup are list boxes of options: the row's name, `selected` on the highlighted row,
+its position and the set's size, and a `click`. The field that drives a list tells the highlighted row as
+the focus and the list as what it controls, and the Search pane's field does the same for the keyboard's
+row of its results tree. The keyboard is in a field beside the list, so gpui's own active descendant does
+not apply, and gpui 0.3.0 hands out no node id for AccessKit's; `a11y::ListFocus` works the row's id out
+from its element id path in prepaint. That leans on how gpui 0.3.0 hashes an id path, and a pin that
+changes it loses the focus silently. The editor's popup has no focus to give until the editor has a node.
+
+**Tabs, modals and notices.**
+
+| Surface | What a client is told |
+| --- | --- |
+| A group's tab strip, popouts too | a tab list of tabs named by their titles, the active one selected, a click activating a tab; "Close" in the active tab, or "Unpin" on a pinned one, and "New tab" beside |
+| A sidebar's tab icons | a tab list of tabs named by their panes, the one showing selected |
+| A prompt, the open-link question, Settings as the vault window's modal | a modal dialog named by its title, the text under it the description, the focus told inside it |
+| The palette, the switcher, a chooser | a modal dialog with no name, the highlighted row still the focus |
+| A notice | named by its text and a polite live region, announced when it comes up |
+
+`modal` and the live region are set on the raw AccessKit node, gpui having no builder for either.
+
+**Checked** through AT-SPI before and after, debug builds in the private headless session driven over the
+control socket, the dumps in `tools/atspi-probe/results/2026-12-25-{lists,tabs,dialogs,notices}-*`; a
+client's click activated, closed and unpinned a tab and switched the sidebars. Orca 50.3's log, speech
+off, has each dialog's name, "dialog", its description and the focused control, and the notice's text.
+`dump.py` gained `--listen` for announcements and `--role` for `--click`.
+
+**What could not be said.** The fields stay entries, not combo boxes. An option's hotkey reaches no AT-SPI
+client. An inactive tab has no "Close", and pinned is no state: a pinned tab is known by its "Unpin", as
+in Obsidian. A repeated notice is renewed in place and not announced again. **Left without a dialog:** the
+Note composer's confirmation, Download attachments, Copy search results, Debug info, the Frontmatter
+migration, File recovery, the export modals and Manage workspace layouts; nothing inside Settings has a
+node, and a stacked group's spines are no tabs. **Not run:** Orca on the lists, the slash commands' popup,
+macOS and Windows.
+
+### A Bases text cell's Enter, a unique link at every cursor and the inline title's tooltip, 2026-12-25
+
+Three small gaps the backlog still listed. The first two were asked first
+(`tools/obsidian-probe/text-cell-enter-unique-link-cursors.mjs`, 1.15.1); the third was already on record
+in the 2026-12-24 run ([[Specification#The inline title: reading view, and losing the focus]]).
+
+- **A Bases text cell** highlights the first suggestion whenever its text lists any, and Enter and Tab
+  write the highlighted row, Tab leaving the cursor on the cell. Shift+Tab, a click elsewhere, and Enter
+  after Escape or when nothing matches write what was typed. An empty cell lists every value with none
+  highlighted, and Enter there does nothing ([[Specification#Enter and Tab in a Bases text cell, 2026-12-25]]).
+  `edit::text_key` and `edit::text_suggestions`.
+- **Add unique internal link** writes a link at every cursor (`TextBuffer::insert_unique_links`): bare
+  carets share one name, each selection joins the name on its own and stays selected, the name is checked
+  per cursor against the vault, and one undo takes every link back. No file is made and no note opens.
+  Not copied: with the name taken, Obsidian once replaced the selected text with a bare later name and
+  lost the text; Scoria keeps the text and moves the time.
+- **The inline title** says why a name is refused in a tooltip under it while it is typed
+  (`title_field::title_tooltip`): a taken name, a forbidden character, a leading dot, and the warning for
+  `#`, which Enter still takes. An empty name says it only after Enter, and a refused Enter raises no
+  notice. Escape in the quick switcher gives the keyboard back to the title, the caret at its start.
+
+**What a review found**, each fixed with a test: Enter on an untouched text cell rewrote the note with
+another note's case variant (`Todo` became `todo`); an empty cell that was only opened wrote an empty key
+into a note with frontmatter, which it did before this too; and a refused title in a popout window gave no
+reason at all, the notice being gone and only the vault window drawing the tooltip.
+
+**Driven** in the debug build over the control socket in a private headless sway: the probe's nineteen
+cell cases, the cursors' cases with the second run and the undo, and the title in Live Preview and the
+reading view. **Left different:** the tooltip for a forbidden character lists all nine Scoria refuses,
+where Obsidian on Linux lists three; with "Automatically update internal links" off, Scoria's question
+about the links takes the quick switcher's place; a selection holding `]]`, `|`, `#` or a newline goes
+into the unique link as it is, as with one cursor.
+
+### Property suggestions, 2026-12-25
+
+Adding a property row opens a list of the vault's property names under the name field, and a text, list or
+tags value lists the values the vault's other notes hold for that key. Asked first
+(`tools/obsidian-probe/property-suggestions.mjs`, thirteen steps, 1.15.1,
+[[Specification#Observed property suggestions, Obsidian 1.15.1]]) and built to what it showed in Live
+Preview's block, the reading view's block and the File properties pane.
+
+**What changed.**
+
+- `scoria_cache::known_properties` gives the names in the order they became known (`types.json`'s, then
+  each key where a note first has it) and `property_values` a key's values across the vault.
+- `scoria_suggest::property` does the matching (every typed word a substring, any case), the order of the
+  matches, the note's own names and items left out, the cap of 100 values, and a text field's rule that a
+  query with a capital lists nothing. Its tests are the probe's own queries and rows.
+- `editor/property_suggest.rs` works the list out from the open field whenever it is asked for, so no
+  editing path has to keep it in step, and handles the keys and the pointer; `suggest::PropertyList` and
+  `render_property_list` draw it in the popup's own style, ten rows at a time.
+- Enter or a click takes the selected name in place of what was typed; Tab writes the name as typed. Enter
+  or Tab from a name into a list value lands in the empty input after the pills.
+- The control socket's `state.editor` gained `property_field` and `property_suggest`.
+
+**What a review found**, eight things, each fixed with a test: Enter or Tab in a text value nobody typed
+into rewrote the note with another note's case variant; hovering scrolled the list under the pointer, so a
+click took the wrong row (the list keeps its own scroll position now and scrolls under the wheel); a click
+into the note's text left the field and its list open with nothing written; at the window's bottom edge
+the list covered its own field (it hangs above now; Obsidian's placement there is not probed); a value
+typed for a key only the vault types was written in the wrong bytes (`k07: "5"` for a number key); long
+and multi-line values broke the box; a list that is not tags went on offering `#item` after the note had
+it; Tab on a new row's empty name closed the row.
+
+**Driven** in the debug build over the control socket in a private headless sway, on a copy of the probe's
+vault, reading `state.editor.property_suggest`: the name list with nothing typed and for sixteen of the
+probe's queries, the lit pieces, the selection's keys, Escape once and twice, what Enter and Tab write;
+the value lists of text, list, tags, `cssclasses` and a link value, none for aliases, number, date, date
+and time and checkbox, the cap, hover and click. In Live Preview and again in the reading view, with a
+shorter pass in the File properties pane. **Left different:** notes are met in path order, not the order
+of Obsidian's cache, so untyped keys and values that differ only in case can be ordered differently; a key
+in no `types.json` takes its row's look from the note's own value. **Not tested:** composing in the field.
+
+### Pinned commands in Settings, 2026-12-25
+
+Settings → Command palette listed the pins and changed nothing, the gate's D8
+([[Parity gate run]]). It adds, removes and reorders them now and writes `command-palette.json` in
+Obsidian's bytes. Asked first (`tools/obsidian-probe/command-palette-pins.mjs`, 1.15.1,
+[[Specification#Observed pinned commands in Settings, Obsidian 1.15.1]]): the "+" and its prompt, Delete,
+the drag handle, Alt+Down and Alt+Up, and the file after each. It is created at the first pin, `{}` after
+the last Delete, other keys stay in their order, and a pin whose command is not registered is kept in the
+file and not listed.
+
+**What changed.** `CommandPaletteConfig::{pin, unpin, move_pin, file_value}` in `scoria-formats`, tested
+against the probe's bytes. `Vault::write_command_palette` replaces `pinned` alone in the file as it is at
+that moment, since the merge every other config gets would keep the key after the last pin was removed;
+unknown keys, their order and a byte order mark survive, and nothing is written without a change. The pins
+in `VaultState` follow each write, so the next palette or slash popup lists them. The tab is
+`SettingsView::render_pins`: the "+" over the app's chooser, Delete, the drag handle and the probe's keys.
+
+**What a review found**, both fixed with tests: the tab and the palette kept stale pins after the file was
+written from outside, and a Delete or an add then did nothing without a word (the vault's watcher reloads
+the pins now); a pick over a file that cannot be read was dropped silently (it raises
+"command-palette.json could not be read" and leaves the file byte for byte).
+
+**Driven** in the debug build over the control socket in a private headless sway, in the Settings window
+and as the vault window's modal: the probe's own sequence of adds, drops, Alt+arrows and Deletes, the file
+byte-equal to Obsidian's after each step that has a counterpart in the probe, on the file with other keys
+and with an unregistered pin. **Left different:** the move is made when the handle is let go, the target
+row lit, where Obsidian shuffles the rows under the pointer, and let go outside the rows nothing moves;
+the rows have no command icons, which the registry does not carry; the chooser lists every match, does
+not wrap, and closes on Enter when nothing matches.
+
+### The link menus' leftovers and a sidebar tab's menu, 2026-12-25
+
+Two menu gaps, each asked first on Obsidian 1.15.1.
+
+**Links** (`tools/obsidian-probe/link-places.mjs`,
+[[Specification#Links in a cell, by reference, in a property and in a base, 2026-12-25]]), what
+[[#The link rows of the right-click menus, 2026-12-25]] left:
+
+- `[text][label]` and `[label][]` get the reference row's menu (*Open link in default browser* first,
+  *Copy URL* last, no *Edit link*) and are followed on a click in Live Preview and on Ctrl+click in both
+  modes. The address of a `[label]: address` line is a link where it stands. A shortcut `[label]` stays
+  text, as in Obsidian.
+- A link in a table's cell in Live Preview raises the reading view's link menus instead of the editor's
+  text menu.
+- *Copy* in the reading view's link menu copies the link's words as drawn.
+- An address in a property's value or a base's cell is a link by Obsidian's rule: the whole value has a
+  scheme and no space, or is a mail address, or is `[text](address)`; not `www.…`, a bare domain,
+  `javascript:`, `vbscript:` or `data:`. A click on the words opens it, a click beside them edits, and a
+  right click has *Open link in default browser* and *Copy URL*.
+
+Every one opens through `Workspace::open_address`, so
+[[#The question before a link opens another application, 2026-12-25|the question]] is asked and what it
+refuses is refused.
+
+**A sidebar tab** (`tools/obsidian-probe/side-tab-menu.mjs`,
+[[Specification#A sidebar tab's menu, 2026-12-25]]) has Obsidian's menu for its pane: *Close* alone on
+Files, Search and Tags, and on the others *Close*, *Pin*, *Link with tab...* and *Move to new window*,
+with the splits on the tab its dock shows.
+
+- *Close* is run for every pane, and the pane's command brings it back. A dock left with no tab collapses.
+  At a quit `workspace.json` loses the closed panes' leaves, an emptied dock has `"children": []`, and a
+  file whose docks lack a pane's leaf is read as that pane closed.
+- *Pin* is run on Bookmarks and All properties, where a pin is the flag alone, written as `"pinned": true`
+  and read back at the next start.
+- Drawn greyed and inert, the way the canvas menus draw what is not built: *Pin* on the panes that follow a
+  note, *Link with tab...*, *Move to new window* and *Split down*.
+
+**What a review found**, seven things, each fixed with a test: a start and a quit with no action between
+rewrote `workspace.json` in two cases (a one-dock file got a closed Search leaf back; a leaf pinned only
+at leaf level gained `state.pinned`); the Live Preview link menu swallowed right clicks on tags, footnote
+numbers and property values that are no link; a double click on a property's link or a base cell's address
+opened it twice; *Copy* on the second of two links to one address copied the first link's words; a line
+that only looks like a reference definition, in a fence or as a paragraph's lazy line, was a link; a folder
+bookmark clicked while Files was closed showed Search; and a pane closed from its tab stayed closed after
+its core plugin was turned off and on.
+
+**Driven** over the control socket. What *Copy* and *Copy URL* put on the clipboard was not read back, as
+before: the headless seat returns nothing. **Left**, and in [[UI parity backlog]]: a click on a link in a
+Live Preview table cell opens the cell's field, not the link; a table's own *Row*, *Column* and sort rows;
+the pencil beside a property's link and the rows of a list item; in a base only the table layout's text
+cells are links.
+
+### The index's long readers, 2026-12-24
+
+The follow-up to [[#The index's locks, 2026-12-24]]: the long readers of the index made short,
+stoppable, and taken off the locks. Measured with
+`SCORIA_BENCH_VAULT=<dir> cargo test -p scoria --release long_readers -- --ignored --nocapture`
+(`workspace/long_readers.rs`) on the 20k-note vault `scoria-bench generate` writes, a release
+build on the 128-core machine. The machine was not idle (load average 20 to 40 from other
+sessions), so the numbers are a few milliseconds noisy. Each is the median of three to five
+runs, on three notes: the first, the middle and the last in path order.
+
+**Where the 2 s went.** Timed in halves, one note's `mention_sections` was 42 ms for the
+incoming mentions (the note's own names over every other note) and 0.4 to 1.75 s for the
+outgoing ones (every note's names over this note's text: 3.5 KB took 1.75 s, 0.9 KB took
+0.43 s). The outgoing search is one regex,
+`(?i)(?:^|[^\p{L}\p{N}_])(name|name|...)(?:[^\p{L}\p{N}_]|$)`, over the vault's 28,134 names
+and aliases, run line by line. At about 0.5 ms per byte, its cost follows the length of the
+note. That fits the regex engine leaving its DFA for an alternation that size and stepping each
+byte through all of the names. Building the regex took 450 ms more, once, the first time a note
+was opened after the vault loaded. None of this was re-tokenising, case folding per alias,
+allocation or lock waits.
+
+**The trie.** `mentions::Finder` is now a trie of the names, folded, walked from each place a
+name may start. It finds what the regex found, its rules included: a name starts at the line's
+start or after a character outside `\p{L}\p{N}_`, the best-ranked name at the leftmost such
+place wins, a name must be followed by such a character or the line's end, the next search
+starts one character into the match, and links, code spans and fences are skipped as before.
+The rank is the regex's own order, longest escaped name first. The two parts that are easy to
+get wrong by hand come from `regex-syntax`, the parser `regex` uses, which was in `Cargo.lock`
+already: the simple case folds of each name's characters, and `[^\p{L}\p{N}_]` read under the
+case-insensitive flag (with the flag, U+0345 is a word character, because it folds with `ι`). A
+text's character is keyed by the least member of its fold class; two tests check that the
+classes partition Unicode and that ASCII's key is its upper case. The regex stays in the
+tests as the reference. `the_trie_finds_what_the_regex_found_on_the_corpus_and_demo_vaults`
+runs both over every note of `tests/corpus/vault` and the demo vault, with every name at once
+and with each note's own names (every 20th note in the corpus). 22,358 and 498 mentions agreed.
+`the_trie_finds_what_the_regex_found_on_random_text` runs 3,000 random cases from an alphabet
+built to make the two part: the Kelvin sign, the long s, `ẞ`, U+0345, link and code syntax,
+fences, CRLF. Two mutations were tried: the text side ignoring non-ASCII folds failed both
+tests, and ranking by unescaped length failed the random one.
+
+| One note's unlinked mentions | Before | After |
+| --- | --- | --- |
+| `mention_sections`, 128 threads | 391 to 1,767 ms | 4.8 to 7.0 ms |
+| the same with more context | 374 to 1,930 ms | 4.4 to 7.4 ms |
+| on 8 threads | — | 18.8 to 22.9 ms |
+| on 1 thread | — | 143 to 175 ms |
+| of which outgoing | 428 to 1,751 ms | 0.08 to 0.30 ms |
+| the vault-wide finder, built once | 451 to 469 ms | 99 to 117 ms |
+
+`linked_mentions` with more context, the Backlinks pane's other half, takes 0.1 ms and runs on
+the window. It was never one of the long ones.
+
+**Stopping.** A scan is given a `superseded::Ticket` from its owner's `Generation` and looks
+at it before each file. A newer scan, `Generation::stop` (closing the open note) or the owner
+being dropped (a Search pane closed) supersedes it, and it returns `None`.
+`compute_mentions` (opening a note, a change, "Show more context") and the Search pane's
+`run` take tickets. `request_linked_mentions`, for a linked Backlinks view whose note is not
+the open one, runs once per file and is never superseded. Measured from the moment of the stop
+to the scan returning: `mention_sections` on one thread, stopped 20 ms in, returned 0.2 to
+0.3 ms later; `run_search` for `the` on one thread, stopped 50 ms in, returned 4 to 10 ms
+later; on 128 threads, stopped 10 ms in, 2 to 11 ms later.
+
+**No lock across a scan.** The texts are an `Arc` of their map now. `texts_snapshot` takes it
+under a short read; `index_mut` gives a writer the map through `Arc::make_mut`, which copies it
+first when a snapshot is out. `mention_sections` scans a snapshot and reads the cache only for
+the note's aliases. `run_search` asks the query what it reads besides the path and the text
+(`Search::reads`: tags, blocks, sections, tasks, properties). A query of the text alone runs
+over the snapshot without touching the cache. One that reads more copies just those parts out
+of the cache under a read, which is the only part a writer can wait for, and matches with no
+lock held. Its results equal the single locked pass it replaces:
+`a_search_off_the_snapshot_finds_what_the_locked_one_found` keeps that pass as the reference,
+and 21 queries, one or more for every kind of term, agree on the corpus and demo vaults.
+`a_change_is_taken_in_while_a_long_scan_is_inside_its_loop` parks the mentions, a search of
+words and a search of properties inside their loops through the ticket, and a change has to be
+taken in (`apply`, through `index_mut`) within 5 s while each is parked. With the texts held
+across the mentions, or the cache across the search's matching, it fails ("the change waited
+for ..."). `a_change_taken_in_between_two_readers_stops_neither`, the deterministic test from
+the lock fix, still passes.
+
+"Before the snapshot" is the build with the trie and the tickets, the search still holding
+the cache and the texts.
+
+| A change to one note taken in | Before the snapshot | After |
+| --- | --- | --- |
+| with nothing reading | 0.2 ms | 0.2 to 0.4 ms |
+| while searches for `the` and one note's mentions run back to back on 8 threads, 20 changes | median 39 to 43 ms, slowest 46 to 48 ms | median 3.3 to 3.7 ms, slowest 4.0 to 13.0 ms |
+
+What is left is the copy. A snapshot is out nearly all the time while scans run back to back,
+so the change copies the 20k-entry map, path keys included, inside its write locks. That is
+likely most of the 3 ms, though it was not timed apart. Keys as `Arc<str>`, or a persistent
+map, would cut it.
+
+The search's own time barely moved. Measured interleaved with the locked version, on 128
+threads: `the` 63 to 68 ms against 61 to 63 ms, `"graph search"` 7.7 to 9.6 ms against 9.0 to
+11.5 ms, `/vault \d+/` 17.7 to 18.1 ms against 19.0 to 19.6 ms. `tag:#rope`, which reads the
+tags and so takes the two passes, came out 97 to 108 ms against 87 to 91 ms. On 8 threads the
+two were within a few milliseconds on every query (`the` 59 against 57 ms, `tag:#rope` 602
+against 590 ms). A first version took every note's inputs out of the cache for every query,
+and it cost 8 to 25 ms more. `Search::reads` took that back. The 600 ms for a tag on 8 threads
+was there before and is still there: it is the next thing to look at in the search.
+
+The graph's build still holds all three locks while it runs. It is not one of the readers a
+user starts again and again, and was left alone.
+
+### Syntax highlighting's long tail, 2026-12-24
+
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]],
+from 85 languages to 171, under 230 names with Prism's aliases. (The 2026-11-04 count of 122
+names was three short: the table it wrote held 125.)
+
+**The recipe held.** Every one of the 87 names the Obsidian probe saw highlighted and Scoria did
+not was looked up in Prism 1.29's components for a hook and for `markup-templating`. Two have
+one, and stay out: `soy`, which stands on `markup-templating`, and `xquery`, whose
+`after-tokenize` hook is JSX's walk with three differences (a `{{` opens nothing, a comment is
+kept, a run of only whitespace goes back to bare text). The other 85 went into `PORT` as they
+were — abap, actionscript, ada, apl, applescript, asm6502, autohotkey, autoit, basic, bison,
+brainfuck, bro, csp, dns-zone-file, ebnf, eiffel, excel-formula, gherkin, gml, haxe, hlsl,
+hpkp, hsts, ichigojam, icon, inform7, io, j, jolie, jq, jsonp, jsstacktrace, keyman, lilypond,
+livescript, llvm, lolcode, mel, mizar, mongodb, monkey, moonscript, n1ql, n4js,
+nand2tetris-hdl, neon, nsis, opencl, oz, parigp, parser, pascaligo, pcaxis, peoplecode, plsql,
+powerquery, processing, pug, puppet, pure, purebasic, purescript, q, qml, qore, reason, renpy,
+rip, roboconf, sas, smalltalk, solution-file, sparql, splunk-spl, sqf, stan, stylus, tap,
+textile, unrealscript, vala, visual-basic, wiki, xojo and yang — each with a sample of its own
+in `tools/prism-port/samples/`, written to reach most of what its grammar knows (Pug's script block
+and inline code, Stylus's selectors and mixins, Textile's and Wiki's inline markup).
+The script needed no change: every one of their patterns translated and compiled, no grammar
+object was claimed by two languages, and re-running it left the 85 existing files byte for byte
+as they were.
+
+**The engine needed one.** Two of the 85 differed from Prism, ABAP and Gherkin, by the same
+missing `<span>`: Prism makes a token of a match that is empty — ABAP's `string-template`
+between a template's `}` and its closing `|`, Gherkin's `important` after a bare
+`Background:` — and renders it as an empty span, and the engine was dropping every empty node
+when it finished a grammar, tokens included. It now drops only empty text, and `spans` leaves
+the empty tokens out, since they paint nothing. No earlier sample had one, so nothing else
+moved.
+
+**Checked.** All 171 Prism samples and all twenty Obsidian ones match byte for byte, every
+pattern compiles, and the table is unambiguous. 169 of the probe's 171 highlighted names
+resolve. The flair is its own table and does not follow: 84 of the 105 new names were in no
+flair probe, so until a run of Obsidian names them their flair is the word as written, which is
+what a word the probes never covered already shows.
+
+### The trackpad pinch steps the font size, 2026-12-24
+
+The pinch half of "Quick font size adjustment" ([[UI parity backlog]]; Obsidian's description
+names Ctrl + Scroll and the trackpad pinch-zoom gesture). gpui 0.3 raises a pinch as a
+`PinchEvent` on X11, Wayland, macOS and Windows, whose `delta` is the change in the gesture's
+scale since its last event; until now only the canvas listened for it.
+
+`quick_size_layer`, the capture-phase layer over the editor and the reading view that takes
+Ctrl+wheel, now takes the pinch too: with `baseFontSizeAction` on it steps the theme's size through
+the same `set_font_size` (the window file's `base-font-size`, `appearance.json` untouched),
+between the same 10 and 30, and stops the pinch going further; off, the pinch passes through. The
+arithmetic is `pinched` and `QuickFontSize::pinch_steps` in `theme/fonts.rs`: the deltas add up and
+every 0.1 of scale is one pixel, the remainder carried within a gesture and dropped at the next
+`Started`. **The 0.1 is Scoria's choice, unprobed**: the 2026-11-04 probe drove only the wheel and
+never tried the pinch, so nothing recorded says how far a pinch moves Obsidian's size.
+
+A canvas card's editor is an `Editor` and carries the layer, so the canvas turns the pinch off on
+it (`set_pinch_font_size(false)`): the pinch over a canvas, an edited card included, stays the
+canvas's zoom. Ctrl+wheel over that card is as before. The graph never had the layer.
+
+**Checked**: unit tests on the accumulation, the direction, the clamps, a new gesture and the
+setting off; `cargo fmt --all -- --check`, `cargo test --workspace --locked`, `cargo clippy
+--workspace --all-targets`, `cargo build --locked -p scoria`. **Not checked**: a real trackpad on
+any platform, nor whether 0.1 feels like Obsidian's pinch.
+
+### Extending a selection and renaming from the title in reading view, 2026-12-24
+
+Two reading-view gaps of the [[UI parity backlog]], probed first in Obsidian 1.15.1
+(`tools/obsidian-probe/reading-selection-and-title.mjs`) and recorded in
+[[Specification#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]].
+
+- **`reading/extend.rs` holds the rules without gpui.** A motion takes the note's runs, the head and a
+  `Geometry` (where a run is on screen, the caret at an offset, the offset at a point) and answers the new
+  head, or that the line it wants is not painted. `Painted` in `reading/view.rs` is the real one, filled by a
+  small canvas inside each run as it is painted and cleared every frame. The run's box is its text layout's
+  own, not the element's: the element has the block's padding in it, and with that Shift+Down stuck at the
+  end of the first paragraph, which driving the app showed and the unit tests could not.
+- **The list is virtual**, so a line off screen has no layout. The view scrolls its block in and finishes the
+  motion after the next frame (`Awaited`), a few tries at most.
+- **Word stops are Unicode's segments** (`next_word_end`, `prev_word_start` in `scoria-text`), held by a test
+  to the stops the probe recorded.
+- **The title goes through what is there**: `inline_field` for the field, `TitleRename` for the decision,
+  `Workspace::rename_from_inline_title` for the name check and the links. The editor's title takes the same
+  path and now renames when it loses the focus, by Tab and by Arrow Down, instead of dropping the name.
+- **A selection outlives a rebuild that comes to the same runs**, or the click that blurs a title would lose
+  its place to the reload its rename causes.
+- **Ctrl+A no longer selects the note**: Obsidian shows a notice, and Ctrl+C with nothing selected copies the
+  source.
+
+**Driven** in a debug build over the control socket in a private headless sway, on a throwaway vault: every
+motion from a range at the top of a 48-block note, 30 presses of Shift+Down and 40 of Shift+Up through the
+edge of the view, Shift+click before, after and in a table cell, after a double and a triple click; the
+reading title left by Enter, Escape, Tab, Down, Up, a click, the quick switcher, Ctrl+E and another note, and
+the editor's by Enter, Tab, a click, Ctrl+E and another note, with the file names and the linking note read
+from disk; refused names by Enter, Tab and a click. The clipboard was read with `wl-paste` after keys from
+`wtype`, since a key sent over the socket has no input serial and the compositor drops its copy. **Not
+checked**: macOS and Windows, a real GPU, a popout window, an input method in the title, and
+right-to-left text in the app.
+
+### Vim marks, 2026-12-24
+
+The manual listed marks among Vim's missing keys. They are there now, as
+[[Specification#Vim marks, from codemirror-vim's source]] records: `m`, `` ` `` and `'`
+as motions, the `` ` ``/`'`, `.`, `<` and `>` specials, `` ]` `` and its three siblings,
+the jump list with `Ctrl-O` and `Ctrl-I`, and `:delmarks`.
+
+- **The marks live in the buffer, not in `Vim`**: `scoria_text::marks::Marks` is a field of
+  `TextBuffer`, and every place the buffer's text changes (`edit`, `apply_edits`, `undo`,
+  `redo`, and through `apply_edits` `absorb_file`) maps them over the replacements it
+  applied, as the planted auto-pair closers are. Typing in insert mode, the editor's own
+  commands and a Bases write move them without Vim seeing the key, and `load` clears them,
+  so a note opened in the editor starts with none. No change to the app crate.
+- **The mapping is CodeMirror's `mapPos` with `assoc` -1 and `MapMode.TrackDel`**, which is
+  how codemirror-vim's adapter keeps a bookmark; the jump list is its 100-slot ring with
+  the same pointer, head and tail, deleted entries skipped the same way.
+- **`J`, `>` and `<` became one edit per line**, the joint or the indentation alone, instead
+  of one replacement of every line, which would have deleted every mark inside them.
+  CodeMirror edits per line for both. The case operators and `r` still replace their range
+  whole, as codemirror-vim does, so a mark inside one is gone.
+- **What is not there**: `:marks`, which prints a table to a dialog; ~~`gv`, which reselects
+  codemirror-vim's last selection rather than `<` and `>`~~ (there since 2026-12-25, with visual
+  block mode: [[#Vim visual block mode, 2026-12-25]]); and the `]<character>` symbol
+  motions beside `` ]` ``.
+
+Tested in `scoria-text`: the mapping, the names and the jump ring in `marks.rs`; every mark,
+motion, operator, the visual and special marks, edits from outside Vim and two buffers under
+one `Vim` in `vim.rs`.
+
+### A new note opens with its inline title focused, 2026-12-24
+
+The New note half of the backlog's "The Files header's New folder asks for a name before it
+creates anything". Obsidian 1.15.1 opens `Untitled` with the note's inline title focused for
+every New note gesture ([[Specification#Which tab a new note opens in]], the 2026-12-07 probe);
+Scoria opened a "Rename file" prompt over it. `Workspace::new_note`, which the Files header's
+button, the empty tab's pill, `file-explorer:new-file` and its two variants and a folder's menu
+all reach, now opens the editor's inline title with its text selected instead
+(`Editor::enter_title_from_above`, made public: the state Arrow Up from line 0 leaves it in, read
+on 2026-11-08), so the first key typed replaces the name and Enter renames through the title's own
+commit. The field's choice is a pure function, `selected_title_field`, held by
+`a_new_notes_title_opens_with_all_of_its_name_selected`.
+
+Left as it was, because Obsidian's behaviour there is unrecorded: with `showInlineTitle` off
+there is no title to focus and the rename prompt still opens; a new note opens in editing even
+under `defaultViewMode: preview`. The New folder half landed on 2026-11-16 (`bc6620a5`); the
+backlog entry now says so.
+
+The workspace wiring has no gpui test harness, so it was driven in the app instead: a debug build
+on a two-note scratch vault in a private headless sway, over the control socket. With `Plan`
+open, `file-explorer:new-file` opened `Untitled.md` in a second, active tab with the focus on
+`title-field` and no modal; the keys `H`, `i`, Enter left `Hi.md` (0 bytes) and `Plan.md`
+unchanged. With `showInlineTitle: false` the same run opened the Rename prompt (`Untitled`
+selected, focus `prompt-input`), as before. Not driven: a folder's menu and the header button's
+click (the button runs the same command).
+
+### AND in search, keys in a table cell, Edit link and Edit tag, 2026-12-24
+
+Three places where the record of the same day (Obsidian 1.15.1,
+[[Specification#AND is a word, 2026-12-24]],
+[[Specification#Typing into an empty table cell, 2026-12-24]],
+[[Specification#What Edit link and Edit tag do, 2026-12-24]]) showed Scoria doing something else.
+
+- **`AND` is the word "and".** `scoria-search` had read a trailing `AND` as an operator with
+  nothing after it, which matched nothing. `at_dangling_and` is gone, so `foo AND` finds the notes
+  with both words and `AND` alone is a search.
+- **Every key in a table cell writes the table.** The cell's field used to be written once, when
+  the cell was left, and only over the cell's own bytes: `xy` in an empty cell gave `|xy     |`.
+  Now `TypedCell` (`scoria_text::table`) keeps the table from the click that opened the cell, and
+  each key renders it again with the text in hand (`Table::type_cell`), so the header and the
+  delimiter row grow and shrink with it and an autosave holds what has been typed.
+  - *Undo.* All the typing between opening a cell and leaving it is one step, as it was. How
+    Obsidian groups it was not recorded. `TextBuffer::rewrite` lets the step grow: it keeps the
+    first table and the last, not a copy for each key, and goes away when the two are the same.
+  - *The caret.* The document's caret follows the field's, at the columns the probe read after each
+    key. So Ctrl+Backspace and Ctrl+Delete had to become the cell's: they ran on the document,
+    where they can take the pipe.
+  - *A space at the end* counts in the width while the cell is open (the probe's right-aligned
+    `| xy  |`) and is dropped as padding when it is left. What Obsidian leaves then was not
+    recorded; the next click's re-pad drops it too.
+  - *The widget is a parse behind the keys*, and a key can move every cell of its table. The open
+    cell is therefore drawn, and another cell of that table clicked, by row and column (`NoteCell`)
+    and not by byte range.
+  - *A table inside a callout* is not one `table_at` finds. Its cell is still written when it is
+    left, and only the cell, but the text takes the padding's place there too.
+- **Edit link and Edit tag** stand where Format does, on a link and on a tag, a dangling link, an
+  external one and a bare address included. They select what one would retype (`edited_part`) and
+  write nothing.
+
+**The cost of a key**, release build, a table of six columns, the last cell typed in: 0.08 ms with
+100 rows, 0.8 ms with 1,000 (127 kB) and 10 ms with 10,000 (1.3 MB), next to 0.2, 1.9 and 23 ms for
+the parse that follows an edit in the background.
+
+**Checked.** The rows and carets of the probe's table, key by key, for its padded, unpadded,
+one-space, no-outer-pipe, wide, right-aligned and centred tables; a CRLF file through typing, a
+pipe, undo and redo; wide characters, emoji and escaped pipes read back; the selection for every
+link and tag shape in the record.
+
+**Driven** in the debug build over the control socket in a private headless sway, on a throwaway
+vault, the files read from disk. A CRLF table with `| 1 | |` took `x`, `y`, a space and `z` and held
+the probe's bytes after each; one Ctrl+Z took the word back, and undoing everything gave the original
+file. Tab past the last cell, arrows, a click into another cell with no pause after a key, and a
+callout's table wrote what they should. On a 300-row table the view stayed where it was scrolled while
+typing. Edit link and Edit tag, right-clicked and picked in Live Preview and Source mode on seven
+shapes, selected what Obsidian selects and left the note unchanged on disk.
+
+**Still open.** *Open link in default browser*, *Copy URL* and *Create this file*, which the same
+menus hold in Obsidian, came the day after ([[#The link rows of the right-click menus, 2026-12-25]]). Link suggestions still do not open in a cell. Clicking into the
+ragged 300-row table scrolled to its end: the re-pad reveals the caret's line, which is folded
+into the table. Leaving a cell that was typed in reveals the same line. Both did so before, and are
+fixed in [[#The view under a table cell, and composing in a field, 2026-12-24]].
+
+### Dashes and callout icons in Export to PDF, 2026-12-24
+
+Two of the differences the manual lists for Export to PDF are gone.
+
+- **A Mermaid diagram's dashed lines print dashed.** `Item::Path` carries a dash array (dash
+  and gap lengths in turn, empty for solid). `Flow::diagram` hands it the stroke's own
+  `Stroke.dash` from `scoria-mermaid`, scaled with the diagram; `dash_array` repeats an odd
+  count, as SVG does, and turns an array with a negative length or no length above zero into
+  solid. The PDF sets it as krilla's `StrokeDash`, the PNG as tiny-skia's. Every other path
+  (math, the done task's tick) stays solid.
+- **A callout's icon prints beside its title.** `Block::Callout` has an `icon`, the SVG of the
+  Lucide drawing the reading view uses; `workspace::exports` fills it from
+  `assets::callout_icon` and the bundled `icons/*.svg`. The layout draws it 16 px square in
+  the callout's colour, at the content's left edge and centred on the title's first line,
+  and sets the title 8 px after it, as the reading view's row does. The icon is not embedded
+  as a picture: `icon_paths` parses it with usvg and turns each stroke into the filled outline
+  it paints (its own width, caps and joins, round in Lucide's), so the PDF holds vectors, the zero-length
+  dot of `info` is drawn, and the PDF and the PNG draw the same shape. An SVG that does not
+  parse leaves the title where it was.
+- **Export as image gets both.** A canvas card's note text goes through the same layout and
+  the PNG backend draws the same items, so a dashed diagram or a callout in a card exports the
+  same way.
+
+**Checked.** Unit tests in `scoria-export`: a `-.->` edge lays out with a dash array and a
+`-->` edge without one; a dashed line written to a PDF and rendered back by `scoria-pdf` reads
+as ten runs of ink where the solid line reads as one; the callout's title moves 24 px over
+with an icon and not without, the `info` circle's outline lands in the 16 px box centred on
+the title's line, and the PDF rendered back has ink in the callout's blue where the icon
+goes. In the app crate, a callout of four types carries the same SVG bytes the reading view
+loads. Not checked: a PDF opened by eye in a viewer, and a multi-line title, whose icon sits
+on the first line where the reading view centres it on the whole row.
+
+### The reading view's HTML sanitizer, 2026-12-24
+
+The reading view showed an inline `<script>…</script>` and an unknown tag such as `<foo>` as
+muted source, where Obsidian's sanitizer takes the first out with its content and unwraps the
+second. Nothing new was probed: the cases are on record in
+[[Specification#Sanitizer, 26 single-construct cases]], the 2026-10-25 table of which tags survive
+(`<object>` unwrapped to `object body`; `<embed>`, `<style>`, `<link>`, `<meta>` and `<script>`
+gone), the 2026-11-04 run's reading view (`Unknown <foo>foo tag</foo> and <script>x</script> end,
+<!-- a comment --> after.` rendered `Unknown foo tag and  end,  after.`, read off
+`tools/obsidian-probe/results/2026-11-04-raw-html-live.json`) and the corpus's
+`edge/Probe Inlines` (`<not an autolink>` vanished, `<script>alert(1)</script>` left two spaces).
+
+**What was built.** `reading::model::RichBuilder` sends a tag outside its drawn subset through
+`Sanitized`: `Drop` for `<script>` and `<style>`, which sets `dropping` until the element's own
+closer (or the end of the text) so no text, link or image is set meanwhile; `Unwrap` for an
+element name the HTML standard does not define, and for `<object>`, `<embed>`, `<link>` and
+`<meta>`; `Source`, muted as before, for a real element it cannot draw (`KNOWN_HTML_ELEMENTS`:
+`<iframe>`, `<input>`, `<q>`, ...) and for a hyphenated custom-element name, which no probe has
+covered. `html_token` reads CommonMark's tag name (a letter, then letters, digits and `-`).
+`rich_from_html`, which a raw container block and Live Preview's widget share, skips a script's
+raw text to its closer, so `a<b` inside it is not read as a tag. Live Preview is left alone (pull
+request #110 works there): `html_inline_widget` builds with `keep_unknown`, which keeps the old
+muted fallback, so its output is unchanged.
+
+**Tests.** `inline_html_outside_the_subset_stays_muted_source` pinned the old behaviour and is
+now `inline_html_outside_the_subset_is_sanitized`; new beside it: the 2026-11-04 sentence word
+for word, a script and a style with Markdown, a link and tags inside, unknown elements and
+`<object>`/`<embed>`/`<link>`/`<meta>` with the unclosed `<not an autolink>`, nesting both ways
+with `<b>`, an unclosed script stopping at its paragraph, `on*` handlers and `javascript:` hrefs
+beside kept `https:` and `obsidian:` ones, the kept-but-undrawn elements, and a container block.
+
+**Left, unprobed.** A custom element (`<my-el>`), an unclosed `<script>` inline (dropped to the
+paragraph's end, as the block case is), a stray closer, `<template>`, `<noscript>`,
+`<textarea>`, SVG and MathML, an entity-obfuscated `javascript:`, and a script that spans an embed
+on its own line. Whitespace either side of a dropped element is kept as written where the browser
+collapses it on screen. Live Preview's widget still keeps `<foo>x</foo>` as source where Obsidian
+makes a widget of `x`. Not driven in the app: checked by the model's unit tests only.
+
+### Accessibility, the ribbon first, 2026-12-24
+
+[[Accessibility]] said the gpui pin predated AccessKit and that the bump came first. The bump to
+0.3.0 on 2026-12-11 was that bump, and nobody had looked at what it brought. This is the look,
+and the first surface built on it. The note is rewritten to what was found; this is the day.
+
+**What gpui 0.3.0 has.** Accessibility is on unless the app asks for `new_inaccessible`, and
+costs nothing until a client listens: on Linux `accesskit_unix` watches the session bus's
+`org.a11y.Status.IsEnabled` and gpui builds a tree only in frames where it is true. A node is
+an element with an id and a `.role(…)`; a `div` without a role, and all text that was not given
+an id, is not there. The builders cover names, descriptions, toggled, selected, expanded,
+values, levels, set positions, table geometry, an active descendant and per-action handlers.
+There is no builder for disabled, read-only, live regions or relations; the raw node, reached
+through `a11y_synthetic_children`, takes them. A client's click with no handler is a mouse
+press and release at the node's centre. `zoom.rs`'s platform wrapper already forwarded the
+three window calls, so nothing had to be switched on.
+
+**What Obsidian has** (`tools/obsidian-probe/accessibility-ribbon.mjs`, 1.15.1 in a private
+headless sway, [[Specification#Observed accessibility tree, Obsidian 1.15.1]]). Less than
+expected. The ribbon's buttons are `div`s with an `aria-label` and nothing else: Chromium serves
+each as a `generic` with a name, no role, no state, not focusable, and Tab never reaches one.
+The ribbon itself is ignored. The whole window has four real buttons and no toolbar, tab list,
+tree or dialog. The names are the tooltips. The fresh data directory updated itself to 1.16.2
+between two runs, which is how it was seen that 1.16.2 turned the two sidebar toggles into
+focusable buttons named "Toggle left sidebar" and "Toggle right sidebar"; the run was then made
+again whole on 1.15.1 with `updateDisabled` written first. Both results are kept.
+
+**What was built.**
+
+- **`crates/scoria/src/a11y.rs`**, the one place a surface says what an element is: the
+  `Accessible` trait on anything with an element id, with `.a11y_button(name)`,
+  `.a11y_toggle_button(name, pressed)` and `.a11y_toolbar(orientation)`. Its header states the
+  rule: Obsidian's names, the role the thing is, Obsidian's keyboard.
+- **The ribbon.** `render_ribbon`'s three button closures call it with the label they already
+  passed to the tooltip, and the buttons' column (`.side-dock-actions`) has an id and is a
+  vertical tool bar. "Start/stop recording" is a toggle button, pressed while a recording runs.
+  No button is a tab stop, as none is in Obsidian. Nine lines in `workspace.rs`.
+- **The pane headers' buttons.** `tree::nav_button` already took its label; one line there
+  gives every dock pane's header buttons the same role and name.
+- **`tools/atspi-probe/`**: `session.sh` starts a headless sway under a D-Bus session and a
+  runtime directory of its own, turns accessibility on in it and runs commands inside;
+  `dump.py` reads the AT-SPI tree with libatspi, as an outline or JSON, and can run a named
+  object's action.
+
+**Checked through AT-SPI**, a debug build on a throwaway vault with all eleven ribbon plugins
+on, in that private session. Before: `application "scoria"` holding `frame "Alpha - sv -
+Scoria"` and nothing else. After: the frame holds `tool bar [vertical]` with eleven children
+in ribbon order, ten `button`s and one `toggle button`, each with its label as its name and one
+action, `click`, and after it the four `button`s of the Backlinks pane's header. The first
+button's extents read 7, 48, 28 × 24; Obsidian's button is at 7.5, 48, 28 × 24. `click` on "Open
+command palette" through AT-SPI returned true and the control socket's `state.modal.kind` read
+`palette`. Turning `IsEnabled` off took Scoria off the accessibility bus and on brought it back
+with the same tree. Both dumps are in `tools/atspi-probe/results/`. Two tests in `ribbon.rs`
+hold the labels to the names in the probe's JSON and pin what Obsidian's buttons are.
+
+**Not checked.** What Orca says: the tree is right, the speech is unheard. `pressed` on the
+recording button, which needs a recording and so the microphone. macOS and Windows entirely:
+AccessKit's adapters are compiled in and no client has been pointed at either.
+
+**Left for the next pass**, because they are drawn in `workspace.rs`, where other branches were
+working: the tab headers, the Files pane's header buttons and the two sidebar toggles (which
+have no name to take on 1.15.1). The vault profile's Help and Settings have no name in Obsidian
+at all. After those, the order in [[Accessibility#What is next, in order]]: a node for whatever
+holds the focus comes before any tree or list, because today a screen reader sits on the window
+whatever the keyboard does.
+
+**Traps.**
+
+- **The accessibility bus starts its registry through the person's systemd.** `at-spi-bus-launcher`
+  runs a dbus-broker with `--scope user`, so a private session's bus asks the desktop's systemd
+  for a unit that already exists there, and a client's first call fails with "Could not activate
+  remote peer 'org.a11y.atspi.Registry': unit failed". Nothing of the desktop's was changed by
+  it. `session.sh on` runs `at-spi2-registryd` inside the session instead.
+- **Private means four things at once**: `XDG_RUNTIME_DIR` (the bus socket lives in
+  `at-spi/` under it), `DISPLAY` unset (the launcher otherwise writes its address on the X root
+  window), `GSETTINGS_BACKEND=memory` (it mirrors `IsEnabled` into GSettings) and a session bus
+  from `dbus-run-session`. The desktop's `IsEnabled` read `false` before and after.
+- **A `run-block.sh` run under `NIXOS_OZONE_WL=1` leaves its Obsidian running**, and a fresh
+  data directory updates itself; both are in `tools/obsidian-probe/README.md`'s traps.
+
+### Properties edited in reading view, 2026-12-24
+
+The reading view's properties block was read-only but for a pill's × and Add alias's field.
+Obsidian's is the same live widget as Live Preview's
+([[Specification#Observed properties-in-reading-view behavior, Obsidian 1.14.4]]): key inputs,
+value fields, the type icon's menu and "Add property". Now Scoria's is too, with no second
+implementation:
+
+- **One widget, one write.** `Editor::reading_properties_host` builds the reading view's
+  `PropertiesHost` the way `pane_properties_host` builds the File properties pane's, every click
+  going to `Editor::surface_property_action` (the pane's handler, generalised over
+  `PropertySurface`) with `PropertySurface::Reading`, and from there to the editor's own
+  `property_action`. The bytes come from `properties::buffer_edits`, now the one function every
+  surface ends in (`scoria_formats::properties::plan`, or a new block over a note with none).
+- **Pairing.** The workspace hands each group's reading view its editor as it makes the two
+  (`ReadingView::attach_property_editor`), so the field, its keys (`pane_field_keys`), typed text
+  and Escape already built for Add alias's field work for every field. The host is only built
+  while the editor holds the note the view shows (`reading_edits_note`); otherwise the block is
+  read-only, as before.
+- **Writing.** The editor's `Edited` already rebuilt the reading view from the buffer and saved
+  at once in reading view (`reading_follows_pane_edit`), so no new event was needed. A click on
+  an affordance takes the keyboard into the view and stops there, or the view's own press handler
+  took it for a click away and wrote the field just opened.
+- **Commands.** `markdown:add-metadata-property` in reading view opens its row in the block under
+  "visible" and in the File properties pane otherwise, where Add alias goes (inferred for this
+  command). `editor:toggle-fold-properties` already folded the reading view's own block; the fold
+  is handed across on a mode switch and kept per note in the fold store, as the spec has it.
+- **A CRLF bug in the shared path.** A property added to a CRLF note with no block made the block
+  with `\r\n` inside the `\n`-ended buffer, which the save wrote back as `\r\r\n`. Now `\n`.
+
+**Tests**: nine in `properties.rs` (`reading_*` and `a_new_block_takes_the_files_line_endings`)
+run a reading-view edit end to end through a `TextBuffer` -- the file loaded, rows built, a field
+typed and committed, `buffer_edits` applied, the file contents written -- over a block with a
+comment, keys out of order, double and single quotes, a checkbox and a block list, each with and
+without a BOM and in LF and CRLF: a value edit, a key rename in place, a retype to List, a
+checkbox, Add property (`demo:` then `demo: hello`, an unnamed row writing nothing), a pill, the
+menu's Remove and an untouched field each change exactly their own line. Two in `workspace.rs`
+pin the command's routing and the editor-holds-the-note gate.
+
+**Driven** in the debug build over the control socket in a private headless sway
+(`tools/atspi-probe/session.sh` with its own runtime directory) on a throwaway vault whose
+`Note A.md` had a BOM and CRLF endings, a comment, `link: "[[Note B]]"` and `quoted: 'single'`:
+a click past `alpha-note`, ` edited` typed (file unchanged), a click on the body (file
+`zebra: alpha-note edited`); the `count` key clicked, End, `9` and a click away (`count9: 3` in
+place); Add property, `demo`, Enter (`demo:` written, focus in the value), `hello` and a click
+away (`demo: hello`); the type glyph's menu and its submenu drawn, List picked (`Status:` and
+`  - draft`, `types.json` gaining `"Status": "multitext"`); a pill's × (`tags:` then `  - two`);
+`zzz` then Escape in a value (file unchanged, keyboard left in the view); the checkbox
+(`done: false`); `editor:toggle-fold-properties` folding the block; and
+`markdown:add-metadata-property`, `viacmd`, Enter, `x`, Tab (`viacmd: x`). Every read kept the
+BOM, every `\r\n`, the comment and both quoting styles.
+
+**Not done**: the × at the end of each row is Live Preview's, where Obsidian has Remove in the
+type menu only; ~~the key-suggestion popup a new row opens in Obsidian is not built in either view~~
+(built 2026-12-25, with the value lists: [[#Property suggestions, 2026-12-25]]).
+
+### Plugin rows where Obsidian puts them, the header title, Create note to the right, and copies, 2026-12-24
+
+Four gaps the probe batch of 2026-12-24 found (Obsidian 1.15.1; the scripts and results are
+`plugin-menu-rows`, `new-note-view` and `folder-copy-links` in `tools/obsidian-probe`), closed.
+
+**A plugin's menu rows** (`file_menu::with_plugin_rows`). Each menu has its sections in Obsidian's
+order (`section_order`: the Files view's, More options', a tab's and the editor's). A row goes after
+the rows of its section; in a section the menu knows but does not draw, or with none, it gets a group
+at that section's place, so a row with no section stands above *Rename...* and *Delete*; any other
+name goes to the very end, a group for each. `goes_above` holds what Obsidian adds after it has asked
+the plugins, which stays below their rows: *Add file property* and *Export to PDF...*, *Open linked
+view*. The menus no probe opened (a link in reading view, a search result, a Bases row, the Links
+panes) take the Files view's order.
+
+- **Load order** is `scoria-community-plugins.json`'s: `Runtime` loads the plugins in the order the
+  list has them and now keeps it (`order`) beside its map by id. That is Scoria's counterpart of the
+  `community-plugins.json` order Obsidian showed. A plugin switched on in Settings goes to the end.
+- **The editor's target** carries the selection from before the right click (`ContextMenu::before`).
+  The host still keeps the target the rows were asked about and checks a click against it, so the
+  click is told the same selection. Which plugins are asked is the read grant's, unchanged.
+- **Not matched:** on a wikilink in the editor Obsidian fires `file-menu` and then `editor-menu` on
+  one menu; Scoria asks for `editor-menu` alone. The misspelled word a right click selects was not
+  probed; the plugin is told the selection before it there too.
+
+**A new note with `showInlineTitle` off** has the view header's title focused with the name selected
+(`Workspace::enter_view_title`), for every New note gesture, in a popout as well. With the header
+hidden too ("Show tab title bar" off, not probed) the rename prompt stays.
+
+**`file-explorer:new-file-in-new-pane`** makes a group to the right, half the width, with the note
+alone in it, titled as the others are. The note is made before the split, so a failure leaves no
+empty group. `split_off` is the half of `split_beside` the two share.
+
+**Make a copy.** A folder's copy has its row in inline rename (`name_new_folder`, New folder's own
+path) and a note's copy opens with its inline title focused. The copy now takes the files whose names
+start with a dot; a *folder* whose name does was not in the probe's fixture and was left out until
+[[#A folder copy that says what it left out, 2026-12-25]].
+Copying also became stricter: the files are made with `create_new`, so nothing on disk is written
+over and no link standing at the new name is written through, and a symbolic link as the source is
+refused rather than copied as what it points at. A note's copy with `showInlineTitle` off just opens:
+that was not probed.
+
+**Tests.** The probe's own outlines, less the rows Scoria leaves out, on four file menus and two
+editor menus with two plugins and fourteen sections (`plugin_rows_stand_where_obsidian_puts_them_*`);
+the host's order with two guests enabled both ways round; the header title's text and selection; the
+dot file, and the links and names a copy must not touch.
+
+**Driven** in the debug build over the control socket in a private headless sway, on a throwaway vault
+with `examples/community-plugin` and a variant of it enabled, whose id sorts first and stands second
+in the list. The six menus read as above with *Count words* before the variant's row. With `First
+line` selected, a right click on the fifth line moved the caret to byte 37, and the rows and the
+click both said `First line`, 0 to 10. The rest: `file-explorer:new-file-in-new-pane` (two groups of
+equal width, focus `title-field`), a note copied from the command and from its row, a folder copied
+from its row (`Box 1` selected in the field, renamed on Enter, `Empty/.keep` in the copy, a link to
+`/etc/hostname` not), and with `showInlineTitle: false` and `defaultViewMode: preview` the header's
+title from the three new-file commands, the palette, a folder's menu and in a popout (focus
+`view-title`; Enter renames and goes to the editor, Escape leaves the name).
+
+### Editing a note in its canvas card, and Reload page, 2026-12-24
+
+GitHub issue #48's last two rows. The canvas menus had been Obsidian's row for row since the
+second pass ([[UI parity backlog#The canvas menus, against the probe of 2026-12-12]]), with two
+rows still drawn greyed and tagged "not in Scoria yet": *Edit* on a Markdown file card, and the
+link card's *Reload page*. One is built and the other is taken out. Probed first, see
+[[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]].
+
+**The probe.** `tools/obsidian-probe/canvas-card-edit.mjs`, seventeen steps over CDP on Obsidian
+1.15.1 in a private headless sway (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`, its own
+`XDG_RUNTIME_DIR`, session bus, `USER_DATA_DIR` and scratch vault, `CDP_PORT=9517`,
+`NIXOS_OZONE_WL=1`, `DISPLAY` and `LD_LIBRARY_PATH` unset), raw results in
+`results/2026-12-24-canvas-card-edit.json`. The editor is in an iframe of the card, and the
+iframe's document is the page's to read (`iframe.contentDocument`), so one `Runtime.evaluate`
+sees the card, the editor's classes and the CodeMirror view behind `node.child.editMode`. What
+it corrected or added:
+
+- **Escape does end it.** The second pass read `is-editing` still on the node after Escape and
+  wrote "Escape did not end it". The class and the node's flag do linger, but the iframe is
+  gone, the rendered note is back and the keyboard has left: a state to read from the DOM, not
+  from the flag.
+- **A double click is a way in, Enter is not**, and the double click's caret is the editor's own
+  `posAtCoords` of the click, which is not the line the rendered card had under the pointer.
+- **A card with a `subpath` edits its part of the note alone**: the lines under the heading up to
+  the next heading of its level or higher, the heading's own line kept out and shown as the
+  title; or the one block.
+- **The note is written two seconds after the first unsaved keystroke and at once on the way out**; the
+  `.canvas` and the canvas's history are not touched, so the canvas's Ctrl+Z does not undo it.
+- **A tab on the same note is the same document**: it showed the keystroke before the disk had
+  it, and its Ctrl+Z took the card's edit back.
+- An emptied note is an empty file whose card stays; a `\r\n` note comes back `\n`.
+- Seen and not followed: a second card over the same note wrote a stale copy of the text around
+  its section over the file, bringing back two characters that had been typed, saved and undone.
+
+Three traps for the next probe on this machine. `run-block.sh`'s kill pattern does not match an
+Obsidian the nix wrapper started with `--ozone-platform=wayland` (the flags sit between the asar
+and `--user-data-dir`), so the instance outlives the run and the next one stops at "Obsidian is
+already running": kill it by its data directory. A `pkill -f` on that directory's path kills the
+shell that typed it, whose own command line holds the path; anchor the pattern on `^/nix/store`.
+And Escape leaves the node's stale `is-editing` behind, so a step that asks `node.isEditing`
+after an Escape, or presses *Edit* again on that card, is reading the leftover: the results
+file's `note` names the two readings this spoiled.
+
+**What was built.**
+- `scoria-canvas::note_edit`: `NoteEdit`, the session without the editor — the file's bytes as
+  read, the text before and after the part in the editor, the write for what the editor holds
+  (`NoteWrite`: the bytes expected on disk and the bytes to put there), and `heading_body`, the
+  span under a heading. The byte rules are the editor's own, through `scoria_text::FileText`
+  (now a dependency of the crate): the byte order mark and the dominant line ending go back on,
+  and an unchanged text writes nothing. Eleven tests, the probe's bytes among them.
+- `reading::model::section_span`: the part of a note a `subpath` names, from the same `section`
+  and `block_by_id` the card's drawing uses, as a title and a byte range. One test over the
+  probe's five cards.
+- `CanvasView`: `CardEditor` gains `note`, the `NoteSession` (path and `NoteEdit`). *Edit*
+  (`edit-note`) and a double click call `request_note_edit`, which selects the card and raises
+  `CanvasEvent::EditNote`; the workspace answers with `open_note`, and `sync_editor` opens the
+  editor through `open_note_editor`: `Workspace::give_editor_the_vault` and `configure_editor`
+  as for a tab's editor, Live Preview unless `livePreview` is off, `showInlineTitle` obeyed, the
+  caret past the frontmatter or at the click (`Workspace::caret_when_laid_out`, the page
+  preview's). An edit raises `NoteEdited`; closing raises `SaveNote` with whatever is unwritten.
+  The scene is never touched, so `dirty` and `can_undo` stay false. `invalidate` now also asks
+  `note_file_changed`: a session with nothing unwritten re-reads its note, and closes if its
+  heading or block is gone. `release` and a `load` of another file end the session through
+  `end_note_session`, since no frame will come to close it. The state dump carries
+  `canvas.editing_note`.
+- `Editor::set_fixed_title`: a title drawn where the inline title is and not a field — the
+  note's name, or a section's heading; an empty one (a block card) draws none.
+- `Workspace`: `begin_card_note` writes every editor holding the note (`editors_holding`) that
+  has unsaved edits before the card opens; `flush_card_notes`, called from `flush_save`, writes
+  every canvas's card session, the active group's or not; `write_card_note` refuses while a
+  holder is dirty, writes through `VaultState::write_card_note` (the path checked for links, the
+  file required to be the bytes the card read, a missing file not recreated), hands the bytes to
+  each holder with `Editor::absorb`, takes the File recovery snapshot and re-indexes at once.
+- `scoria-canvas::menus`: `EDIT_NOTE` and the two `edit-note` rows lose `not_yet`; the link
+  card's `reload-page` row is gone. `Entry::not_yet` and `RowItem::not_yet` stay as fields the
+  view still knows how to draw, and a test holds that no row carries them. The one
+  thing on the canvas still tagged "not in Scoria yet" is the custom colour swatch of *Set color*,
+  which is drawn by the view and is not a row of these lists.
+
+***Reload page*, decided rather than built.** The row acts on the page in the link card's
+`webview`. Scoria has no web engine, which is why the nine `webviewer:*` commands are left out
+([[#Window zoom, always on top and app reload, 2026-11-15]]), and its link card draws the host
+and the address and fetches nothing — no preview, no title, no favicon — so there is no state a
+reload could refresh. A row that can never act is the placeholder the issue is about, so it is
+removed and listed as a difference: the link card's list is Obsidian's less that one row. If a
+link card ever fetches something (the page's title is the obvious first thing), the row comes
+back as "fetch it again".
+
+**Tests.** `scoria-canvas`: `note_edit::tests` (11), and the menus' tests moved to the new
+lists (`no_row_is_drawn_without_being_built`). `scoria`:
+`a_cards_subpath_names_the_part_its_editor_holds`, and
+`editing_a_file_card_writes_the_note_and_leaves_the_canvas_alone`, which drives both kinds of
+session through `VaultState::write_card_note` on a temporary vault: a note with a byte order mark
+and `\r\n` keeps both, the `.canvas` keeps its bytes and its scene has nothing to save or undo, a
+stale session is refused, and a deleted note is not made again. The second review made the
+scene half of that test real and added three more (below).
+
+**Driven.** The debug build in the same private sway over the control socket, with grim, on a
+copy of `docs/scoria-demo` given a canvas of six cards. A selected note card's row read Remove,
+Set color, Zoom to selection, Edit, none tagged; its right-click list was Obsidian's with *Edit*
+live, and the link card's was *Zoom to selection*, *Change URL...*, *Open external link*, *Copy
+URL*, *Remove*. Enter on the selected card opened nothing. A double click opened the editor with
+the caret at the click (`ZZ` landed after `# Plan`); the note was unchanged on disk at once and
+held `ZZ` 2.6 s later, with the `.canvas` byte for byte the same and `canvas.dirty` and
+`can_undo` false; Ctrl+Z took it back in the editor; Escape closed it with the card still
+selected. The row's *Edit* and the list's *Edit* both opened it, the row's with the caret on the
+first line after the frontmatter. A note with a byte order mark and `\r\n` took `Third.` and
+kept both, written within the click that pressed the background (selection cleared); opened
+again and left alone for 2.5 s it was not written (same mtime). The `#Goals` card's editor held
+`\n- one\n- two\n\n` under a `Goals` title, and `S` wrote `## Goals⏎S⏎- one`, the write landing
+on a press on the text card, which was then the selection; the `#^risk1` card's held the block
+alone. With the note open in Source mode in a split and `HOLD ` typed into the tab, a double
+click on its card less than two seconds later opened an editor that had `HOLD ` (and the disk
+had it by then); ` CARD` typed in the card was on disk 2.7 s later and in the tab's buffer, clean;
+the tab's Ctrl+Z took exactly ` CARD` back and its autosave wrote that; and the card's editor,
+still open, showed the text without it. With *Read-only* on, a double click opened nothing.
+
+**What differs, on purpose.**
+- Line endings and the byte order mark are kept (the ground rule); Obsidian normalizes both.
+- The tab and the card agree at each save, up to two seconds apart, not at each keystroke; the
+  save reaches the other at once (second review, below). If both hold unwritten edits at once
+  the later write is refused with a notice ("has unsaved edits in a tab", or "changed on disk")
+  and nothing is overwritten. Reaching that takes typing in two panes inside two seconds without
+  the first being written, and switching panes writes it.
+- The title in the card is not a rename field.
+- *Reload page* is not listed.
+
+**Not done, or not checked.**
+- The editor in a card is drawn at the window's text size whatever the canvas zoom, as a text
+  card's editor is: at a zoom below 1 the card's text grows when it opens.
+- A card's editor answers the events a text card's does (edits and links). A slash command, a
+  pasted image, a property's type chosen from its menu and the editor's right-click menu need the
+  workspace and are not routed from a card.
+- Both buffers dirty at once was read, not driven. The note rewritten or deleted by another
+  program under a card with unwritten edits was driven in review (below).
+- A popout window showing the canvas, and the same canvas open in two groups: driven in the
+  second review (below).
+- macOS and Windows: this ran on Linux only.
+- Seen in passing: a file card over a note that starts with a byte order mark draws its first
+  line as text (`# Crlf`) rather than as a heading, since the card's reading model is built from
+  the file's bytes with the mark still on.
+
+**Review, 2026-12-24.** Two things found and fixed.
+- *A write refused as the editor closed lost the edit.* Driven over the control socket in a
+  private headless sway on a scratch vault: a whole-note card opened, `TYPED ` typed, the note
+  rewritten by another program before the two-second save, which was refused ("changed on
+  disk"); Escape then closed the editor, the refusal repeated, and `TYPED ` was nowhere, in the
+  file or the app. The same with the note deleted. Every refusal reachable while the card is
+  open ends that way on the way out: the note changed by another program or by git, a tab's
+  unsaved edits in the way, a rename or delete outside Scoria. Now `close_editor` holds a note
+  editor whose closing write is pending (`closing_notes`) until the workspace answers through
+  `note_close_settled`: a landed write lets it go, a refused one opens it again in its card,
+  edit, caret and history intact, and the notice says "your edit is still in the card". Driven
+  again: after the refusal and Escape the card was open again holding `TYPED `, and Ctrl+Z back
+  to what it read let it close with nothing written. The canvas going away with a refused edit
+  (its tab shows another file or closes, the vault closes; every such route calls `flush_save`
+  first, so it takes a refusal there too) still lost it, as a tab's refused buffer did; since
+  2026-12-25 both go to a copy ([[#Unsaved canvas and base edits, 2026-12-24]]).
+- *The probe ran on 1.16.2.* The first pass's data directory was fresh without `updateDisabled`,
+  which `run-block.sh` wrote on macOS only, and moved itself to 1.16.2 before the run began.
+  Both launches were run again on 1.15.1, its window title read at the start and the end
+  (`versionAtEnd`, new), and the results file replaced. Every observation above held; the one
+  difference is a class: 1.16.2 adds `show-inline-title` to the card's source view and node
+  content, 1.15.1 does not, and draws the inline title either way.
+
+Driven and fine: Backspace, Delete, Ctrl+A and Ctrl+Z in a card's editor went to the editor, the
+card stayed and the canvas had nothing to undo or save.
+
+**Second review, 2026-12-24.** The first review's open questions, each settled. Driven over the
+control socket in a private headless sway (pixman, its own `XDG_RUNTIME_DIR`, a held `wtype`
+keyboard so the window is active) on a scratch copy of `docs/scoria-demo` with a board of two
+whole-note cards, a `#Goals` card and a card whose `file` is `plan.md`, all over `Plan.md`.
+- *A tab's save reached the card late.* Confirmed: with the note in Source mode in a split and
+  its card open and clean, `TAB ` typed in the tab, saved, and `CARD ` typed in the card 3 ms
+  later; 3.5 s on the file had `TAB ` only, the card `CARD ` only, and its write was refused
+  ("changed on disk"), as every later one would have been. The tab's save told the card only
+  through the watcher and the index pass. Now `Workspace::note_written`, called as a tab's write
+  (`write_buffer`) or a card's write (`write_card_note`) lands, hands the path to every group's
+  canvas at once, and the card decides through `NoteEdit::on_disk_change`: re-read when it holds
+  nothing unwritten, keep its edit (and be refused its write) when it does. Driven again: the
+  file and the card both ended `TAB CARD `.
+- *The canvas half of the test proved nothing.* Right: its `Scene` was never touched by the code
+  under test. What a card's editor does to the scene is now `scoria-canvas::card_session`
+  (`Scene::card_session`, `begin_card_session`, `card_session_edited`, `end_card_session`), the
+  only calls the view makes on the scene for either kind of card, and the test drives the scene
+  through them for both cards, edits, an emptied note and all, then requires it clean, with no
+  history and `to_json` equal to the file. Its own tests set a text card's session beside a
+  note's, which does dirty the scene; a mutation that let a note's edit reach the scene failed
+  both.
+- *A second card on the same note.* Not reproduced in the app: every route found to a second
+  card writes the first one first anyway (a press elsewhere on the same canvas closes the open
+  editor, which writes; a press in another group activates it, which runs `flush_save`). Driven
+  in two groups (whole and whole, whole and `#Goals`, `#Goals` and whole) and in one canvas: each
+  card opened on the other's write, both edits landed, nothing came back stale. `begin_card_note`
+  now writes every canvas's card editor (`flush_card_notes`) before the tabs, so it does not lean
+  on those routes. `two_cards_on_one_note_never_write_back_stale_text_or_lose_an_edit` walks the
+  three pairings through the workspace's sequence on a temporary vault, the both-dirty case
+  included: the later write is refused, the file keeps the earlier one, and the card keeps its
+  edit.
+- *Paths.* `editors_holding` compared case-sensitively. Not reachable on Linux, since
+  `cards::locate` hands the workspace the vault's own spelling (the `plan.md` card's editor
+  reported `Plan.md`), but a file not yet in the scan on a case-insensitive disk keeps the card's.
+  `note_edit::same_note` is now the one comparison, in `editors_holding`, `note_file_changed` and
+  `note_saved`; `a_card_whose_file_differs_in_case_is_over_the_tabs_note`.
+- *Two groups and a popout.* Driven, nothing broke: the board in both groups of a split, the same
+  card's editor open in each in turn, typed into in each; then the board in a popout too, the card
+  open in the main window and the popout, typed in both. Every edit landed, the editor left open
+  in the other window had re-read it when returned to, the `.canvas` kept its bytes and
+  `dirty`/`can_undo` stayed false, and closing the popout with an unwritten edit in its card wrote
+  it.
+
+### The caret never splits a grapheme cluster, 2026-12-24
+
+Wave 8 of the [[UI parity backlog]] made Backspace, Delete and the arrows step by grapheme cluster
+and left the rest: `TextBuffer::clamp_col` and `clamp_offset` snapped only to a character
+boundary, so a click, a drag, Up/Down and Page Up/Down with their goal x, add cursor above/below,
+Alt+click, Find all, the socket's `set_selection`, a reload and an input method's caret could all
+put the caret between a letter and its accent, inside a flag, a skin-tone emoji, a keycap, a
+family emoji, Hangul jamo or a Devanagari conjunct. Vim was worse: its `next`/`prev` stepped by
+code point, so `w` stopped on a combining mark (which `cls` calls punctuation), and `j`/`k`
+counted their goal column in code points.
+
+The rule now lives in `scoria-text` (`floor_grapheme_boundary`, `ceil_grapheme_boundary`,
+`nearest_grapheme_boundary`, `is_grapheme_boundary`, on the `unicode-segmentation` the crate
+already had): `clamp_col` and `clamp_offset` floor to a cluster's start, the new `snap_col`
+takes the nearer edge by the caller's distance (the editor measures x on the hit row, so a click
+on the right half of `é` lands after it), `clamp_sel` grows a placed selection outwards, and
+`set_cursors` and `set_cursor` use it. Carets an edit or undo leaves are not snapped back but
+settle forward to the cluster's end, so a letter typed in front of a stray combining mark keeps
+typing order. Line breaks are always boundaries, including the end of a line that kept a lone
+`\r` before its CRLF ending, where Unicode's `\r\n` cluster would have hidden it. The inline
+title, the boxed inputs, the rename rows and the reading view's selection snap the same way;
+their Backspace and Delete still take one character. Rules in
+[[Specification#The caret and grapheme clusters, 2026-12-24]].
+
+Held by six `scoria-text` tests over nine cluster kinds at a line's start, middle and end, on a
+last line without a newline, beside CRLF endings, and with a goal column inside the cluster; each
+fails against the old char-only clamps and code-point Vim steps. Not checked: the clicks and
+vertical moves in the running app over a real font's shaping (the x-distance choice is tested
+with a synthetic metric only), and an input method composing inside a cluster.
+
+### The canvas's custom colour, a swapped image and two icons, 2026-12-24
+
+The three gaps the canvas menus still had (#48), probed first
+(`tools/obsidian-probe/canvas-custom-colour.mjs`, Obsidian 1.15.1 in a private headless sway with
+its own data directory, [[Specification#Observed the canvas's custom colour and a swapped image, Obsidian 1.15.1]]).
+
+**What was built.**
+- `colour_picker`: the accent picker's model, square and hue bar, moved out of `settings.rs`, so
+  Settings and the canvas share one. `take_pick` gives the hex only when it changed: a press on the
+  hue bar under black is no pick, as in Chromium's control.
+- `CanvasView::custom`: the picker opened by the eighth swatch. The scene's step begins at the
+  first pick of a press and is committed when the button is let go. `Scene::selection_colors` and
+  `set_colors` put the colours back on Escape as the file spelled them. gpui has no conic gradient,
+  so the wheel is forty wedges.
+- `Scene::fit_to_image`, called by *Swap file...* with the size from the image's header.
+- `Color::parse` reads `#rgb`, which Obsidian draws. Such a card was drawn uncoloured before.
+- `align-start-vertical.svg` from Lucide's repository. `edit` is an alias of `square-pen` in
+  Lucide's own metadata, and that icon was already bundled.
+
+**Two bugs found while driving it.** *An edit made just after a canvas save was not saved.* The
+watcher's echo of the save re-shows the canvas, and `release_buffer` on that path drops the
+workspace's pending save. A second pick within moments of the first one's write stayed in memory,
+`dirty`, until the next edit; so did two arrow-key nudges, with nothing of the picker involved. The
+save is now scheduled again when the scene is dirty at the echo. *The floating row moved* to the
+right when the swatches opened under it, being centred on their width; it now stays.
+
+**Held by** the probe's bytes in `scoria-canvas`'s tests: a pick on a group, a hex card, a short hex
+card with an edge, and an uncoloured card with an unknown key, each checked against the whole file,
+one step each, and Escape giving the file back; the six image shapes, whole file and undo; `#rgb`.
+In the app crate: `take_pick`, and every floating-row icon being bundled. The save after an echo
+is below.
+
+**Driven**, a debug build on the probe's fixture vault in the same private sway over the control
+socket: a drag in the square showed on the card and swatch as it moved and kept following past the
+picker's edge, the file unchanged after 2.6 s with the button down and written 2.0 s after it was
+let go; a click on the hue bar right after that write was saved too; a press outside kept the
+selection and wrote nothing; two undos took the two picks back; Escape on the red card after a
+saved pick gave back the file from before it, byte for byte; `#0af` and Enter wrote `#00aaff`;
+`pic.png` swapped for `wide.png` wrote 260 by 65, and one undo gave the file back. The accent
+picker in Settings was dragged and its hue bar clicked, each writing `appearance.json`.
+
+**Not checked:** a popout's canvas, the dark theme, a press released outside the window, a picker
+near the view's bottom edge, a JPEG with an orientation tag, macOS and Windows.
+
+**The dropped save, the rest of it.** The first fix asked only whether the canvas was dirty. The one
+autosave timer (`save_task`) also waits for a note edited in a canvas card and for a base, and
+`show_file` dropped it for both. Each reproduced in the debug build in a private headless sway over
+the control socket, on a scratch vault, the files read from disk:
+- *A card's note.* A card nudged, the note in another card opened, `TYPED ` typed as the canvas's
+  save landed: the canvas was clean at the echo, and six seconds later the note was still the old
+  bytes. The same when another program rewrote the canvas under the open card.
+- *A base.* "Add view" run again as the first one's save landed: the third view was never written.
+- *A base changed on disk under an unsaved edit* took the new bytes and dropped the edit without a
+  word. The arm took a base to be read-only, which it has not been since the toolbar was built.
+- *A save put off for ever.* The first fix started the two seconds again at each event, and before
+  it the save was dropped: a nudge on a canvas touched every 0.6 s was not written in 8 s.
+
+Now a file shown again hands its waiting save back with the timer it had (`release_buffer_for`,
+`resume_save`), and the canvas and the base decide by one rule, `Reshow`: the bytes the view knows
+change nothing, a dirty view stays and a notice says the file changed on disk, a clean one reloads.
+With no save waiting, one is started only for edits the file has not changed under, so a refused
+save is not tried again at each event. Two tests hold the two decisions; that `show_file` asks them
+was driven only. Driven again: the note, the third view and the nudge were each on disk about two
+seconds after the edit (2.4 s under the touches); the canvas and the base rewritten outside under an
+unsaved edit kept the edit on screen and the other program's bytes on disk, with two notices in
+twelve seconds, "unsaved edits kept" and then the refused save's; and a clean base rewritten outside
+still reloaded. An edit kept that way has no way into the file but undoing the other program's
+change, as in a canvas or a note: opening something else dropped it, after the refusal's notice (until
+[[#Unsaved canvas and base edits, 2026-12-24]]).
+
+Two traps for the next probe. Chromium's colour popup hears nothing from CDP, and nothing from
+sway's own `cursor` commands on a seat with no pointer: Xwayland and `xdotool` reach it, from the
+second popup of a session on. And `wtype` keys left the session's virtual keyboard in a state gpui
+panics on at start: start a fresh session for the app.
+
+### Search counts by occurrence, 2026-12-24
+
+The Parity gate's D9: Scoria's count added one per matching line, where Obsidian's read 2 for
+`line:(react next)` on a line Scoria counted once, and a `path:` query that matched two files
+said "0 results". A probe first (`tools/obsidian-probe/search-counts.mjs`, Obsidian 1.15.1 in a
+private headless sway, [[Specification#Search result counts]]) read the count, the number beside
+each file and each result's own ranges for 34 queries. Obsidian keeps three lists per result,
+the text's, the name's and the path's, and the rule falls out of them:
+
+- **The count is every range**, the three lists together. The matcher already merged touching
+  ranges the way Obsidian does (`PZ12PZ34` is one), so `FileResult::results` now counts the
+  text's ranges (`hits`) instead of its lines.
+- **The number beside the file is the text's and the path's**, never the name's, and none at
+  all when that is 0. It was the line count before.
+- **A `path:` hit is a kind of its own.** `scoria_search::MatchSet` gains `path`, the ranges
+  a `path:` term found in the path, which used to be thrown away. A row with any shows the whole
+  path with its extension for title (`FileResult::title`), the path's and the name's hits lit,
+  and counts the name's hits a second time, as Obsidian copies them into its path list.
+- **One is "1 result"** (`count_label`), which the check in the app below caught: Scoria
+  wrote "1 results".
+- **A canvas** keeps its rule (card lines count nothing) and keeps a `path:` hit only while no
+  card has one to show, which is what `path:canvas` against `path:canvas needle` read.
+
+`note_result` is the note's half of `run_search` pulled out, so the test can run the probe's
+own vault through it: `search_counts_every_occurrence_as_obsidian_does` checks every query of
+the probe's table, count, titles and numbers. The control socket's search dump gains each row's
+`title` and `flair`.
+
+**Checked in the app**, a debug build on the probe's own fixture vault in a private headless
+sway, the queries typed into the Search pane over the control socket and the pane's dump read
+back: `needle` 11 results (Alpha 8, the canvas no number, Needle name 1), `line:(react next)` 4,
+`/PZ\d\d/` 4, `path:folder` "1 result" with `Folder/Path only.md` (1), `path:echo echo` 8 with
+6, `file:echo` 2 with no number, `-needle` "0 results" over four rows, `path:canvas` 2 and
+`path:canvas needle` 1, each as Obsidian read them. The gate vault's own numbers (`/PZ\d\d/`
+50 and the rest of D9) were not read again: that is the next gate run's.
+
+One thing to know when running a probe on a fresh `USER_DATA_DIR` on Linux: give it
+`{"vaults":{},"updateDisabled":true}` before the first launch. Without it the first run of the
+day updated itself to 1.16.2 and deleted the 1.15.1 asar it had been given; its numbers were the
+same as 1.15.1's, but the run was thrown away and done again.
+
+### List cells as pills and a wrapping filter row, 2026-12-24
+
+Two Bases entries of [[UI parity backlog]], built to the 2026-11-01 record
+(`tools/obsidian-probe/results/2026-11-01-bases-ui.json`, `s24` `cells.tags`, `s25`; its
+screenshots are not in this checkout).
+
+**A list or tags cell edits as pills.** It had opened as its comma-joined text in the one cell
+field. Now a click, Enter, Delete or a typed character opens it as the run saw: one pill per item
+and the field after them, empty and focused, with the property's values suggested less the
+cell's own (`glass`, `trip`, `volcanic` beside `rock`). Enter, a press outside or opening another
+cell appends what was typed as one item, and Enter leaves the cell. The pick of a suggestion goes
+in whole and commits the same way. An empty input writes nothing. The value goes as a built
+`Value::List`, never as joined text, through `BasesEvent::SetProperties` and so `write_values`,
+the planner the properties block uses, with the workspace's buffer guard and the table's undo
+step. The model is the properties block's own: `ListEdit::value` (now `pub`) for what an add or a
+remove writes, `pill_step` for the two-press Backspace, and the filter's `value_suggestions` for
+the list. The new pieces are in `bases/edit.rs` (`pill_items`, `add_pill`, `remove_pill`,
+`pill_backspace`, `EditState::pills`) and `bases/table.rs` (`render_open_pills`, whose Backspace
+is caught with `capture_action` before the field's own). The pills are drawn there in the
+properties block's tokens rather than shared with it: the reading view's pill is built on its
+rich text and its action sink.
+
+Tests: the run's own `Andesite.md` gets `newtag` typed after `rock` and must come out as the run
+read it back, byte for byte. A BOM, CRLF note with a comment, odd spacing, a flow list holding a
+comma, a quoted scalar and a nested map keeps every byte outside `tags` through an add and then a
+remove. A typed `d, e` stays one item. The last pill removed leaves `tags:`. A missing, empty,
+`[]` or scalar key opens as pills, a mapping does not. Backspace selects, then removes. The
+suggestions leave out the cell's pills.
+
+**Not observed in a cell**, and so either the properties block's behaviour or left as it was:
+the × and Backspace (the properties block's record, on the strength of the identical markup); a
+typed comma (kept in the item); Tab while editing; whether a clicked suggestion leaves the cell
+(it does, as before); and Escape with text typed. `s25` typed `7` on a focused `kinds` cell,
+pressed Escape, and the note had changed, but the run did not save what it wrote, so Escape still
+discards. The old comment that said the change came "on Enter" was wrong about the key and is
+corrected.
+
+**The filter row wraps.** A list row's value box (`.filter-rhs-container`) is a wrapping flex
+row now, and the box and its row have a 28 px floor rather than a fixed height, so a third or
+fourth pill starts a new line with the input instead of pushing it out of the box. Rows of other
+kinds keep their fixed box. Obsidian with several pills in one row was never captured, so this is
+a reading, resting on the recorded `min-height: 28px`.
+
+**Driven.** I ran the debug build over the control socket in a private headless sway
+(`tools/atspi-probe/session.sh`, its own runtime folder) on a throwaway copy of
+`docs/scoria-demo`. In that copy, `Rocks.base`'s first view showed `tags` and `minerals` and had
+a five-tag `file.hasTag` filter. Clicking Andesite's `minerals` cell opened three pills with
+`alkali feldspar`, `olivine` and `quartz` suggested. Typing `garnet, red` and pressing Enter
+added the single line `  - garnet, red` and left the cell. Two Backspaces in the reopened, empty
+input selected that pill, then removed it, and the note was byte-identical to the original.
+Clicking a pill's × on Rhyolite took out exactly one line and kept the cell open. Ctrl+Z on the
+table then put the note back byte for byte. The filter panel drew the five pills over four lines
+inside the value box, with the input after the last pill. One fix came from driving it: in a
+column too narrow for its pills, the open cell pinned the pills at the start, so the input sat
+past the cell's right edge, out of sight. The row is now pinned at its end, so the input and the
+pills nearest it stay visible.
+
+The backlog's stale "Still out: shift-click cell selection with Copy, Paste, Undo and Redo" is
+corrected: that landed 2026-11-16
+([[#Bases cell selection and the Search result menu, 2026-11-16]],
+[[#Bases cell undo, 2026-11-16]]).
+
+### List cell keys, an empty group order and Delete summary, 2026-12-24
+
+Four Bases differences the 2026-12-24 probe found
+(`tools/obsidian-probe/results/2026-12-24-bases-cell-escape.json`, Obsidian 1.15.1; the
+Specification section on leaving a Bases cell came with it, in pull request #177).
+
+**A list cell's keys.** Escape in a list or tags cell threw away what was typed, where Obsidian
+writes it as an item. What Enter, Tab and Escape do is now one function over what is typed, the
+highlighted suggestion and whether the list has rows, `edit::pill_key`:
+
+| Key | A suggestion highlighted | Text typed, none highlighted | Empty |
+| --- | --- | --- | --- |
+| Enter | takes it, stays | writes the item, stays | nothing, stays |
+| Tab | takes it, stays | writes the item, leaves | leaves |
+| Escape | closes the list only | writes the item, leaves (a list still up closes first) | the same, writing nothing |
+
+A clicked suggestion is written and the cell stays open too; in a text cell it is written and the
+cell left. Text and number cells still discard on Escape. In every cell one Escape now leaves when
+the list has no rows; it took two before, the first closing a list that was not there.
+
+Typing in a list cell highlights the first match, which is what lets `bl` and Enter write `blue`.
+The first match is therefore written, so the list is ordered by the fuzzy search's score
+(`edit::pill_suggestions`), which gives the recorded `done`, `doing`, `todo` for `do`, and a value
+typed in full leads the list.
+
+A cell that stays open over its own writes needed four more things. The press on a suggestion counted
+as a press outside the cell, which wrote the half-typed text before the click arrived; the list's box
+is now part of the cell. A rebuild of the table follows the open row to where it moved and keeps the
+scroll, instead of closing the cell or jumping to the top. The pills are read again from the note on a
+rebuild, so an item another program added is not written over. And if the row leaves the view, the
+keyboard goes back to the table.
+
+**`groupOrder: []`** is a state: `View::group_order` is an `Option`, as `order` is. It is read, kept and
+written, and shows no group and no row. Picking *Manual* writes it at once, *Hide all* writes it, and
+the row reads *Show all* while nothing is ticked, writing every group in the order listed. That order
+is by label with *None* among the others, not last as the headings have it. The no-value group is
+written as Obsidian writes it, `      - ` with nothing after the space, where Scoria wrote `null`; both
+read the same. Hiding the last column of a kanban used to drop the key and bring every column back;
+it writes `[]` now.
+
+**Delete summary** is the one row of the Add summary page's `more-vertical` menu. It takes the formula
+out of the base and the column's use of it out of the view, leaves `summaries: {}` at both levels, and
+goes back to the list. `View::summaries` is an `Option` too, so an empty map in a file is kept.
+*Hide summary* still drops a key it empties, which no run has contradicted.
+
+**Tests**: the probe's own files byte for byte, for Escape in a filled and an empty list, *Manual*, a
+tick, *Hide all*, *Show all* and *Delete summary*; every key case the run pressed; an empty
+`groupOrder` and empty `summaries` read and written back beside an unknown key.
+
+**Driven** in the app over the control socket, in a headless compositor on a copy of `docs/scoria-demo`
+with a base grouped by `composition`, reading the files back from disk: Escape, Enter, Tab and a click
+in the `minerals` list, Escape in a text and a number cell (file unchanged), *Manual*, a tick, *Hide
+all*, *Show all*, a reopened base, and *Add summary* then *Delete summary*. That run found two faults the
+tests had not. A number cell's first Escape closed a list it does not have. And *Delete summary* wrote
+`summaries: {}` above `filters`: each vault event, the view's own save among them, parsed the base again
+from its text, and a `summaries` read from a file is written first. `BasesView::invalidate` keeps the
+parsed base now, so the key stays after `filters` as recorded.
+
+**Not observed**, and so a reading: the row's icon while it reads *Show all* and the colour of *Delete
+summary*; the group list's order under `DESC` or for numbers; *Delete summary* with nothing written yet
+(it only goes back) or with another column set to the same summary (left as it is); Shift+Tab with a
+suggestion up (writes what was typed and leaves). **Known and left**: in a text cell Obsidian takes the
+first suggestion on Enter as well (`do` wrote `done`), where Scoria writes `do`.
+
+### File recovery's folded diff, 2026-12-24
+
+The Parity gate's D37: Obsidian's Show changes folds the lines that did not change ("8 lines
+folded"), and Scoria drew the whole snapshot with the changed lines marked. A probe first
+(`tools/obsidian-probe/recovery-diff.mjs`, Obsidian 1.15.1 in a private headless sway,
+[[Specification#File recovery's Show changes folds]]) put two snapshots of 32 notes in place
+and read the diff of each with real clicks on the toggle and on every fold row.
+
+Its first run was the surprise: with one snapshot per note, every diff was the whole note
+added. **Show changes compares a snapshot with the snapshot before it**, not with the file now,
+and the oldest with nothing. Scoria compared with the file, which for the newest snapshot is
+usually the same text, so it mostly showed no change at all. That is fixed with the folding:
+`recovery_modal::previous_text` is what a snapshot is compared with, and `Source` loses the
+`current` reader it no longer needs.
+
+The folding, `scoria_vault::recovery::fold_unchanged` over the line diff Scoria already had:
+
+- **Three lines of context** on each side of a change.
+- **A run at the start or the end folds from six lines**, three folded and three kept; **one
+  between two changes from eleven**, five folded and three kept each side. Shorter runs are
+  shown whole. The two numbers are what the runs read (five lines at an end and ten between
+  were never folded), not a rule Obsidian states.
+- **The fold row reads `N lines folded`**, 13 px muted, centred, 17 px tall, and a click opens
+  that one fold (the modal keeps the opened folds' first lines, cleared when the snapshot or
+  the toggle changes). No fold is shorter than three lines, so there is no singular to write.
+- Lines take Obsidian's 15 px and 8 px padding.
+
+**What is left.** Obsidian's diff is by characters, then cut into rows: a line changed only at
+its end can come out as an unchanged row, an empty removed row and an added ` changed`, and a
+line put in or taken out brings an empty row on the other side. Those partial rows count as
+context, so Obsidian folded one more line than Scoria does in those cases. Scoria keeps whole
+lines, which is the same in every case where the change covers the line.
+
+The modal's dump over the control socket gains `diff`, its rows as `same`, `removed`, `added`
+and `folded`.
+
+**Checked in the app**, a debug build in a private headless sway on a scratch vault with the
+interval at 0, driven over the control socket: thirty lines opened (a snapshot), ` changed`
+typed after `L15` and saved (a second), File recovery opened and Show changes clicked. The
+newest snapshot read `11 lines folded`, `L12`..`L14`, `L15` removed, `L15 changed` added,
+`L16`..`L18`, `12 lines folded`, Obsidian's rows for the same two texts; a click on the first
+fold showed `L1`..`L11` and left the second; the oldest snapshot read thirty added lines.
+
+### A note that starts with a byte order mark, 2026-12-24
+
+Seen while building canvas card editing: a file card over a note starting with a UTF-8 byte order
+mark drew its first heading as plain text. The card was not the cause. Only the source editor's
+buffer drops the mark (`FileText::parse`); every other reader hands the file's text to
+`scoria-markdown` as it was read, mark included, and the parser took `\u{feff}# Heading` for a
+paragraph. `extract_frontmatter` already skipped the mark before a fence, so a note whose
+properties come first was fine; one that starts with its heading, a list, a fence or a tag was
+not.
+
+The fix is one line in the one parser: `BlockParser::parse` starts line 1 after the mark. Spans
+stay offsets into the text it was given, so the mark's three bytes are counted and every edit
+planned from the cache (a rename, a property write, a heading rename) still lands on the bytes
+it names; nothing is dropped from what is saved, and the Writer gate's `Bom.md` round trips stay
+byte-identical. Obsidian's cache counts from after the mark instead — the heading-rename probe
+saw its body edit land one character early in such a note — and Scoria does not copy that.
+
+Every consumer was checked, each with a test that failed before the change:
+
+- **Fixed by the parser:** the reading view, embeds (`![[Bom]]`, `![[Bom#Heading]]`), a canvas
+  file card (whole and by subpath), page preview (whole and by heading), the metadata cache (the
+  heading, its section, its `Pos` at line 0, column 3, offset 3; frontmatter behind the mark was
+  already indexed), so the Outline pane and heading rename too, exports (built as the reading view
+  is), and a plugin's `metadata.file` (the guest now sees `1 Heading@0`).
+- **Fixed on their own:** search result rows and their context (`scoria-search::snippet`) and
+  the Backlinks pane's context (`backlinks::context`) showed the mark at the head of line 1, since
+  `str::trim` does not take U+FEFF; and a Note composer merge into a note with a mark but no
+  properties, prepending, put the mark in the middle of the merged note. The target's mark now
+  stays first.
+- **Already right:** the source editor and Live Preview (the buffer holds no mark), word counts,
+  spellcheck (from the buffer), template insertion (the writer round trip checks a template with a
+  mark), a plugin's `vault.read` (mark taken off) and `vault.modify` (put back).
+
+Recorded in [[Specification#Observed Obsidian behavior]] under the byte order mark.
+
+### Backlinks and Outgoing links keyboard, 2026-12-24
+
+The backlog's last open half of "Backlinks and Outgoing are flat per-occurrence lists" was
+keyboard navigation of the rows: Down did nothing in either pane, where Tags, All properties
+and Outline walk their trees. Nobody had looked at what Obsidian does there, so the probe came
+first (`tools/obsidian-probe/backlinks-outgoing-keys.mjs`, Obsidian 1.15.1 in a private
+headless sway with its own `--user-data-dir` and `updateDisabled`, the version read from the
+window title at the start and the end of each session; see
+[[Specification#Observed Backlinks and Outgoing links keyboard, Obsidian 1.15.1]]). The answer
+is that there is nothing to walk: neither pane has a `keydown` listener or a scope, no row ever
+takes `has-focus`, and every arrow, Home, End, PageUp, PageDown, Enter and Space with the pane
+active reached the `body` unprevented and did nothing. Collapsing is by the mouse only. The
+Backlinks pane's search field does not reach the rows either. What the panes do have is a
+keyboard *position*: a click on the dock tab, the empty space or a section header makes the
+pane the active leaf and takes the keyboard away from the note (the arrows no longer move the
+caret), and Escape makes the note active again with its caret where it was. A file, link or
+match row's click opens the note with its editor focused, a match on its own position.
+
+So the change is small and mostly a matter of where the keyboard sits. Scoria left it on the
+workspace root after such a click, where Down was already unhandled but Escape did nothing.
+`panes::pane_key` now says, for a pane holding the keyboard, what each key bound to the dock's
+tree handle does: `PaneKeyboard::Tree` (the three trees, unchanged) walks, clicks and lets
+Escape go; `PaneKeyboard::Inert` (Backlinks and Outgoing links) lets every key go
+(`cx.propagate()`, so `keys` still answers `handled: false`) and sends Escape to the note. The
+two panes' lists are wrapped in `dock_tree`, `dock_tree_on_screen` counts them, the tab's click
+focuses the handle through the existing `focus_dock_tree`, `TreeEscape` is bound to `escape` in
+the `DockTree` context, and `keyboard_is_parked` treats the handle in an inert pane as parked,
+so a row that opens a note still hands the keyboard to it. No ring is drawn, since nothing ever
+moves one.
+
+**Checked.** Two tests in `panes.rs` pin the key table for both kinds of pane. Driven once in
+the running app (debug build, the probe's own five notes, the same headless sway, over the
+control socket with mouse down and up a frame apart): from the editor on `Target.md`, a click
+on the Backlinks tab put the keyboard in `DockTree` (`tree_keyboard: true`); Down, Up, End,
+Enter and Space answered `handled: false` with the caret unmoved; Escape answered `handled:
+true` and the focus was the editor's at the same offset, the next Down the editor's. A click on
+Linked mentions folded it and took the keyboard the same way, and Escape gave it back. A click
+on the match `First link to [[Target]].` opened `Alpha.md` at line 2, column 14 with the editor
+focused, Obsidian's own position. The Outgoing links tab and its Links header did the same, and
+its Alpha row opened Alpha with the editor focused. The Outline still walks (Down handled, the
+ring on row 0) and its Escape still goes nowhere.
+
+**Open.** Tab: in Obsidian it walks the browser's tab order into the note's header buttons,
+which Scoria has no counterpart for. The probe's s04 and s05 steps (keys on each kind of row)
+never reached a row, because no row can be reached; they stay in the script for the day a
+version adds a ring.
+
+### Clicks and selection in right-to-left reading-view paragraphs, 2026-12-24
+
+[[#Line numbers, indentation guides and right-to-left, 2026-11-15]] left the reading view's
+right-to-left paragraphs deaf: `RtlText` painted its rows and took no mouse at all, so a link in
+a Hebrew or Arabic paragraph did not follow and its text could not be selected or copied. It now
+takes what a left-to-right paragraph takes, through the same handlers. No probe: Obsidian's
+reading view is Chromium's, and a selection there is the browser's own.
+
+- **The hit tests are `rtl.rs`'s, pure and tested.** `RowGeometry` is one laid-out row: the
+  paragraph's bytes it holds, its left edge (rows are right-aligned) and its glyphs left to right
+  with their clusters. `caret_at` maps a point to the nearest caret (a row's `VisualRow`, so the
+  right half of a Hebrew letter is before it and the left half after; right of a row is its
+  start, left of it its end, past its trailing space); `glyph_at` is the glyph under the point or
+  nothing, which is what a link answers to; `caret_point` is where a byte's caret stands, for the
+  page preview's anchor; `range_rects` washes a logical byte range as a browser does, one
+  rectangle per run of selected glyphs standing side by side, so a selection from Arabic into a
+  Latin link is drawn in two pieces with the unselected letters between them bare. An empty line
+  whose line break is selected gets a sliver at its right edge.
+- **`RtlText` is interactive the way `InteractiveText` is.** It has an element id, an
+  `on_click(ranges, listener)` that fires when a left press and its release land in the same
+  range, and the hand cursor over one; `RtlLayout`, its handle, answers the hit tests once the
+  frame is painted, as gpui's `TextLayout` does for a left-to-right run. Each `\n` in the text
+  starts a row of its own: before, only the first line of a paragraph with hard line breaks was
+  laid out. Backgrounds (`==mark==`, inline code) and the selection are painted from
+  `range_rects`, since gpui's background painting assumes x rises with the byte and drew them
+  wrong on a right-to-left row.
+- **The reading view hands it the left-to-right path's handlers.** `TextHit` is the run's layout,
+  gpui's or `RtlLayout`, and `selectable` (press, drag, double click for a word, triple for the
+  paragraph) and `LinkMenu` (right-click menu, page-preview hover) hit-test through it instead of
+  `TextLayout`; `link_clicks` is the click-to-follow both paths build their text with, so a click
+  follows, Mod+click opens a new tab, a tag opens its search and a footnote reference jumps to its
+  footnote. The selection is the view's own, in logical offsets, so it crosses paragraph boundaries
+  and copies in logical order with nothing new; a paragraph flowing around pictures keeps its
+  pieces' offsets through the same `Remap`.
+
+**Checked in the app**, the release build on a scratch vault of Hebrew and Arabic notes in a
+private headless sway (scale 1), driven over the control socket with press and release a frame
+apart, screenshots by grim: a click on `Other` at the end of a wrapped Hebrew paragraph opened
+`Other.md`; Ctrl+click on `[[Target|קישור פנימי]]` opened `Target.md` in a second tab; a click
+on `#תגית` searched `tag:#תגית`; a click on `[1]` scrolled to the footnote; a right click on
+`Target` in an Arabic paragraph raised the link menu for `Target.md`; a drag across three rows of
+a wrapped Hebrew paragraph selected bytes 39–274 and washed the first row from the press
+leftwards, the second whole and the third from its right edge to the release; a drag from Arabic
+into `Target` selected ` 123 هذه فقرة عربية مع رابط Ta` and washed it in two pieces, `Ta` apart
+on the left; a double click took `פסקה`, a triple click the whole paragraph; a drag from a
+Hebrew paragraph into the English one below covered four runs and read them back in logical
+order, a line each. `==הדגשה==` and inline `code` keep their backgrounds, now in the right place.
+Not checked: the page preview's hover (a synthetic move over a link, left-to-right or right-to-left,
+raised no pending preview in the headless session) and the clipboard itself (Ctrl+C was handled,
+but the headless compositor had no seat to hold the selection); both go through the same code as
+a left-to-right paragraph.
+
+**Left.** Underlines in a right-to-left paragraph are still painted by gpui, which drew some and
+not others (`Other` had one, the resolved `Target` in the Arabic paragraph none); each line of a
+paragraph is reordered by its own first strong character rather than the paragraph's; the Search pane's match line in a right-to-left note
+renders mostly empty.
+
+### Tagged templates, against Obsidian 1.15.1, 2026-12-24
+
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]]: the
+`js-templates` hook, which [[#The templating hooks and the flair names, 2026-12-24]] left.
+
+**First, whether Obsidian runs it.** No earlier record held a tagged template: the 1.14.5
+corpus and the fence-names run have only untagged ones, which come out the same either way.
+So `tools/obsidian-probe/js-templates.mjs` was run on Obsidian 1.15.1 (the title said
+1.15.1 at the start and the end), with a data folder of its own, `updateDisabled`, CDP port
+9583 and a private headless sway from `tools/atspi-probe/session.sh`. It renders each
+`tools/prism-port/samples/<name>.<variant>.txt` in the reading view. Obsidian does highlight
+them, in `javascript`, `js` and `jsx` ([[Specification#Tagged templates, Obsidian 1.15.1]]).
+It also differs from Prism loaded the way `port.js` loaded it, in three places. `md` and
+`markdown` are not tags. TypeScript and TSX highlight no tagged template. And the hook runs
+before JSX's walk, which then flattens an `html` template's text to `plain-text`.
+
+**The load order, not the hook.** Prism's `createTemplate` makes an entry only for a language
+that is already loaded, and a language that extends JavaScript copies whatever JavaScript holds
+at that moment. Both differences fit one order: Prism's loader order with `typescript` moved
+just before `js-templates` and `markdown` just after. That order predicts two more things,
+and a second run checked both. A GraphQL description holds no Markdown, because GraphQL has to
+load before `js-templates` and so before Markdown. And Markdown's copy of `<script>` has
+`js-extras`' doc comments and the tagged-template patterns. Both held. `port.js` now takes the
+loader's order, moves those two, and requires the components one by one, since the loader
+would re-load their dependents and register their hooks twice. With that order, Prism renders
+all thirteen probed blocks, the 1.14.5 corpus and the eighteen fence-names blocks byte for
+byte as Obsidian did (51 of 51; the other two corpus entries name no grammar). Ten generated
+language files changed: `javascript`, `jsx`, `mongodb`, `n4js`, `parser` and `wiki` lost the Markdown
+entry, `typescript` and `tsx` lost the tags from their own template string, `graphql` lost Markdown in its descriptions, and
+`markdown` gained the doc comment and the tags. No existing Prism sample's HTML moved.
+
+**The hook.** `port.js` reads what the hook keeps in its closure into
+`languages/js_templates.rs`. That is the names it runs for, found by running the
+`after-tokenize` hooks on a made-up template under every name, and the two grammars it builds
+from JavaScript's interpolation. `hooks.rs` ports `tokenizeEmbedded` with the placeholder walk
+and the remap that `markup-templating` already had, made generic. Each `${…}` becomes a
+`___CSS_0___` placeholder, the body is tokenized in the language with its hooks, and the
+placeholders go back as `interpolation` tokens holding JavaScript, run through the hooks again.
+It runs before JSX's walk. One deliberate difference: a placeholder the language splits across
+tokens stays in Prism's output as `___CSS_0___`, along with every one after it. Scoria shows
+those `${…}` as their source. No sample split one.
+
+**Checked.** There are thirteen new Prism samples, keyed `<name>.<variant>` (the corpus test
+takes the name before the dot). `tagged_templates_match_obsidian` holds Scoria to the probe's
+thirteen blocks and checks that each block's source is still the sample's. The pattern test
+covers the two new grammars. Five unit tests cover the hook. Disabling the hook fails three of
+them plus the Prism and Obsidian corpora (javascript, js, jsx); running it after JSX's walk
+fails `jsx.templates` in both corpora and one unit test.
+
+### The view under a table cell, and composing in a field, 2026-12-24
+
+Two faults in the editor, both there in 0.8.2.
+
+**The view jumped to the end of a tall table.** A table's source lines are folded into its first
+one, which has the whole table's height; the others have none. `reveal_cursor` added those heights
+up to the caret's line, so for a caret in any cell it came to the table's foot, and when that was
+under the view it scrolled there. Opening a cell of a ragged table asked for a reveal (its re-pad
+went through `after_edit`), and so did leaving a cell that had been typed in, a drop of a dragged
+row and the "+" bars. Now:
+
+- The table's grid reports its rows' boxes as it is laid out (`TableHost::rows`), the editor keeps
+  them by the table's first line (`table_rows`), and `reveal_cursor` takes the caret's row from
+  them (`table_row_at`). `least_reveal` moves the view only for a row that is not fully on screen;
+  one taller than the view counts as on screen while any of it shows.
+- A click asks for no reveal of its own. Closing a cell asks for none either: the key that closed
+  it reveals the caret it moves. Where a click does write something first (a property field, a cell
+  in a callout), the reveal waits for the frame, when the caret is in the clicked cell.
+- With the row known, a key that opens a cell now follows it off the screen, and so does typing in
+  a cell the view was scrolled away from. Before, neither did.
+
+**Composed text went to the document.** The editor's input handler gave a commit to the open field
+but everything else to the buffer: `replace_and_mark_text_in_range`, `marked_text_range`,
+`selected_text_range`, `text_for_range`, `bounds_for_range` and `unmark_text` knew of no field, the
+inline title included, whose `marked` nothing in the editor set. So a composition in a property's
+value wrote its preedit into the frontmatter at the document's caret, the commit went to the field,
+and the preedit stayed behind: typing `漢字` over `kan` left `kantitle: old` in the note. In the File
+properties pane and the reading view the same happened, and with only a type menu open there even
+plain typing reached the note, since that handler is registered for the menu too.
+
+The title's half (`inline_field`) now works on a trait, `Composing`, that `Editing` and
+`properties::Field` implement, and the editor's handler asks `Editor::composing` for the open field
+before it looks at the buffer. `Field` gained its `marked` range, dropped by any other edit or caret
+move, and a `CaretBox` its clones share, which the caret element fills as it is laid out: that is
+where the candidate window goes, on every surface. With no field open and another surface's menu
+holding the keyboard, the handler answers nothing. The reading view's own title already used
+`inline_field` in full.
+
+**Driven** in debug builds from before and after, each in a private headless sway. A ragged table of
+300 rows, over the control socket (scroll in pixels into the table):
+
+| | Before | After |
+| --- | --- | --- |
+| click a cell at the top of the note | 9052 | 0 |
+| scrolled to 2884, click a cell | 9052 | 2884 |
+| type there, click another cell | 9052 | 2884 |
+| type, scroll on to 4884, click a cell | under the table | 4884 |
+| click the text above, a cell typed in | 9052 | 0 |
+| at 5448, drag a row two down | 9153 | 5448 |
+
+Then 40 times Arrow Down and 60 times Arrow Up in the cells, typing after scrolling 2000 px away,
+Enter on the last row, undo and Ctrl+Home, each with the caret's row on screen.
+
+The input method was a real one as far as the app can tell: a small client of sway's
+`input-method-v2` that set a preedit `ni`, then `に𝒳`, cancelled it, and committed `漢字` over `kan`,
+and then `wtype` for a dead acute and `e`. In a table cell, a property's value and key, a list's
+trailing input, the inline title, the pane's value and the reading view's value and title, the text
+landed in the field alone and the note held exactly what the field committed; before, all but the
+reading view's title wrote into the note. One Ctrl+Z took a cell's whole composition. The rectangle
+sent to the compositor (`set_cursor_rectangle`) was in the field. It follows the caret a step late,
+as in the document: gpui asks before the frame that draws the new text.
+
+**Unit tests.** `inline_field` runs a composition through the title and each kind of property field:
+UTF-16 ranges after multi-byte text, a commit with text on both sides, the three ways a platform
+cancels, a selection replaced, a key ending a composition; `editor` has a cell's composition against
+the note's bytes and its undo, and the row geometry of a 300-row table.
+
+**Not checked.** A real input method (fcitx, ibus), X11, macOS and Windows; a popout; a composition
+in a callout's table. The property fields still have no selection, and no composition is underlined
+anywhere.
+
+### The question before a link opens another application, 2026-12-25
+
+Every external link went to the system's opener on a click, whatever its scheme. A note may come from someone
+else, so this was a safety gap as well as a difference from Obsidian. What its question's answers do was asked
+first (`tools/obsidian-probe/external-link-question.mjs`, 1.15.1,
+[[Specification#The question before a link opens another application, 2026-12-25]]).
+
+**What changed.**
+
+- `open_link::judge` decides: *open*, *ask* or *refuse*. The address is read once, by the URL parser browsers
+  share, and the text that parser writes is what is judged, shown and handed over, so the three cannot differ.
+  What it cannot read as an absolute address is refused. A scheme on neither list is asked about.
+- `Workspace::open_address` is the only caller of `judge` and the only place a vault's address reaches the opener.
+  `clippy.toml` disallows `gpui::App::open_url`, so a new caller fails CI's clippy; the three `allow`s are the list
+  of what may call it: `open_address`, the Help window's own pages and the PDF an export just wrote.
+- `LinkQuestion` is the modal. The keyboard starts on *Cancel*; Tab and the arrows move it, Enter and Space press.
+  The second press of a double click on the link answers nothing. Controls, bidirectional marks and characters
+  that show nothing are drawn as `‹U+202E›`; an address over 8,000 characters keeps its two ends and says how many
+  are left out.
+- *Always open … links* is `openSchemes` in `scoria.json`, the key and shape Obsidian writes in `obsidian.json`.
+- A missing picture inside a link was a second link under the same click, and both were opened. The outer one is
+  the only one now.
+
+**Who opens what**
+
+| Caller | Address from | Now |
+| --- | --- | --- |
+| `follow_link`: clicks and *Follow link* in Live Preview, Source mode and the reading view, *Open link in default browser*, embeds, callouts, linked images, popovers, footnotes, canvas cards and a link card's *Open external link*, what a plugin renders | the vault | judged |
+| a bookmark of an address, in its pane and in the quick switcher | the vault | judged |
+| the release notes' links | Scoria | judged too, all `https` |
+| the Help window's pages | Scoria | as before |
+| the PDF after *Export to PDF* | Scoria | as before |
+| *Open in default app*, *Show in system explorer*, *Reveal*, the themes and snippets folders | a path the person picked, not an address | as before |
+
+**Checked.** Unit tests over the probe's addresses and over ways round the rules: case, leading spaces and
+controls, tabs and line ends in the scheme, percent-encoded colons, look-alike letters, no scheme, drives and
+network paths. **Driven** in the debug build over the control socket in a private headless sway, with an
+`xdg-open` on the app's `PATH` that writes down what it is given: fourteen addresses in each of the three modes, a
+raw `<a>`, a linked image, a callout, an embed, a footnote, a canvas text card and link card, both menus' row, a
+bookmark in its pane and in the switcher, a popout; and every answer by keyboard and mouse, the choice kept over a
+restart. The opener was given the address after *Open Link* and nothing otherwise.
+
+**Not checked.** A link in a page preview and in a plugin's output, which take the same `follow_link`; a screen
+reader on the question; Windows and macOS.
+
+### The index's locks, 2026-12-24
+
+The window stopped answering, for good, during a burst of files changed outside the app with
+a note open, on a machine under load. It was found while a hang on the plugin events branch
+(#143) was hunted, and it is not the plugins': it was caught with no plugin enabled, the
+functions involved are as they are on `main`, and 0.8.2 has it. `eu-stack` on a stuck build of
+that branch showed three threads that were not idle:
+
+- a background worker in `VaultState::absorb` (from `apply`, from `files_changed`), inside
+  `RwLock::write` of the texts: it holds the cache for writing, taken on the line before;
+- a background worker in `mention_sections` (from `compute_mentions`, the open note's unlinked
+  mentions, started again after each batch of changes), inside `RwLock::read` of the cache: it
+  holds the texts for reading, taken on the line before;
+- the main thread in `VaultState::texts`, from `search::describe`, from `Workspace::describe`,
+  from the control socket's `state`.
+
+The two workers each hold what the other wants. The main thread is stuck too because the
+standard library's `RwLock` keeps a new reader behind a writer that is waiting, so its read of
+the texts queues behind `absorb`, and every later read of the index from the window does the
+same. The two acquisitions are a line apart in both functions, which is why it takes a machine
+where a thread is taken off the CPU between two lines. The same rule opens a wider door, which
+the test goes through: the window holds the cache while it draws, `absorb` queues behind it, the
+mentions take the texts and then wait behind `absorb` for the cache, the window lets go, and
+`absorb` has the cache and waits for the texts forever. Putting every reader in one order was
+not the fix: the vault, the cache and the texts are read two and three at a time in a dozen
+orders (the graph's build, the switcher, `rename`, `rename_preview`, the search, the bases'
+rows, the Note composer), and the next reader written would be the next hang.
+
+The fix is in the locks, two rules that make every order safe (`IndexLock` and
+`VaultState::index_mut` in `workspace.rs`). The three are `parking_lot` locks read with
+`read_recursive`, which never waits behind a writer that is itself still waiting. And the one
+writer that takes two of them, the cache and the texts together, never holds one while it
+waits for the other: it tries the second, and if that is busy gives the first back and waits
+for the busy one instead. So a reader is only ever stopped by a writer that has everything it
+needs, and a writer waits holding nothing. The file list's writers (`apply`, `create_note`,
+`duplicate`, `rename`, `trash`, `add_attachment`) take it alone and let it go before the cache
+and texts are taken. The standard library's poisoning was already ignored on every one of
+these (`unwrap_or_else(|e| e.into_inner())`), so `parking_lot` having none changes nothing.
+The guards stay in the app crate: no `no gpui` crate sees `parking_lot`, and the dependency
+was in `Cargo.lock` already, through gpui.
+
+What a writer pays is waiting for as long as reads overlap with no gap. The window's reads are
+a few lines each. The long ones are background tasks: a search holds the cache and the texts
+for the whole of `run_search`, the mentions hold both for the whole of `mention_sections`, the
+graph's build holds all three. On the 20k-note vault `scoria-bench generate` writes, a release
+build on the 128-core machine with no load of its own, `run_search` took 74 ms for `the` (18,063
+results) and 9 ms for a word that is nowhere, and `mention_sections` for one note took 2.0 s:
+it runs the open note's names over every text. Most of these are started by a change being
+taken in (`after_changes` reruns the search and `refresh_panes` the mentions), so they cannot
+start while `absorb` waits. The ones that can are started by the user, or by a client of the
+control socket: opening a note (`show_file`), the backlinks' context toggle and a typed query.
+None of them is cancelled when a newer one replaces it, only its result is dropped, so opening
+a note more often than every 2 s keeps the mentions' reads overlapping, and a change waits
+until that stops and the last scan ends: unbounded in principle, in practice the length of a
+run of clicks plus one scan, longer under load. Nothing in the app does that by itself. If it
+ever matters, the cheap fix is for a superseded scan to stop (its generation checked inside the
+loop over the texts); the thorough one is for long readers to take a snapshot (an
+`Arc` of the texts' map, swapped by the writer) and hold no lock while they scan.
+
+`a_change_taken_in_between_two_readers_stops_neither` holds it: a reader holds one lock, a
+change arrives and waits, readers in the mentions', the graph's and the switcher's orders start
+behind it, the first reader lets go, and all of them and the change must come back; once for
+each of the three locks held first. With the test alone on `main` it stops at the first ("a
+reader never came back (cache held)", after its 20 s); with the fix it passes in under a second.
+
+Driven on debug builds of both, in a private headless sway: a scratch vault of 502 notes with
+`Loop.md` open, `state` asked over the control socket every 50 ms, and bursts of 3,000 notes
+written into a new folder (each naming `Loop`), the folder removed once the window answered
+again, under `stress-ng --cpu 500` on all 128 cores. `main` stopped in its fourth burst: `state`
+went unanswered for 90 s, the load average at 512, and the window never came back. The fixed
+build went through twenty bursts. Its slowest `state` took 7.6 s, and the load average reached
+873 because another session's load was on the machine too. No stacks were taken of the stuck
+`main` run. Its symptom matches the description above, and the test shows the cause.
+
+### A remote image that fails to load, 2026-12-24
+
+A remote image that failed once was never requested again for the life of the app (gpui's
+asset cache keeps a failure as it keeps a load), and Live Preview showed the failed image's
+source as link text where the reading view shows the alt. The record said a 404 was asked for
+again "on every render" without saying which, so a probe counted the requests of each step
+(`tools/obsidian-probe/remote-image-retry.mjs`, Obsidian 1.15.1 in a private headless sway with
+its own `--user-data-dir`, the image served by the script on 127.0.0.1, see
+[[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]]): Obsidian
+asks again when a view builds a new `<img>` -- the note opened (again, in another tab, or
+another note on the same URL), the reading view's first render in that open, the reading view
+re-rendering the paragraph holding the image, `app:reload` -- and never on a timer, the caret,
+typing, scrolling, a tab switch, a second switch to reading or a change elsewhere; Live Preview
+keeps its broken image until the note is opened again, even after the reading view loaded it.
+
+Scoria now keeps the failed URLs (`remote::Failures`) and, on those triggers, forgets the
+failures among the URLs the trigger covers in gpui's cache, once each; the request is made by
+whichever view then draws the image, so nothing off screen is fetched. The workspace marks an
+open (`opening_note`: a file opened, back or forward, a split); Live Preview asks when the
+opened note's parse lands, the reading view at its first render of it, and a reading-view
+rebuild asks for the images of top-level blocks whose source hash changed (`Model::remote`).
+Live Preview draws a failed image as its alt in the body colour, one line tall
+(`PictureSource::Broken`). The tests drive the record against a stand-in for gpui's cache that
+counts requests (`remote.rs`), so none touches the network. Driven once in the app as well (a
+debug build in a private headless sway over `--control`, the image served on 127.0.0.1): one
+request for the opened note, none idle, on typing, on a second switch to reading or back to
+Live Preview, one on the first switch to reading, on reopening, on another note with the URL,
+on an open in reading view and on `app:reload`, and the fixed image loaded on the next open;
+both views drew `flaky alt` as plain text. Not mirrored: `app:reload` also
+re-requested a *loaded* image. Unprobed, and asking nothing: a note first opened in reading
+view then switched to Live Preview, hover previews, embeds, canvas cards, a refused
+connection, a hinted 404's box.
+
+### The quick switcher's keys, footer, rows and bookmarks, 2026-12-24
+
+Parity gate D10, D11 and D12 were three halves of one modal: Obsidian's quick switcher lists
+bookmarks, opens a row in a new tab, to the right or in a window by its modifiers, names three of
+those keys in a footer, and draws its rows differently. What the gate run had not recorded was
+probed first (`tools/obsidian-probe/switcher-keys.mjs`, Obsidian 1.15.1 in a private headless
+sway, [[Specification#Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1]]):
+the footer's words, what Ctrl+Alt+Enter and Ctrl+Alt+Shift+Enter do, every combination of the
+three modifiers with Enter on four kinds of row, clicks with modifiers, the empty query's order,
+and what Enter does on a folder, a search and a URL bookmark. The data folder's `obsidian.json`
+was written with `"updateDisabled": true` before the first launch; the window title read 1.15.1
+at the start and the end of both sessions.
+
+All of it is in `switcher.rs`:
+
+- **Keys and clicks.** `Place` (here, a new tab, to the right, a new window) and a `Gesture`
+  (open the row, or create the query) for each Enter: Mod+Enter, Mod+Alt+Enter and
+  Mod+Alt+Shift+Enter open the row in a new tab, a new group to the right and a popout; Shift+Enter
+  and Mod+Shift+Enter create the query here or in a new tab; Alt and Alt+Shift are plain Enter,
+  bound so they never reach the field. A click takes Mod (new tab), Mod+Alt (to the right) and the
+  middle button (new tab); Shift and Alt change nothing, as Obsidian's did. `event_for` turns a row
+  and a gesture into the event; the bindings are spelled per platform (`ctrl-` or `cmd-`), since
+  `KeyBinding::new` panics on the menus' `secondary-`.
+- **The footer.** `ctrl ↵ to open in new tab`, `ctrl alt ↵ to open to the right`,
+  `shift ↵ to create`, 12 px, muted, the keys in weight 600. The macOS words were not seen; Scoria
+  writes `⌘ ↵`, `⌘ ⌥ ↵` and `⇧ ↵` there.
+- **Rows.** A file is its path as shown (`Folder/Beta`, `Board.canvas`): the name is matched first,
+  the whole path at a small penalty and lit where it matched, and the `.md` is no longer part of
+  what is matched, which also closes the difference
+  [[Specification#Observed a full path typed into the file pickers, Obsidian 1.15.0]] had left.
+  An alias is the alias over its note's path with the forward icon, a link target no file has
+  carries the file-plus icon, and a query nothing matches becomes the create row, `Enter to
+  create` on its right, where Scoria had a line of text. The list is a scrolled column rather
+  than a `uniform_list`, because a row with a note under it is taller.
+- **Bookmarks.** Every bookmark but a group or a graph is a row: its title, behind its group's,
+  over its path and subpath, query or address, with the bookmark, search or globe icon, ranked
+  with the files (a quarter point under a file of the same words) and never in the empty query's
+  list. They are rebuilt each time the switcher opens, since a bookmark edit changes no file.
+- **The empty query.** Obsidian lists `lastOpenFiles`, which takes a file when it is left. The
+  switcher took the active tab's history; it now takes the workspace's `lastOpenFiles` through
+  `recent_files`, which moves the active file down a place when it is first and drops it when it is
+  alone. Scoria's list takes a file when it opens, so that is Obsidian's order when the active file
+  was the one left just before the last and not otherwise; recording the file left instead would
+  change `workspace.json` and the Note composer's list too, and was left for its own change.
+- **Text.** The placeholder is `Find or create a note...` (three full stops, as the probe read it) and
+  the empty state `No recent files found. Type to search...`. The control socket's modal dump
+  gains `notes`, `empty` and `instructions`.
+
+`workspace.rs` changed where the events land: `open_switched` sends a row to `open_file`,
+`open_in_new_tab`, `open_to_right` (then to the subpath) or `open_path_in_new_window`; a create
+with a place goes through `new_note_file`, split out of `create_note_for`, and then the same
+call. Folder, search and URL bookmarks take the bookmarks pane's own calls.
+
+**Checked in the app**, a debug build on a copy of `docs/scoria-demo` with a `bookmarks.json`
+added (a block, a folder, a search, a group), in a private headless sway, driven over the control
+socket: `basalt` listed `Rocks/Basalt`, then the grouped bookmark `Trip/Basalt` over
+`Rocks/Basalt`, then two images with their folders; Enter, Alt+Enter, Ctrl+Enter,
+Ctrl+Alt+Enter and Ctrl+Alt+Shift+Enter put Basalt in the tab, the tab, a new tab after Home, a
+group to the right and a popout; Shift+Enter and Ctrl+Shift+Enter made `Check shift-enter.md` in
+the tab and `Check ctrl-shift-enter.md` in a new tab; `^vesicle` opened Glossary with the caret on
+the block's line; `Rocks` listed the folder bookmark first and Enter showed Files; `zzzq` and
+`Rocks/Basalt.md` listed only the create row; a click, Ctrl+click, Ctrl+Alt+click and Shift+click
+on `pumice` opened Pumice in the tab, a new tab, a group to the right and the tab, creating
+nothing; the empty query read "No recent files found. Type to search..." with only Home opened,
+and `Glossary, Rocks/Basalt, Home` after Home, Basalt, Glossary, Basalt, which is Obsidian's
+order. Not checked: macOS, a middle click, a URL bookmark (it would open a browser).
+
+### Markdown links in properties, 2026-12-24
+
+The heading rename above left one gap: the index listed only wikilinks in properties, so a note
+whose only link to a heading was `up: "[x](Target.md#Old)"` was not among the backlinks, and
+neither was it in the backlinks pane, the outgoing links, the graph or the counts. A probe first
+(`tools/obsidian-probe/frontmatter-markdown-links.mjs`, Obsidian 1.15.1 in a private headless
+sway with its own `--user-data-dir` and `XDG_RUNTIME_DIR`, see
+[[Specification#Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)]]):
+`frontmatterLinks` holds a value that is one Markdown link, start to end, with the body's `link`
+(angle brackets off, `%20` decoded, `.md` and the subpath kept) and its text as written for
+`displayText`; text around it, padding, an embed and a URL are not in it, and neither is a
+wikilink inside longer text or a wikilink embed. Every view that reads links shows them, and
+both renames rewrite them. What surprised: the value is taken apart by a looser pattern than an
+inline link — the text to the first `](`, the destination to the last `)`, an unquoted second
+word allowed — so `[a](Other.md) [b](Sub/Deep.md)` is one link to `Other.md)`, and
+`[[Other]] [x](Other.md)` one to `Other.md` with the text `[Other]] [x`. Forty-five narrower
+values pinned that down.
+
+The first run was on 1.16.2, not 1.15.1: on Linux `run-block.sh` wrote `updateDisabled` only on
+macOS, and the fresh data folder updated itself on first launch (its window title said so; the
+run was kept as `…-frontmatter-markdown-links-1.16.2.json`). Run again on 1.15.1 with
+`updateDisabled`, and a version step added at the end, every observation was the same but two
+values: `[x](<>)` is a link with the link `""`, the note itself, where 1.16.2 lists none; and
+`[x]()` as a whole value leaves the note with no cache at all on 1.15.1 (its body links,
+headings and tags with it), which `Shapes.md` hid by holding all forty-five at once, so the
+probe now also writes each value into a note of its own.
+
+`scoria-cache::value_link` is the one test now, for the index and through it for both renames:
+the one parser reads the value as a single wikilink (no embed) or a single inline link with a
+destination into the vault, the whole string; an empty destination counts only when written
+`<>`. That drops what the index used to add, a wikilink
+inside longer text or an embed in a property, which Obsidian never listed. It is not Obsidian's
+looser pattern: the values only that pattern takes (eleven of the forty-five, `two` among them)
+stay text, written down as a difference rather than a second tokenizer. A `[x]()` value is no
+link and the note is indexed as 1.16.2 does: copying 1.15.1, which drops the whole note's
+metadata and so every rewrite a rename owes it, would lose links. The heading rename's own
+`whole_value_links` went, since the index's list is now the same list. A file rename rebuilds a
+property's Markdown link with the body's `rebuild_markdown_link` — the `.md` added, `<…>` or
+`%20` kept as written, a title and subpath kept — and every rewrite, and the line a backlink
+shows, finds the value again only where it stands as a whole scalar: between two of the same
+quote, or alone on its line as a block scalar's. Before, a file rename would also have rewritten
+the same text inside a longer value.
+
+Checked by eight tests in `scoria-cache` over the probe's notes: `Probe.md`'s list key by key,
+the unquoted and folded values, the forty-five shapes and two more against 1.15.1's entries (the
+eleven differences spelled out), `[x](<>)` counted as the note's link to itself,
+`resolvedLinks` and the backlinks of a note linked only from a property,
+the heading rename on that note, and the three file renames' bytes in LF, CRLF and behind a byte
+order mark.
+
+### The templating hooks and the flair names, 2026-12-24
+
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]],
+what [[#Syntax highlighting's long tail, 2026-12-24]] left: from 171 languages to 184, under 247
+names.
+
+**`markup-templating` is ported whole, not once per language.** PHP's hook was already in
+`hooks.rs`, written for PHP alone with its pattern copied out of `prism-php.js`. Twelve more
+languages stand on the same pair of hooks — django (and jinja2), ejs, erb, etlua, ftl,
+handlebars, latte, liquid, smarty, soy, tt2 and twig — and each one differs only in the pattern
+its `before-tokenize` swaps out. Those patterns are local variables inside Prism's closures,
+and FreeMarker's and Smarty's are built at load time, so `port.js` does not copy them. It reads
+them off the hooks: every name `Prism.languages` holds is run through `before-tokenize` once,
+with a `code` whose `replace` records the pattern it is called with. A name counts when the hook
+left a `tokenStack` behind. The patterns are written to `languages/templating.rs` along with
+the grammar each hook switches to. That grammar is markup everywhere except Latte, which has a
+markup of its own. `hooks.rs` runs them all through one function, the old PHP walk made
+generic. Three things are code rather than a pattern, so they are ported by hand: PHP's hook
+does nothing unless the code holds a `<?`, Liquid leaves `{% raw %}…{% endraw %}` alone, and
+Smarty and Soy leave `{literal}…{/literal}` alone.
+
+**The hooks are keyed on the name, not the grammar.** Prism's hooks check `env.language`, the
+word the block asked for. `jinja2` has a hook of its own, and its islands are `jinja2` tokens.
+`hbs`, `mustache` and `eta` name the handlebars and ejs grammars, but no hook is registered for
+them, so their whole block is tokenized in the template's grammar with no markup at all.
+Obsidian 1.15.1 renders all four that way. `hooks.rs` now dispatches on the lowercased name,
+and the Markdown walk names `md` beside `markdown`, as Prism's own hook does.
+
+**XQuery's walk is JSX's with three changes.** A `{` followed by another `{` (or preceded by a
+`plain-text` `{`) opens no expression, a `comment` is left alone, and text that is only
+whitespace goes back to bare text instead of a `plain-text` token.
+
+**Deep copies are shared.** XQuery is `extend('markup')` and Latte's markup is another copy, so
+written out naively each would carry a full copy of CSS and JavaScript, the way `xml` carries
+its own copy of markup (`xquery.rs` came out at 1095 lines). While these thirteen languages are
+claimed, `port.js` writes a reference instead of a copy whenever the copy matches an owned
+grammar entry for entry, down to the same RegExp objects. `xquery.rs` is 220 lines. The rule is
+kept to these languages, so every earlier file is still byte for byte what it was. The one
+exception is Pug, whose `:atpl` filter now refers to `twig::TWIG` instead of holding its own copy.
+
+**Checked.** There are sixteen new samples: one for each of the thirteen languages, and
+`jinja2`, `eta` and `hbs` to pin the name keying. The templating ones hold real template syntax
+inside HTML (filters, loops, comments, a `{% raw %}` and a `{literal}` block), and XQuery's holds
+element constructors with text, `{…}` and `{{`. Unit tests cover a placeholder the source
+already spells out and PHP with no `<?`. All 187 Prism samples match byte for byte. The same
+eighteen blocks rendered by Obsidian 1.15.1 (`results/2026-12-24-fence-names.json`, one per
+name plus PHP in HTML) match Scoria's HTML byte for byte too. The placeholder patterns compile
+in `every_pattern_compiles`. `js-templates` is still unported: it is not a placeholder swap but
+its own tokenizer over a template's interpolations, so it did not fall out of this work.
+
+**The flair names, probed.** `tools/obsidian-probe/fence-names.mjs` ran the same day on
+Obsidian 1.15.1, in a private headless sway with a data directory of its own and updates
+switched off. It renders the eighteen blocks above, and it also builds a word list from the
+highlighter's own table: every name and alias, minus the words the flair table already has and
+the words any earlier flair run tried. That left 94 words, among them all 84 the long tail had
+left unprobed. Each is fenced once as written and once in capitals, which tells a name that
+happens to equal the word apart from a word shown as written. All 188 fences came back as
+written, in their own case. None of the 94 has a name. That fits the earlier runs: the flair's
+names are CodeMirror 5's mode table, and `cm5-words.mjs` had already tried every name and alias
+in it. So `FLAIR_NAMES` gains no row, and the word-as-written fallback is already right for
+every name Scoria highlights. Two smaller things showed up in the run. `window.Prism` is not a
+global in 1.15.1. And the `eta`, `hbs` and `mustache` blocks carry no markup tokens at all,
+which is what pinned the name keying above.
+
+### A probe batch: seven questions the backlog was waiting on, 2026-12-24
+
+No Rust changed. Seven behaviours that notes here called unprobed were read out of Obsidian 1.15.1 (the
+window title at the start and end of every run) by seven scripts, each on a throwaway vault in a private
+headless sway, with a data folder of its own whose `obsidian.json` held `"updateDisabled": true` before the
+first launch. What each found is in the Specification. What Scoria did was read in the code, not driven; its
+column is brought up to date with what was built from the table later the same day.
+
+| Question | Obsidian | Scoria |
+| --- | --- | --- |
+| [[Specification#What Edit link and Edit tag do, 2026-12-24\|Edit link, Edit tag]] | select the link's inside or the tag's name; write nothing | the same |
+| [[Specification#AND is a word, 2026-12-24\|Search: `AND`]] | the word "and" | the same |
+| [[Specification#Typing into an empty table cell, 2026-12-24\|Typing in an empty table cell]] | `\| xy  \|`, the table re-padded on every key | the same |
+| [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24\|A Bases cell and three panels]] | Escape discards text and a number but **keeps** a list's typed item; Hide all writes `groupOrder: []` | the same |
+| [[Specification#A new note without an inline title, in reading mode, and in a new pane\|A new note]] | the view header's title when there is no inline one; edits in reading mode too; a split for the new pane | the same |
+| [[Specification#Where a plugin's menu rows land, 2026-12-24\|A plugin's menu rows]] | no section goes before Rename... and Delete; load order; the selection from before the click | the same, but no `file-menu` rows on a wikilink in the editor |
+| [[Specification#Copying a folder, 2026-12-24\|Copying a folder]] | bytes copied, no link rewritten | the same; folders whose names start with a dot too since 2026-12-25 |
+
+**Three earlier readings were wrong**, each because the run that made them could not tell two explanations
+apart: `foo AND` found nothing because the notes held no "and", not because an operator dangled; "typing
+re-pads nothing" came from a plugin's edits and one key that happened to fit; and `iterateRootLeaves` does
+not miss a new tab (the probe README said so): it stops when its callback returns something truthy, as
+`(l) => list.push(l)` does.
+
+**The backlog was read against the code** in the same pass: its counts, several "still open" sentences whose
+half had landed since, and nineteen entries whose Landed line stood below the paragraphs it overrules, moved
+up so that *read the `Landed` lines first* holds.
+
+**What it left to build, smallest first**, all of it built the same day
+([[#AND in search, keys in a table cell, Edit link and Edit tag, 2026-12-24]],
+[[#Plugin rows where Obsidian puts them, the header title, Create note to the right, and copies, 2026-12-24]],
+[[#List cell keys, an empty group order and Delete summary, 2026-12-24]]): drop `at_dangling_and`; the two Edit rows; keep a list cell's typed item on
+Escape; a plugin's row without a section before Rename... and Delete, and rows in load order; the view
+header's title focused on a new note without an inline title, and rename started on a copied folder; the
+split for `new-file-in-new-pane`; an empty `groupOrder`; and the re-pad on every key, the largest, since the
+cell is a field of its own here.
+
+### Accessibility, the focus and the trees, 2026-12-24
+
+The second pass of the day, on top of [[#Accessibility, the ribbon first, 2026-12-24]], taking
+the next things in [[Accessibility#What is next, in order]]: the tooling that pass asked for, a
+node for the focused text field, and the panes' trees. The suggestion lists were to follow only
+if these came out solid, and they did not get built; why is the most useful thing found.
+
+**What Obsidian has** (`tools/obsidian-probe/accessibility-trees.mjs`, 1.15.1 with
+`updateDisabled` written before the first launch, the title read in `s00`;
+[[Specification#Text fields, trees and suggestion lists]]). A text field is the one thing with
+a real role, `textbox` or `searchbox`, and its name is its placeholder because nothing labels
+it. No tree is a tree: a row of Files, Bookmarks, Outline or the search results is an unnamed
+`group` (Chromium's word for a draggable `div`) around its text, a tag's row is bare text, and
+open, marked and the keyboard's row are classes. The keyboard never moves the document's focus
+onto a row. A suggestion list is text with one `is-selected` class; the input names no active
+descendant.
+
+**What was built.**
+
+- **`a11y_tree` on the control socket** (`scoria_a11y_tree` over MCP), the table's 28th method:
+  the tree gpui last built for a window, nested, with the node the platform is told has the
+  focus and an outline as text; `raw` adds gpui's dump, which names each node's view and source
+  line in a debug build. `a11y::tree_report` shapes it and is tested on a canned dump. It needs
+  accessibility on (gpui builds nothing otherwise) and no bus client.
+- **The text field** (`text_input.rs`, through `Accessible::a11y_text_field`): a text input, or
+  a search box for the fields Obsidian makes `type="search"` (`TextInput::set_search`, set by
+  `tree::filter_input` and the Search pane), named by its placeholder, holding its text. Its
+  `div` has an id now, which is all the focus needed to land on it. The text is told a second
+  time as `TextRun` children with each character's byte length and the word starts, and the
+  selection is set on the raw node: without the runs AccessKit offers no text interface, and a
+  screen reader could read the name and nothing in the field. A client's `SetTextSelection`
+  moves the caret and the selection. `accesskit` is a direct dependency for this, pinned to the
+  version gpui resolves, since gpui re-exports the role and not the node.
+- **The trees.** `Accessible` gained `a11y_pane`, `a11y_tree`, `a11y_tree_item(level, expanded,
+  marked)` and `a11y_tree_row(name, set, keyboard)`, and `a11y::set_positions` counts a flat list
+  of rows into sets by their depths. `tree::row`, which Tags, All properties, Outline, the
+  linked Outline and Bookmarks all draw with, says the role, the level, `expanded` from its
+  fold, `selected` from its `active` and the flair as the description; each caller adds the
+  name, the set and whether the row is the keyboard's. Files and the search results draw their
+  own rows and say all of it themselves. In `workspace.rs` that is additions only, 22 lines as rustfmt lays them out: `.a11y_tree()`
+  on the three lists, a line counting the sets and a line naming the row in each loop, and one
+  `label.clone()`.
+- **Where the keyboard is.** A pane that holds the keyboard has a node (Files and Bookmarks
+  hold it on the whole pane, so the pane is a `group` around the tree; the `DockTree` panes
+  hold it on the list, which is the tree), and its ringed row claims the active descendant:
+  the pane keeps the focus, as in Obsidian, and the row is what the platform is told.
+- **The switcher's placeholder** ended in an ellipsis character; Obsidian's ends in three full
+  stops. Found by the test that holds the placeholders to the names in the probe.
+- **`tools/atspi-probe`**: `session.sh start` holds a virtual keyboard on the seat; `dump.py`
+  shows attributes and the Text interface, and has `--focused` and `--select`.
+
+**Checked through AT-SPI**, a debug build on a throwaway vault in the private session.
+
+- Before, with the palette open and text typed: the frame, the tool bar, four buttons; the
+  focus on nothing. After: `entry "Select a command..." [editable focusable focused
+  selectable-text single-line] text="bold thing" caret=10`. Shift+Left twice read `caret=8
+  selection=8..10`. `SetCaretOffset(2)` and `SetSelection(5, 10)` through AT-SPI moved them,
+  and the next typed character replaced the selection ("bold X"). Escape put the focus back on
+  the frame. The Search pane's field, a pane's filter and the switcher's field read the same
+  way, each by its placeholder.
+- Files: `panel > tree > tree item` rows named by the file, `posinset` counted within the
+  folder, `selectable selected` on the open file, and `focusable focused` on the ringed row
+  after each arrow key, a row inside an opened folder included. `click` on a row through
+  AT-SPI returned true.
+- Bookmarks: the same shape; Down, Down put the focus on the group. Outline and Tags: a `tree`
+  with `focusable`, the ringed row focused after a click in the pane's empty space and an arrow
+  key, Left folding a heading and the rows under it leaving the tree. Tags and All properties
+  carry the count as the description. The search results: file rows and match rows, the counts
+  as descriptions.
+- Orca 50.3 in the same session, speech off, its debug log kept: it follows the focus onto
+  each row and says its name, says "Select a command..." "entry." for the palette, and shows
+  the field's text in braille. [[Accessibility#How to check]] has the lines.
+
+Dumps in `tools/atspi-probe/results/`: `focus-before`, `focus-after`, `trees-before`,
+`trees-after`, `trees-after-bookmarks-tags`, `trees-after-search`, and `orca.log`.
+
+**Not checked, and not right yet.**
+
+- **The level, the expanded state and the set size do not reach AT-SPI.** They are in the tree
+  gpui builds (`a11y_tree` shows `level=2 expanded=false position_in_set=0 size_of_set=2`), and
+  `accesskit_atspi_common` 0.19.1 maps none of the three: it has no mapping for a level or for
+  expanded and collapsed at all, and reads a set's size from the container, which a flat list
+  of rows cannot answer for a nested set. The Windows adapter maps the first two. On Linux a
+  listener hears a row's name and not that it is a folder, open, or two levels down. Nothing
+  in Scoria can add it; it moves with the gpui pin.
+- **The search results' keyboard row is not told.** The field keeps the keyboard there.
+- macOS and Windows entirely. Whether AccessKit's level counts from one is not settled by its
+  source (the Windows adapter writes it raw into `aria-properties` and plus one into the UIA
+  level); Scoria hands it the ARIA count, from one.
+- A listening. The Orca pass is a log with the speech off.
+
+**Why the suggestion lists were not built.** gpui reports an active descendant only for a row
+*under* the focused element. A palette's rows are beside the field that has the focus, and so
+are the search results. AccessKit's own `active_descendant` on the field's node would do it,
+and its adapters follow it, but it wants the row's node id, and gpui keeps the id of a real
+element crate-private. The ways through (synthetic rows whose ids are known, or an accessor
+upstream) are in [[Accessibility#What is next, in order]], first.
+
+**Traps.**
+
+- **AccessKit counts a position in a set from zero**; its adapters add one. The first dump
+  read `posinset=2` for the first row.
+- **A headless seat has no keyboard, so nothing is ever focused.** sway's `seat0` had
+  capability 0, the window was never active, and AccessKit tells a client an unfocused window
+  has no focused object: the field had `focusable` and never `focused`. A virtual keyboard
+  fixes it, and `wtype -s <ms>` holds one while it waits. One wait is at most 71 minutes: wtype
+  sleeps in 32-bit microseconds, and `-s 86400000` wrapped to eight minutes and took the focus
+  with it mid-run. `session.sh` gives it a day of 66-minute waits.
+- **AT-SPI cannot set a field's text through AccessKit.** The adapter has no EditableText, so
+  a `SetValue` handler written first could not be reached and was taken out again; the caret
+  and the selection can be set, and are.
+- **`Atspi.Accessible.get_text` shadows `Atspi.Text.get_text`** in pygobject: call the
+  interface's methods on its class (`Atspi.Text.get_text(obj, 0, n)`).
+- **A click on an Outline row hands the keyboard to the editor**, as Obsidian's does; to walk
+  a `DockTree` pane with the arrows from a script, click its empty space.
+- **The Search pane keeps its last query** across a restart, so a second typed query is
+  appended to the first unless the field is cleared (Mod+A).
+
+### Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24
+
+Three of the gaps the section above left: `<samp>`, `<tt>` and `<var>` passed through as plain
+text, `<kbd>` and an HTML `<code>` were drawn at the text's size, and a `var(--…)` colour in a
+`style` was dropped, because `css_color` refused any `var(` and resolved against an empty table.
+Probed first, see [[Specification#The 2026-12-24 pass: the monospace tags, the code size and var() colours]].
+
+**The probe.** Most of it was on record already: the 2026-11-15 run's JSON has every computed
+style of the five tags, and two of the Specification's rows had read it wrong. `<var>` is
+italic there, not unstyled, and the reading view's `<code>` has a border of width 0, not
+`1px`; both rows are corrected. What was not recorded, `tools/obsidian-probe/html-samp-var.mjs`
+asked Obsidian 1.15.1 by `getComputedStyle` in a private headless sway (its own
+`XDG_RUNTIME_DIR`, `USER_DATA_DIR` and `TMPDIR` under one folder in `/run/user`,
+`CDP_PORT=9417`, `DISPLAY` unset): the code size is `.875em` and so relative (20.468 px in an H2,
+11.667 px in a `<sup>`); `<samp>` is the generic `monospace` at the parent's size; Live
+Preview's widget `<code>` is that too, at any size; and a `var()` colour takes its fallback,
+is case-sensitive in its name, works inside `rgba()`, and moves with a theme switch while the
+note stays open. `<font color="var(…)">` is HTML's legacy colour and comes out a garbled purple.
+
+**What was built.**
+- `reading::model`: `<samp>` and `<tt>` set a new `mono` flag, `<var>` sets `italic`, and
+  `<code>` sets `html_code` beside `code`. `InlineStyle::script()` sets `<kbd>` and
+  `html_code` at seven eighths of the size around them, compounding with `<sup>`, `<sub>`,
+  `<small>` and `<big>`, so they go through the same placeholders and overlay as a
+  superscript; Markdown's backticks do not. `InlineStyle::monospace()` is the one test of the
+  family. `html_inline_widget` turns an HTML `<code>` into `mono` for Live Preview, which is
+  what Obsidian draws there.
+- The colour of a run is a `CssColor`: a literal, or the declaration's value, interned so the
+  style stays `Copy`, for anything naming a custom property. `CssColor::resolve` reads it
+  against a table when the run is painted. A value keeps its case for this (`--Mine` is not
+  `--mine`); `<font color>` takes literals only.
+- Theme plumbing: `Theme::vars` is the mode's whole winning custom-property table, Obsidian's
+  defaults with the theme, the snippets and the accent over them, built once with the tokens
+  (`themed`). The reading view's `highlight` and Live Preview's `style_html_run` resolve
+  against it, so a reload of the theme or a light/dark switch repaints the colour without a
+  reparse. The resolver's colour functions now spread a `var()` that stands for several
+  channels (`rgba(var(--mono-rgb-100), 0.5)`), which a theme's own sheet relies on too.
+- Live Preview needed three small pass-throughs in `editor.rs`: the palette carries the
+  table, a `mono` run takes the monospace family, and the placeholder of a scripted run is
+  measured in it.
+
+**Checked.** `cargo test --workspace`, with model tests for each tag (`samp`, `tt`, `var`, a
+style over them), the code size over 16 px, 15 px and inside a `<sup>`, Live Preview's
+`<code>`, and a `var()` colour in both base themes, a snippet's mixed-case property, a
+fallback, a missing one, `rgba(var(…))` and `<font color>`; and a value-grammar test for the
+spread channels. Then a debug build in a private headless sway over the control socket, with
+grim, on a scratch vault with a snippet: in both views `<samp>` and `<tt>` monospace (in an H2
+and inside `<b>` too), `<var>` italic and its `style` upright, `<kbd>` and the reading view's
+`<code>` smaller in their box, Live Preview's `<code>` plain monospace, and the `var()`
+colours (accent, fallback, the snippet's property, a background) moving to the light values
+on `theme:toggle-light-dark` with the note open.
+
+**Traps.** The session scratchpad is shared by every agent of the session, and a log named
+`clippy.log` in its root is anyone's; keep a run's files in a folder of its own. At a
+heading's size DejaVu Sans Mono Bold and Inter Bold are hard to tell apart on `hs`: a longer
+run (`hshshs`) beside the same letters in the text font settles it. And a fresh Obsidian data
+folder can update itself mid-probe; this run read 1.15.1 from the window title at its start
+and never relaunched, but the next one should put `"updateDisabled": true` in that folder's
+`obsidian.json` first.
+
+**Left.** `<samp>` and `<tt>` take the vault's monospace font, where Obsidian's is the
+platform's generic `monospace` even with a code font set. The box of `<kbd>` and `<code>` has
+no padding or radius (an older gap) and Markdown's inline code is still the text's size,
+though Obsidian sets it at 14 px too. `defaults.rs` holds only the registry's closure, so
+`var(--mono-rgb-100)` and other Obsidian properties outside it resolve only when a theme
+declares them. `<font color>` with a value that is not a colour is ignored rather than read
+as HTML's legacy colour. Export to PDF draws `<samp>` and `<tt>` in the text font.
 
 ### Window zoom with a popout open, 2026-12-12
 
@@ -856,6 +3641,8 @@ first plain click here both missed for that reason, and reading the position rig
 fixed it. The control socket's coordinates are window-local while grim's are the output's: under a
 sway title bar they differ by its height (25 px here).
 
+| Editing a note in its canvas card | done 2026-12-24: *Edit* and a double click on a Markdown file card open the note, or the card's heading section or block, in an editor in the card; the note is written under the byte rules and the `.canvas` is not touched; the link card's *Reload page* is taken out of the list, see [[#Editing a note in its canvas card, and Reload page, 2026-12-24]] and [[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]] |
+
 ### A full path in the template file pickers, 2026-11-22
 
 The Note composer's row of the differences page: a full path typed with its `.md` matched
@@ -1036,6 +3823,54 @@ the corpus at 1,008 of 1,009 and CommonMark at 652 of 652, `cargo fmt --check` a
 `drive.py` under the same name: one ran the other's script, against the other's app, three
 times before noticing. Nothing in the repo was touched, but a scratch vault was. Give each
 agent a scratch folder named after itself from the start.
+
+### 0.9.0, 2026-12-27
+
+The release branch was cut from `main` at `cfa32604`, 104 commits after the `v0.8.2` tag, and
+#239 was merged into it after. The minor number is for how much is in it and for one change of
+behaviour: community plugins (#236) and Git (#237) are off in every vault, those that used them
+before included, until they are allowed for that vault on this machine. The release notes open
+with it.
+
+`v0.8.2` was tagged on 2026-12-23 but its release was published only on 2026-12-27: GitHub gave
+the macOS build no runner, and the publish job needs all three builds. Running the failed job
+again (`gh run rerun <run> --failed`) got one at the second try.
+
+Left out: the outside pull requests #110, #117 and #130, which 0.8.2's entry had meant for
+0.9.0. A pull that ended in a merge conflict showed a blank error; #239 has it name the files.
+Nobody has tried Restricted mode or the Git question by hand on macOS or Windows.
+
+The release branch changes no app code. The releases page gains a section for 0.9.0. `main` was
+tried on a real vault before the tag. The site's copy of the page (`jig releases`) and the manual's paragraphs on Restricted mode and Git are commits in
+scoria-site.
+
+The gate on the branch: `cargo test --workspace --locked` passed 2,947 tests with none failed
+and 6 ignored, and `cargo fmt --check` was clean. `jig clippy-ci` and the launch check on the
+three runners were left to CI on the pull request.
+
+### 0.8.2, 2026-12-23
+
+Cut from `main` at `338cc7e`, ten days after 0.8.1: 20 commits, none of them a merge. What a
+user sees is three fixes against Obsidian 1.15.1, the highlight's reading of `=` runs and of
+its closer (#121, #123), heading lines sized in Source mode (#119) and the code block flair's
+names (#111, #115, #116). The rest is the README's recordings filmed on macOS (#105, #124),
+the social card (#106), the site's move to its own repository, and dependency bumps: symphonia
+0.5.5 to 0.6.1, png 0.18.1, hayro 0.8.0 to 0.10.0, ureq 3.6.0, notify 8.2.0 to 9.0.0 and two
+cargo-patch groups. CI passed on each bump; none was looked at in the running app before the
+branch was cut, and notify 9 and the last patch group (#125, #126) were merged the same day.
+
+Three pull requests were open and left out: the fence lines hidden in Live Preview (#110),
+hidden files and folders (#130) and the heading box with the view menu's last rows (#117).
+They are for 0.9.0.
+
+The release branch changes no behaviour. The releases page gains a section for 0.8.2 above
+0.8.1's and 0.8.0's, which both stay sections. The site is a repository of its own now, so its
+version strings and its copy of the releases page are a commit there (`jig releases`), made
+after the tag.
+
+The gate on the branch: `cargo test --workspace --locked` passed 2,159 tests with none failed
+and 3 ignored, and `cargo fmt --check` was clean. `just clippy-ci` and the launch check on the
+three runners were left to CI on the pull request.
 
 ### 0.8.1, 2026-12-13
 
@@ -1586,7 +4421,9 @@ gone, `currentTab: 4`). Every byte matched the probe's.
   app before the clash was noticed. Keep drive files in a folder named for the agent.
 
 **Left.** The sidebar tab menu has Close only (Pin, Link with tab, Move to new window and the
-splits are not run in a sidebar); the pane's key column keeps Live Preview's 160 px, which leaves
+splits are not run in a sidebar; since 2026-12-25 every sidebar tab has Obsidian's whole menu, with
+Close run on every pane and Pin on two, see
+[[#The link menus' leftovers and a sidebar tab's menu, 2026-12-25]]); the pane's key column keeps Live Preview's 160 px, which leaves
 a narrow value column in a 300 px dock; Undo after a pane edit and the pane in a popout were not
 probed.
 
@@ -1672,7 +4509,6 @@ Clear's notice shows there too.
 `workspace::composer_prompt::tests::ctrl_enter_creates_from_the_query_and_an_extraction_always_does`;
 `workspace::note_composer::tests::ctrl_enter_in_an_extraction_makes_a_new_note_named_from_the_query`;
 `workspace::file_recovery::tests::clear_history_empties_the_store_and_the_clock_starts_over`.
-
 
 ### Bases cell selection and the Search result menu, 2026-11-16
 
@@ -1983,7 +4819,6 @@ icons (`fa:`) and images in nodes; a halo under text and rotated text (gpui cann
 turn glyphs; an axis title would draw level); dashes in the PDF; the CJK line height; and
 measuring in InterVariable, which would close most of the pixel gap.
 
-
 ### PDF selection, spreads, themes and passwords, 2026-11-15
 
 The PDF viewer's last pieces: its text, the two-page spreads, "Adapt to theme" and an encrypted
@@ -2043,7 +4878,6 @@ headless session takes no writes, so the copied strings are held by the unit tes
 **Left.** The landing margin's origin; the embeds' own selection, spreads and Display options menu
 (the embed's chevron stays inert); whether thumbnails recolour; a find match's highlight; Adapt to
 theme surviving a restart.
-
 
 ### Paste and drop, 2026-11-15
 
@@ -2201,7 +5035,6 @@ a hand-written 9 held to 3, nothing in the vault), and a pointer position shrunk
 `the_observed_app_and_window_commands_are_runnable` now holds the five ids runnable and
 `app:show-tab-switcher` out. The gate: 70 test binaries, 1,689 passed, 694 in the app's bin.
 
-
 ### Spellcheck, 2026-11-15
 
 The `spellcheck` setting and `editor:toggle-spellcheck` already wrote Obsidian's bytes; now they
@@ -2336,7 +5169,8 @@ column 0 going to the line above.
 **Left.** Scoria's caret on a line of mixed direction moves by the line's direction, not
 visually through each run (Obsidian walked the Hebrew run of an LTR line backwards); a link in a
 right-to-left reading-view paragraph does not follow and its text cannot be selected (`RtlText`
-takes no clicks); inline math in an RTL reading-view paragraph keeps gpui's path; under
+takes no clicks; done on 2026-12-24, see
+[[#Clicks and selection in right-to-left reading-view paragraphs, 2026-12-24]]); inline math in an RTL reading-view paragraph keeps gpui's path; under
 `rightToLeft` the reading view's code blocks stay left-aligned; Scoria's Live Preview tab is
 narrower than Obsidian's 36 px unit, so the guide stands a quarter em into the unit (under
 Scoria's bullet) rather than 0.85 em; and a wrapped list line's guide stops with its first row,
@@ -2468,9 +5302,10 @@ frozen then). The caret goes where the click was, read through the editor's own 
 CodeMirror's `posAtCoords` on the new editor does in Obsidian. A popover showing a section opens
 the whole note with the caret at the section's start: not probed, the probe clicked a whole note.
 The open note's edits are flushed first, so the popover starts from the disk. Its edits save two
-seconds after the last one through the same checked write as the open note's (`write_buffer`,
+seconds after the first unsaved one through the same checked write as the open note's (`write_buffer`,
 split out of `flush_save`), and are flushed when it goes; the open note, if it is the same file,
-picks the write up from the watcher as it does any other. It stays when the pointer leaves;
+picks the write up from the watcher as it does any other (since 2026-12-25 at once, when it
+holds nothing unsaved: `Editor::takes_a_save`). It stays when the pointer leaves;
 Escape closes it and puts the keyboard back on the main view, a press outside closes it and
 leaves the keyboard where the press put it, and the popovers under it then go unless the pointer
 is over them. A link under an editing popover raises nothing that would replace it (inferred from
@@ -3109,7 +5944,8 @@ follows, ignoring case, so `[[Note#Parent#Old]]` stays; display text never chang
 and `^` in the new name become spaces in links while `[` and `]` go in raw; a space is `%20`
 bare and raw in `<…>`; an unchanged name still normalises `[[Note#old]]`. Offered on an ATX
 heading line only; `alwaysUpdateLinks` is not asked, Obsidian with it off having written the
-same bytes. Unwatched and unbuilt: frontmatter links, a duplicated heading. `markdown:add-alias`
+same bytes. Unwatched and unbuilt: frontmatter links (since watched and built, see
+[[#Heading rename in properties, 2026-12-24]]), a duplicated heading. `markdown:add-alias`
 needed no new writer — the properties writer already gave every byte the probe read, `[]` and a
 scalar turning into block lists included. In Source mode it writes the key and opens File
 properties, which is read-only here; in reading view it is not offered.
@@ -3752,7 +6588,6 @@ Obsidian writes: each `path` rewritten in place, folders taking their contents, 
 the bookmark. `Bookmarks::rename_path` does that from `finish_rename`, and only writes when a
 bookmark is touched.
 
-
 ### The file tree renames on the row, 2026-11-05
 
 The other gap day 2 filed
@@ -4051,7 +6886,7 @@ the user's real setting, and the gate is about their real vault.
 
 ### Syntax highlighting breadth, 2026-11-04
 
-[[UI parity backlog#Syntax highlighting covers 85 languages where Obsidian covers 171 names]],
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]],
 from eleven languages to 85, under 122 names with Prism's aliases.
 
 **The grammars are written out by a script, not by hand.** Prism builds most
@@ -4244,8 +7079,10 @@ the last size asked for.
 Custom app icon: `VaultRegistry::install_icon` copies a PNG, ICO or ICNS beside `scoria.json` as
 `icon.<ext>`, deleting an earlier copy of another kind, and records it; `clear_icon` deletes and
 drops the key. The row shows the copy at 64 px in place of its description, Restore default only
-while one is chosen, and Relaunch once it has changed this session — which spawns
-`scoria <vault> --new-window` and quits. **What Scoria cannot do is wear the icon.** gpui takes a
+while one is chosen, and Relaunch once it has changed this session — which saves as a quit does
+and, only when the quit is not refused, spawns `scoria <vault> --new-window` and quits (the spawn
+came first until 2026-12-25, and a quit refused for edits that could be written nowhere left two
+Scorias on the vault). **What Scoria cannot do is wear the icon.** gpui takes a
 window icon only on X11 (`WindowOptions::icon`, which `custom_window_icon` now fills for every
 window); on Windows the icon is the executable's resource and on macOS the bundle's, so there the
 row keeps the choice and is tagged "not in Scoria yet", and on Linux "on restart".
@@ -4367,7 +7204,6 @@ in a bullet, `|60x30` sizes it in a quote, the 404 shows `missing alt` on
 its bullet's line, and the reading view matches. The server logged one
 `GET /remote.png` per launch, carrying `User-Agent: Scoria/0.3.2` and the
 image `Accept`, however many times the URL was drawn.
-
 
 ### The command line, 2026-11-02
 
@@ -6710,12 +9546,15 @@ Nothing that crosses the socket may panic.
 | `scroll_to` | `line` | `{"ok"}` |
 | `focus` | `set?`: workspace, editor, reading, graph | `{"name","context_stack"}` |
 | `window` | `activate?`, `width?`, `height?` | `{"width","height","scale","active","title"}` |
+| `a11y_tree` | `raw?`, `window?` | `{"active","frame","tree","focus","outline"}`: the accessibility tree the window last built, nested, with the node the platform is told has the focus; `tree` is null until assistive technology listens (added 2026-12-24, [[#Accessibility, the focus and the trees, 2026-12-24]]) |
 | `read_file` | `path` | `{"text","bytes"}` |
 | `write_file` | `path`, `text` | `{"bytes"}` |
 | `list_files` | `folder?` | path, kind and size per file |
 | `list_commands` | – | id, name, hotkeys and whether it is runnable |
-| `notice_clear` | – | `{"ok"}` |
-| `quit` | – | `{"ok"}`, written before the app exits |
+| `notice_clear` | – | `{"ok"}`; a notice about edits that cannot be saved stays |
+| `notice_action` | `action`: copy, disk, undo; `path?` | `{"ok","copy"}`: presses that button of the newest notice that has it, or of the one about `path`; `copy` is the copy's path or null (added 2026-12-25) |
+| `panic` | – | no reply: panics on the main thread inside the window's update, to test what a crash leaves on disk (added 2026-12-25) |
+| `quit` | – | `{"ok"}`, written before the app exits; an error, and no quit, when unsaved edits could be written nowhere, until asked again |
 
 A run that opens a vault binds a second socket of its own, named after the
 vault, so that the next `scoria` on it can hand its arguments over rather
@@ -6735,7 +9574,9 @@ query, counts and results on the left, backlinks, outgoing links, tags, all
 properties and the outline on the right; `modal` which of the switcher, palette, Settings, prompt or
 chooser is up and its query, selection and row labels; `editor` the cursor,
 selection, scroll, visible line range, line count, find panel and suggest
-popup; then `reading`, `graph`, `status`, `focus` and `window`. The note's text
+popup, and `widgets`, each Live Preview widget the last frame painted (its
+`lines` as a half-open range, its box in window pixels, and whether it keeps
+its clicks), which is where a `click` at a widget aims; then `reading`, `graph`, `status`, `focus` and `window`. The note's text
 is there only when `params.text` is true, and list-valued keys are cut to
 `params.rows` entries with a sibling `*_total` saying how many there were.
 
@@ -6772,7 +9613,7 @@ are those.
   selection and rows, which is also how a driver tells a modal apart from a
   slow frame.
 - **Autosave's two-second delay makes `read_file` stale.** Edits save on their
-  own two seconds after the last keystroke, so a `read_file` straight after a
+  own two seconds after the first unsaved keystroke, so a `read_file` straight after a
   `type` reads the bytes from before the edit. Either wait the delay out or run
   the save command — `list_commands` has its id — before reading.
 - **`wait_idle` can time out with nothing wrong.** KWin stops delivering frame
@@ -7708,8 +10549,8 @@ Not covered here, by design: link rewriting on rename
 (`scoria-cache/tests/properties_corpus.rs`) have their own corpus ratchets;
 this harness drives the writer's path into them rather than their internals.
 
-**Running it over your own vault.** `just roundtrip <vault>` reads the
-vault in place and writes nothing to it; `just roundtrip-copy <vault>`
+**Running it over your own vault.** `jig roundtrip <vault>` reads the
+vault in place and writes nothing to it; `jig roundtrip-copy <vault>`
 copies it to a temporary folder first and runs over the copy, which is the
 one to use on a vault you care about. Either way, a failure names the file
 and the bytes; open an issue with the smallest file that still fails
@@ -7849,7 +10690,11 @@ in the two modules' tests:
   already exists.", renaming onto one with "Destination file already
   exists!"; a case-only rename succeeds.
 - `trashOption` defaults to `system` (freedesktop trash on Linux, with a
-  `.trashinfo` record; the vault's `.trash` is the fallback elsewhere);
+  `.trashinfo` record; the Trash on macOS through `NSFileManager`'s
+  `trashItemAtURL`; the Recycle Bin on Windows through the shell's
+  `IFileOperation`, silently, and stopped before anything the bin cannot
+  hold is deleted for good; the vault's `.trash` is the fallback where the
+  system has no trash for the item, a path past Windows' `MAX_PATH` included);
   `local` moves a file flat into `.trash/` and a folder with its contents,
   numbering collisions ` 2`, ` 3`. `promptDelete` defaults to on.
 - `alwaysUpdateLinks` defaults to on; off asks first ("Update links?" with a
@@ -7868,7 +10713,8 @@ relative to the source only, `/path` from the root only. The spec's
 attachments, and checks that every resolved link still resolves to the same
 file, no link appears or disappears, and nothing outside the links changes.
 Not yet: drag and drop in Files, inline title editing, attachment
-pasting, the system trash on Windows and macOS.
+pasting. (The system trash on Windows and macOS came later:
+`crates/scoria-vault/src/system_trash.rs`.)
 
 ### Reader gate, 2026-10-16
 
@@ -8243,14 +11089,1027 @@ The native plugin SDK. The design study is [[Plugin SDK]].
 
 Milestone step 2 (commands with a check callback, calling `vault.read`,
 `vault.modify` and `notice`) built on both candidate runtimes in
-`tools/plugin-spike`, outside the workspace: WIT components on wasmtime 49 at
+`plugin-spike` (now in scoria-extras), outside the workspace: WIT components on wasmtime 49 at
 five compiler tiers, and extism 1.41, against a baseline host with no runtime.
 The numbers and what they settle are in [[Plugin SDK#Spike, 2026-11-16]]: WIT
 over extism, Cranelift with parallel compilation, wasmtime 48 (the
 long-term-support release that builds with rustc 1.95) behind a `plugins`
 cargo feature. Cranelift adds about 13.7 MB to a stripped binary and a check
 callback costs 0.4 µs. Linux and Windows measured; macOS still to be taken.
-Re-run with `nix-shell tools/plugin-spike/shell.nix --run 'tools/plugin-spike/run.sh all'`.
+Re-run in scoria-extras with `nix-shell plugin-spike/shell.nix --run 'plugin-spike/run.sh all'`.
+
+### The shared plugin folder beside Obsidian, 2026-12-23
+
+The probes [[Plugin SDK#Open questions]] had waited on, run against Obsidian 1.15.1 with
+`tools/obsidian-probe/shared-plugin-folder.mjs`: seven runs on throwaway vaults, each under a
+data directory of its own in a private headless sway, the record in
+`tools/obsidian-probe/results/2026-12-23-shared-plugin-folder.json`. Obsidian lists a Scoria
+plugin as an installed plugin whose toggle fails, raises its trust modal for a vault that holds
+one, keeps `scoria.wasm` and `data.json` through an update but replaces `manifest.json` whole,
+and deletes the whole folder on Uninstall. Restricted mode is not in the vault: it is the local
+storage key `enable-plugin-<vault id>` in Obsidian's data directory. The table, what it means
+for the design and what was not run are in [[Plugin SDK#Beside Obsidian, probed 2026-12-23]];
+the facts Scoria's formats rest on are in [[Specification#Scoria plugins (experimental)]].
+The first run downloaded Obsidian 1.16.2 into its data directory; the recorded runs start from
+an `obsidian.json` with `updateDisabled`, which kept them on 1.15.1.
+
+### Settings tabs as data, 2026-12-24
+
+The first thing after the milestone ([[Plugin SDK#Built so far]]): a plugin describes its
+settings tab and Settings draws it. What the app reads, writes and draws is in
+[[Specification#Scoria plugins (experimental)]], under "Settings tabs".
+
+- **The world.** `crates/scoria-plugin/wit/plugin.wit` gains an interface `settings`, the
+  first a plugin exports rather than imports: its records and variants (`setting`, `control`,
+  `value` and the components) and the two functions, `display` and `change`. `world plugin` is
+  not touched; `world plugin-settings { include plugin; export settings; }` stands before it,
+  with the interface, so a branch that appends to the file (the events branch does) merges
+  without a conflict there. A guest with a tab generates its bindings for `plugin-settings` and
+  implements `exports::scoria::plugin::settings::Guest` beside the world's own `Guest`.
+- **The export is optional.** It was first a required export of `plugin`, which stopped every
+  component built for 0.8.1 or 0.8.2 loading, and was reworked the same day. The host still
+  binds `plugin` (`bindgen!`), and binds `plugin-settings` a second time in a private module
+  (`tab`) with every interface the two share mapped onto the first binding (`with:`), which
+  leaves that module holding the generated `settings` types and its `GuestIndices` and `Guest`.
+  `load_one` asks the compiled component whether it exports `scoria:plugin/settings@0.1.0`
+  (`Component::get_export_index`, nothing instantiated), resolves the two functions
+  (`GuestIndices::new`) and keeps the result on the plugin; `instantiate` loads the typed
+  functions of each new instance from it, a restart included. `Runtime::has_setting_tab` answers
+  from that. No hand-written `ComponentType` mirrors the WIT: the types are the generated ones,
+  and an export of the right name with the wrong shape fails the load with the reason. The
+  manifest has no key for a tab; why is in [[Plugin SDK#Built so far]].
+- **The old component.** `tests/guest-0.8.wasm` is `tests/guest.wasm` as tags `v0.8.1` and
+  `v0.8.2` have it (the same blob), copied and never rebuilt: `just plugin-guest` does not write
+  it. A guest rebuilt without its tab would pass for as long as it still compiled against
+  `plugin`, which is exactly what a change to `plugin` would be made to keep true; the shipped
+  bytes fail when `plugin` stops being what 0.8 had. The other way round was checked by hand:
+  0.8.2's host and its 29 host tests pass against today's `guest.wasm`, export and all. The
+  guest's tab is behind a cargo feature, `settings`, on by default; without it the guest is one
+  of `plugin` alone.
+- **Driven.** A debug build in a private headless sway over the control socket, on a scratch
+  vault. With the sample plugin built from tag `v0.8.2`'s source and world, installed under
+  another id and enabled alone: no notice at load, its three commands listed, *Count words* and
+  *Count words in the vault* run (`data.json` written), and `--settings` with its id opens
+  Community plugins, since it has no tab. With today's sample enabled: `--settings
+  example-plugin` opens its tab under the Community plugins heading with its seven rows. (The
+  two cannot be enabled together: both claim the `chart` fence, and the second is refused for
+  that, after it has loaded.)
+- **The host.** `Runtime::setting_tabs` and `setting_tab` call `display` under a command's
+  twenty ticks, with a `Call` in the `Display` phase (reads answered, `data.save` and
+  `vault.modify` refused), check the rows (`checked_settings`) and keep them on the plugin.
+  `Runtime::change_setting` looks the row up in what was kept (`checked_value`), calls `change`
+  in the `Change` phase and commits `data.json` through the same `commit` a command's changes
+  go through, then forgets the kept rows, so the next change is checked against a tab displayed
+  after this one. A trap or a missed deadline in either restarts the plugin, as for a command.
+- **The app.** `crates/scoria/src/plugin_tab.rs` holds the rows in shapes of the app's own, so
+  `settings.rs` is built the same with the `plugins` feature off. `Tab::Community(&'static str)`
+  carries the plugin's id: `Tab` is `Copy` and compared every frame, so the id is interned
+  (`plugin_tab::interned`: ids of a plugin's shape only, each once, at most 256). A plugin row is
+  an `Item` like any other with a `PluginCell` on it, drawn by `render_plugin_control` from the
+  same faces (`toggle_face`, `dropdown_face`, `text_face`, cut out of `render_control` for it).
+  A control emits `SettingsEvent::PluginSetting`; the workspace calls the runtime, reports the
+  plugin's notices or its error, asks that plugin for its tab again and hands it back
+  (`SettingsView::set_plugin_tab`). The open dropdown and the open text field reuse the view's
+  `menu` and `editing` under one sentinel key each (`PLUGIN_MENU`, `PLUGIN_FIELD`), so every rule
+  about a click with a popover up or a field open covers a plugin's controls unchanged.
+- **Tests.** The guest (`tests/guest`) has a tab with one row of each kind, a row that is there
+  only while a toggle is on, and buttons that fail, trap and spin; `tests/host.rs` covers the
+  rows, a change saved and read back by a plugin loaded afresh, the byte rules, each refusal, a
+  failed change writing nothing, `display` being read-only, a plugin without `pluginData`, a
+  component with no tab (the 0.8 guest: loaded, its commands, `data.json` and code blocks run,
+  no tab before or after a restart), a tab with no rows and one that never answers. `settings.rs` tests the rows as `Item`s, the two
+  rows that are the host's own, the gear, and `Tab::parse`.
+- **The tests' compiled guest.** `tests/host.rs` now compiles the guest once per run and loads
+  it from a cache in every test that uses the `loaded` helper. The guest grew from 57 KB to 77 KB
+  and the tests from 29 to 37, each compiling it on all cores at once, and a check, which has two
+  ticks (5 to 10 ms), began missing its limit in the tests beside them: 12 runs in 30 failed on
+  a machine that was also building, against 1 in 30 before. With the cache 2 runs in 20 failed,
+  on the same machine under a heavier load (a load average over 250), each in one of the two
+  tests that time a check; alone or on one thread they did not fail in 30. (What was behind
+  that, and what was done, is the next entry.)
+  The guest also keeps its slider's value in tenths, as an integer,
+  because parsing and printing a float alone took the component to 111 KB.
+
+### The host tests and the clock, 2026-12-24
+
+`a_check_that_never_answers_hides_its_command_only` and
+`a_command_that_traps_leaves_the_others_running` failed now and then on a busy machine, and so,
+it turned out, could every test in `crates/scoria-plugin/tests/host.rs`.
+
+- **The cause.** A budget is a number of epochs, and `EpochTicker` counts them off by the wall
+  clock, one every 5 ms, whether or not the thread inside the guest was given a processor in
+  that time. A check has two (5 to 10 ms) and everything else twenty (95 to 100 ms). The guest
+  needs microseconds; on a machine with more to run than cores the thread calling it can wait
+  longer than that for its turn, and the call that comes back is `Trap::Interrupt`. Nothing
+  about the two named tests is special except that each makes a two-tick check straight after
+  a restart, the coldest call there is. Compile time is not counted (the deadline is set after
+  `load_one` has compiled), and the ticks do not bunch (`recv_timeout` never returns early, so
+  they are at least 5 ms apart).
+- **Measured.** 512 busy loops (`stress-ng --cpu 512`) on the 128 cores, load average 590 to
+  890, the test binary run 300 times, four at once. Before: **153 runs of 300 failed**, in
+  twelve different tests; the two named ones 29 and 7 times, and the commonest was
+  `a_large_note_is_within_the_budget` (99), a word count of 2 MiB that takes 17 ms of processor
+  and was given less than that in 100 ms. Every failure was a call that should have returned
+  being stopped: "the command ran past its time limit", a check answering false, and at load
+  `wasm trap: interrupt`. The two named tests run alone, 300 times under the same load:
+  **none of them failed** before either; what starved them in the whole file was mostly the
+  file's other tests, three dozen threads in one process. After: **0 of 300** for the whole file, **0 of 300** for the two alone,
+  and 0 of 700 more runs of the whole file.
+- **The tests turn the clock themselves.** `Runtime::load_by_hand` (hidden from the docs, for
+  tests) loads without a ticker, so the epoch stands still and a call that should return cannot
+  run out of time however long it waits. Around a call that should not return, the helper
+  `ticking` advances the epoch from a second thread (`Runtime::epoch_hand`, `EpochHand::tick`)
+  as fast as it will go until the call is back: the guest really is inside its loop when the
+  deadline passes, and is stopped by the same `Trap::Interrupt` on the same path. Nothing a
+  test asserted was taken out except one wall-clock bound, that a code block's kept answer
+  comes back within 50 ms; with no tick coming, a second run of that block would never come
+  back at all. While the epoch ticks every budget is spent at once, so the call inside
+  `ticking` must enter the guest for nothing that is meant to return: the settings test
+  displays the tab before it clicks the button that spins, where `change_setting` would have
+  displayed it itself.
+- **What the clock does is tested where a busy machine cannot spoil it.**
+  `the_ticker_counts_a_budget_by_the_clock` starts the real ticker (`Runtime::start_ticker`) on
+  a plugin loaded by hand and runs only calls that never return: they are stopped whenever the
+  ticks do come, and no sooner than 95 ms for a command and 5 ms for a check, which is asserted.
+  `a_large_note_is_within_the_budget` now measures the thread's processor time
+  (`/proc/thread-self/schedstat` on Linux, the wall clock elsewhere) against 95 ms: the cost
+  of the command, which is what the budget has to cover, not the wait.
+- **A real fault, found by turning the clock fast: a restart can fail, and did so silently.**
+  `Loaded::restart` instantiates the component again under a command's twenty ticks, and
+  instantiating runs the component's start-up code. When that missed its ticks (seen in 3 of the
+  900 runs made under that load before the change, and in each of the four tests that stop a guest, the first time they were run with a clock turned by hand) the error
+  was dropped and the plugin kept the instance that had trapped, so its next call failed with
+  `wasm trap: cannot enter component instance` and only that failure started it again. Now a
+  restart that fails leaves the plugin marked stopped with the reason, and every way into the
+  guest (`can_run`, `run`, `process`, a tab's `display`, `change_setting`) first starts a
+  stopped plugin (`Loaded::started`): the next call works if the plugin can be started, and
+  says "the plugin could not be started again: ..." if it cannot. A code block's answer of that
+  kind is not kept. This is the only change to what the app does; no budget changed.
+- **Still true in the app, and not changed here.** The budgets are wall-clock, so on a machine
+  busy enough a healthy plugin's check can answer false (its command drops out of the palette
+  for that keystroke, or `run` says "plugin command is unavailable"), a command or a tab can be
+  reported as past its time limit, the plugin is then restarted and loses what it held in
+  memory, a plugin can fail to load with `wasm trap: interrupt`, and a code block's "ran past
+  its time limit" is kept for that block until the plugins are loaded again. It takes a
+  machine several times oversubscribed, but a developer's while it builds is one. The remedy
+  proposed is to count the thread's processor time: keep the ticker, and when a deadline
+  passes (`Store::epoch_deadline_callback` in place of `epoch_deadline_trap`) stop the guest
+  only if the thread has had its budget of processor since the call began, else give it
+  another tick. That needs a thread clock on three systems (`clock_gettime` with
+  `CLOCK_THREAD_CPUTIME_ID` on Linux and macOS, `GetThreadTimes` on Windows, which is coarse)
+  and a ceiling in wall time besides, since a host call that waits on a slow disk uses no
+  processor; it is a change to what a budget means, so it is left for a decision
+  ([[Plugin SDK#Open questions]], Budgets).
+
+### Vault and metadata events, 2026-12-24
+
+The first thing after the milestone: a plugin hears of changes to the vault, under Obsidian's
+names. The rules are [[Specification#Scoria plugins (experimental)]], the reasons
+[[Plugin SDK#Built so far]]; this is where the code is and how it was checked.
+
+**The host** (`crates/scoria-plugin`). `wit/plugin.wit` gains the `events` interface (the
+`event` variant, `renamed`, `handle`) and the world `plugin-events`; `plugin` is untouched.
+`Permissions::events` is the manifest's list, checked in `load_one`. `instantiate` now goes
+through `PluginPre::instance_pre` to keep the `Instance`, and `event_handler` looks the export
+up on it by name and types it with `get_typed_func`; a restart after a trap looks it up again.
+`Runtime::queue_events` filters by subscription and puts each event in a plugin's `Inbox` once;
+`pending_events` names the plugins with any; `deliver_events(plugin, context)` takes one batch
+(`Loaded::next_batch`, which applies the active-note rule and leaves out the echo of the
+handler's own writes), calls the handler as `run` calls a command, commits as `run` commits, and
+remembers what was written. `Event` and `Renamed` derive wasmtime's `ComponentType` and `Lower`
+by hand: keep their cases in the WIT's order.
+
+**The app** (`crates/scoria/src/workspace.rs`). `Changes` gains `renamed` (set by
+`VaultState::rename`) and `same` (set by `absorb` for a note read back as the index held it).
+`plugin_events(&Changes)` is the whole translation. `after_changes` calls
+`queue_plugin_events`; `deliver_plugin_events` runs a round on the background executor and
+`finish_plugin_events` applies it in the main window and starts the next. `PluginEvents::wanted`
+is read once when the plugins load, so with no listener a change costs one branch.
+
+**The test guest** is built twice by `just plugin-guest`: `tests/guest.wasm` with its `events`
+feature, a component of `plugin-events`, and `tests/guest-plain.wasm` without, a component of
+`plugin` alone, which is what proves a component with no handler still loads. Its handler does
+what a test asks by the file an event names (`Spin.md`, `Crash.md`, `Fail.md`, `Loop.md`,
+`Meta.md`).
+
+**Tests.** `crates/scoria-plugin/tests/host.rs` gains fourteen, each in a `tempfile::tempdir()`
+vault: the order of a batch and a host call from the handler; the manifest's list as the
+filter, and no list as no queue; the plain component loading, and refused once it lists events;
+unknown, repeated and ungranted lists; the active-note grant; repeats as one event and 3,000
+events as three calls; the 65,536 limit; the handler's own write not coming back (twice
+reported, then somebody else's change arriving), the same through an editor; an error changing
+nothing; a trap losing its batch and the plugin going on; the time limit; three strikes; and
+the count kept in `data.json`. `workspace::tests::changes_become_obsidians_events_for_plugins`
+checks the translation on a real rename with link rewrites, the watcher's report of it (no
+events), and a write, a new note, an attachment and a deletion from outside.
+
+**Driven.** A debug build in a private headless sway (pixman, its own `XDG_RUNTIME_DIR` and
+`SCORIA_CONFIG_DIR`) over the control socket, on a scratch vault of two notes with the sample
+plugin and the test guest (every event, `readVault` and `writeVault`) enabled; the test guest's
+notice is the batch it was given, read back from `state.status`.
+
+- On load each handler got `resolved`, and the sample wrote `{"notes": 2}`.
+- A note written from outside: `create C.md, changed C.md, resolve C.md, resolved`, and the
+  sample's count went to 3. Deleted from outside: `delete C.md, deleted C.md, resolved`.
+- Typed into `A.md` in its editor: two seconds later, after "A.md saved", `modify A.md,
+  changed A.md, resolve A.md, resolved`, the same four a write from outside gives.
+- `Loop.md` written from outside: the guest appended its line once and was not called again.
+  Then typed into in its editor: after the save the guest's line arrived as an edit in the
+  editor, that edit was saved two seconds later, and the guest was not called for it. The first
+  run of this showed a lone `resolved` delivered after each of the guest's own writes, which a
+  handler that writes on `resolved` would have looped on; `next_batch` now drops it.
+- `B.md` renamed with *Rename file* and its link updated: one batch, `rename B.md ->
+  Renamed.md, modify A.md, changed Renamed.md, changed A.md, resolve Renamed.md, resolve A.md,
+  resolved`, and nothing when the watcher reported the same files a moment later.
+- 3,000 notes written into a new folder from outside: the guest got them in seven or eight
+  calls of at most 1,024 events over about a second, and the sample's count read 3,003. The
+  first run told the folder's first files as `modify` with no `create`: a file in a new folder
+  reaches `absorb` twice, added by the folder's walk and modified by its own path, and the last
+  one won. An arrival now stays an arrival, which also means links to such a note are resolved
+  in that batch (`reresolve` used to be skipped for it). While the burst was absorbed a `state`
+  round trip over the socket took 7.4 ms at the median and 134 to 345 ms at worst over three
+  runs, against 5.9 ms and 105 ms with no plugin enabled; a debug build on a machine other
+  builds were loading, so the worst cases are not attributed.
+
+Not checked: a release build's timings, Windows and macOS, a vault of 20,000 notes, two plugins
+writing in answer to each other, and a handler's edit refused because its note was typed into
+(the rule is in `finish_plugin_events`; nothing drives a keystroke into the 100 ms a handler
+may run).
+
+**Review, 2026-12-24.** A second reading of the change, with the app driven the same way, found
+three things and fixed them.
+
+- *A handler was shown an open note as it was before the change it was told of.*
+  `after_changes` queued the events and started the delivery before it let the editors take the
+  change in, and a delivery copies the open notes when it starts. Driven: `Loop.md` open in
+  source mode and written as `two` by another program; the guest was told `modify Loop.md`, read
+  `one` (the editor's text), and its edit was refused as stale, so nothing was appended where the
+  same write to a note that was not open got its line. The own-write check read the same stale
+  copy, so within 60 s of a handler's edit to an open note it would also have taken another
+  program's write to that note for the handler's own. `queue_plugin_events` now defers the
+  delivery to the end of the update (`cx.defer`); driven again, the editor held `two` and the
+  guest's line, saved once, and the guest was not called for it. No test holds this: nothing in
+  the crate drives a `Workspace` without a window.
+- *A plugin that lists `resolved` alone and writes on it was called by each of its writes.* The
+  echo was known by the `modify`, `changed` and `resolve` before the `resolved`, which were never
+  queued for a plugin that does not list them. `queue_events` now queues them for a file the
+  plugin's handler wrote, and `next_batch` drops them after the check
+  (`a_handler_that_writes_on_resolved_alone_is_not_called_by_its_own_write`; the test guest
+  appends to `Stamp.md` on `resolved` when the vault has one).
+- *A palette opened during a delivery listed no plugin command.* `Workspace::can_run` took the
+  runtime with `try_lock` and, when a handler held it, went on to answer as for a command of
+  Scoria's own, which is no. It was written when everything ran on the UI thread and the lock
+  could only be busy from inside itself. It waits now (`SharedPlugins::can_run`,
+  `a_plugin_commands_check_waits_for_a_handler_rather_than_hide_the_command`).
+
+Two tests were added for what was only held by hand. 
+`the_hosts_events_are_the_worlds_in_its_order_and_under_its_name` reads `wit/plugin.wit` and holds `EVENT_NAMES`, the order of `Event`'s
+cases and the export's name with its version against it: before, a case moved in the WIT with
+`guest.wasm` not rebuilt passed every test. 
+`a_note_in_a_new_folder_is_one_arrival_and_its_links_are_resolved` holds the change to `absorb` with no plugin in it.
+
+*The latency.* The UI thread never waits for the runtime in this path: `state` does not take
+the lock, and the three places the window touches the events (`queue_plugin_events`,
+`deliver_plugin_events`, `finish_plugin_events`) measured 0 to 2 ms each in a release build with
+timers in them. What a delivery costs the window is drawing: every round ends in
+`finish_plugin_events` with a notice in the status bar and `cx.notify()`, so the whole workspace
+is laid out and painted once a round. One 3,000-note burst was 16 to 23 calls of
+`Workspace::render` with the test guest enabled against 2 to 5 without, 1.3 to 1.7 s of
+`render` against 0.1 to 0.2 s (release, software rendering in the headless sway, the machine
+heavily loaded by other builds, so the absolute numbers are high; three bursts each way). On the
+same machine once idle the debug build answered `state` in 1.4 ms at the median and 74 to 215 ms
+at worst over six bursts with the guest enabled. A plugin that posts no notice still pays the
+`cx.notify()` of each round; skipping it when a round changed nothing on screen is the obvious
+saving and is not made here.
+
+*Seen and not explained.* Twice, with the machine at a load average of 150 to 900, the debug
+build stopped answering the socket during the second or third burst, every thread asleep and
+its CPU time standing still; it could not be attached to (ptrace is restricted to ancestors
+here, and gdb started as the parent died of an internal error on `thread apply all bt`). Six
+bursts on the machine once idle, four with the app pinned to two cores that eight busy loops also
+wanted, and eight pinned to one core with sixty did not bring it back, and it was not tried with
+no plugin enabled, so it is not known to be the events' doing.
+`cargo test --workspace` under the same load failed 7 runs of 30 in `scoria-plugin`'s
+`tests/host.rs`, always in tests that were there before events (`a_large_note_is_within_the_budget`
+five times, `a_command_that_traps_leaves_the_others_running`,
+`a_check_that_never_answers_hides_its_command_only`): the budgets are wall-clock ticks, and a
+thread kept off the CPU for 10 or 100 ms runs out of them. The same is true of a handler in
+the app, where three such deliveries in a row switch it off: pinned to the one starved core the
+app reported "the event handler ran past its time limit" for the test guest, whose handler only
+posts a notice.
+
+**After the review, 2026-12-24.** The five things the review left, in the order they mattered.
+
+*The hang.* It is not the plugins', and it is older than they are: three locks of the index
+taken in two orders, with a change being taken in between. It was caught the way it was first
+seen, a debug build kept from the review on the scratch vault with `Loop.md` open and the test
+guest enabled, 3,000-note bursts with `state` asked over the socket, while
+`stress-ng --cpu 500` loaded all 128 cores (load average 500 to 590): the second burst never
+came back. The app was started as the child of a shell that turns itself into `eu-stack` when a
+file appears (ptrace is restricted to ancestors here), and that gave every thread's stack.
+Three threads are not idle:
+
+- a background worker in `VaultState::absorb` (from `apply`, from `files_changed`), inside
+  `RwLock::write` of the texts: it holds the cache for writing, taken on the line before;
+- a background worker in `mention_sections` (from `compute_mentions`, the unlinked mentions
+  of the open note, started again after each batch of changes), inside `RwLock::read` of the
+  cache: it holds the texts for reading, taken on the line before;
+- the main thread in `VaultState::texts`, from `search::describe`, from `Workspace::describe`,
+  from the control socket's `state`: the standard library's lock keeps a new reader behind a
+  writer that is waiting, so it waits behind `absorb`, and with it the window.
+
+Each of the two workers holds what the other wants; no handler, no runtime lock and no
+`can_run` is in it (the review's change of `can_run` from `try_lock` to a wait is not the
+cause, and neither is the delivery: nothing holds the runtime while it waits for the window).
+The two acquisitions are a line apart in both functions, which is why it takes a machine where
+a thread is kept off the CPU between two lines; and the same waiting-writer rule makes a wider
+door, which the test goes through: the window holds the cache while it draws, `absorb` queues
+behind it, the mentions take the texts and then wait behind `absorb` for the cache, the window
+lets go, and `absorb` has the cache and waits for the texts for good. A probe that recorded,
+per thread, which index lock was held when another was asked for found the orders in one driven
+session: `absorb` cache then texts; the mentions texts then cache; the graph's build cache,
+files, texts; the switcher and `set_state` files then cache; `refresh_panes` cache then texts.
+Turned into a check that panics in tests it found eight more places in the test suite alone
+(`rename`, `rename_preview`, `merge_files`, `extract_links`, `merge_link_counts`, the search,
+the bases' rows, which read the file list twice), so putting the readers in one order was not
+the fix: there are too many, and the next one written would be the next hang.
+
+The fix is in the locks (`IndexLock`, `VaultState::index_mut`), in two rules that make every
+order safe. The three are `parking_lot` locks read with `read_recursive`, which does not wait
+behind a writer that is itself still waiting; and the one writer that takes two of them, the
+cache and the texts together, never holds one while it waits for the other: it tries the
+second, and if that is busy gives the first back and waits for the busy one instead. So a
+thread that holds one of these locks can always finish: a reader is only ever stopped by a
+writer that has everything it needs, and a writer waits holding nothing. What a writer pays is
+waiting for as long as reads overlap, which the window's reads, each a few lines long, do not.
+The runtime's lock joins this without a rule of its own: a handler's host calls read the index
+under it, and reads now always end, so the window's wait in `can_run` (and in a command, and
+in `rebuild_commands`) is one handler's time limit and its disk writes at most, with nothing
+in that time waiting for the window. `a_change_taken_in_between_two_readers_stops_neither`
+holds it without a plugin: a reader holds one lock, a change arrives and waits, readers in the
+mentions', the graph's and the switcher's orders start behind it, the first reader lets go,
+and all of them and the change must come back; once for each of the three locks held first.
+On the code before the fix it stops at the first ("a reader never came back (cache held)",
+after its 20 s). Driven again under the same load: the review's build with no plugin enabled stopped in its
+third burst, the main thread in the same `texts` from `describe` (the run's own deadline cut
+the dump short, so the two workers are not in it), which with the two functions being as they
+are on `main` says the hang is older than this branch; and the fixed build, test guest enabled,
+went through twenty bursts. Before the load was whole-machine the review's build had gone
+through forty bursts pinned to two cores that ten busy loops also wanted: a starved core is not
+enough, the threads have to be taken off the CPU independently of each other.
+
+*A round of events outlived its runtime.* `SharedPlugins` now keeps the count of runtimes
+beside the runtime, changed only in `replace` with the lock held, and
+`SharedPlugins::deliver(generation, waiting, context)` is the whole background round: each time
+it takes the lock it reads the count first and stops if another runtime is there, before it
+queues an event, calls a handler or lets one write. `PluginEvents::generation` is gone, the
+window asks the same count. `a_round_of_events_stops_when_it_finds_another_runtime_loaded`
+loads the test guest (`modify`, `writeVault`) and tells it `Loop.md` changed, which makes it
+append a line: with the plugins loaded again before the round, and loaded again while the
+round waits for the lock, nothing is written and nothing is queued for the new runtime; for the
+runtime that is loaded the line is written; and a closed vault is another runtime too.
+
+*Coalescing lost the last state.* `Inbox::queued`, the set of everything waiting, is now
+`Inbox::latest`, the last event waiting in each history of each file (`Strand`: the file, its
+record, its links; the vault's one `resolved`) with the number it was queued under, so taking
+an older equal event out of the queue does not forget the newer one. An event is skipped only
+when it equals that last one; a `rename` is never skipped and clears both its names. The bound
+is as it was. `the_last_event_waiting_about_a_file_is_what_last_happened_to_it`: `create`,
+`delete`, `create` of one note with its `changed`, `deleted`, `changed`, and repeats of the
+last, arrive as those six; a `changed` between two `modify` leaves one `modify`; a file moved
+there, back and there again is three moves; and 40,000 turns of `create`, `delete` of one file
+stop at 65,536 waiting.
+
+*The window was drawn once a round.* `finish_plugin_events` no longer ends in `cx.notify()`:
+`report` and an editor's edit ask for the draw themselves. Measured with an instrumented
+release build (a line per `Workspace::render` and per round, and a switch to put the old
+`notify` back) in the private headless sway, three 3,000-note bursts into a fresh vault each
+way, the machine at a load average of 17 to 40. The plugin is the sample, built for that
+binary and listening for all eight events, which is nine rounds a burst and a notice only in
+the one where its count moved:
+
+| | renders per burst | time in `render` |
+|---|---|---|
+| no plugin | 4, 4, 2 | 73, 195, 181 ms |
+| the sample, a draw every round (before) | 14, 11, 13 | 337, 621, 1,321 ms |
+| the sample, a draw when something is shown (after) | 5, 4, 3 | 124, 231, 276 ms |
+
+The test guest posts a notice from every call, so each of its rounds still draws: that is the
+notice being shown, not the round. A plugin that lists one event and is not called at all
+(`delete`, during a burst of creations) makes one or two rounds a burst, too few to measure.
+
+*Lost events are said.* The world's `event` gains a ninth case, `rescan`, after `resolved`;
+`Event::Rescan` in the host, in the same place (the order test now holds the eight a manifest
+may list and the ninth after them against the WIT, and has the built guest take all nine).
+`Inbox::rescan` is set when an event is dropped at the limit and when a call traps or runs out
+of time, and `next_batch` puts `Event::Rescan` first in the next batch, alone if nothing else
+may be handed over; `pending_events` counts a plugin that is owed one, so the round after a
+trap delivers it. It is not in `EVENT_NAMES`, so a manifest that lists it is refused like any
+unknown name. `a_handler_is_told_to_look_again_after_events_were_lost`, and the tests of the
+limit, the trap and the time limit now read it in the guest's notice. `guest.wasm` is rebuilt
+(`guest-plain.wasm` came out byte for byte the same); the sample treats `rescan` as it treats
+`resolved`, since it counts the vault on every call.
+
+Left: the budgets are still wall-clock ticks, which is another branch's work; two plugins
+answering each other's writes are still not bounded; a `readActiveNote` plugin is still told
+the active note's old path in a `rename`; a `resolved` owed to somebody else's change is still
+dropped when everything else in its batch is the plugin's own echo; and `resolved` keeps the
+place of the first one waiting, so a batch built from several changes may not end in it. The
+probe that found the lock orders is not in the tree: as a check in debug builds it fails
+twenty-two tests on orders that the two rules above make harmless.
+
+### Settings tabs and events together, 2026-12-24
+
+The two sections above were written on two branches, each from `main`, and say "the first thing
+after the milestone" each for its own. This is their merge: the settings branch with the events
+branch merged into it, so that whoever merges the second of the two has it done. The reasons
+are in [[Plugin SDK#Built so far]], "The two together"; the rules in
+[[Specification#Scoria plugins (experimental)]], "A tab and events together".
+
+**The conflicts** were thirteen files, all of them both branches adding at the same place: the
+host's `instantiate`, `Loaded` and `restart` (it now returns a `Started` with both lookups, the
+tab's and the handler's), its constants and imports; the test guest and its build; the host
+tests; `load_native_plugins` in the workspace, which ends by handing the tabs to Settings and
+then starting a delivery; the sample; and the notes. `git rerere` replayed a trial merge made
+against an older events branch for four of them.
+
+**By hand, where no conflict asked:**
+
+- `world plugin-events-settings` at the end of `wit/plugin.wit`.
+- `Runtime::deliver_events` starts a stopped plugin before it calls the handler
+  (`Loaded::started`) and takes the handler of the instance that is then running: the one it
+  held was the old instance's and cannot be called in the new store. A plugin that cannot
+  be started has lost the batch (`Loaded::strike`, which the trap's path now shares): a strike
+  and `rescan` owed. Without that the workspace's "more events wait" kept asking for a round
+  that could deliver nothing.
+- The events branch's host tests on the settings branch's clock. They loaded with
+  `Runtime::load`, whose ticker the other tests no longer have; they use `load` now. The
+  handler that never returns is inside `ticking`, or it never ends. The flood's "three calls,
+  each within a command's limit" had been a five-second wall-clock bound over all three, which
+  says nothing with no tick to stop a call: each call's processor time is now held under 95 ms,
+  as the large note's is. The two tests of `SharedPlugins` in the app loaded with the ticker
+  too, and load by hand now.
+- The sample keeps one struct, `Options`, with the handler's `notes` in it; the events branch's
+  `Data` struct, which wrote two keys and would have dropped the settings, is gone.
+- The test guest is built four ways, not two: `events` and `settings` are separate cargo
+  features, and `just plugin-guest` writes `guest.wasm` (both, the new world),
+  `guest-events.wasm`, `guest-settings.wasm` and `guest-plain.wasm` (neither).
+  `guest-plain.wasm` is the events branch's file, byte for byte: its source did not change, and
+  a rebuild gives the same size and other bytes, as its builds always have. `guest-0.8.wasm` is
+  untouched. The guest's handler used to write `{"events":N}` over `data.json`, which is where
+  its tab keeps its settings; it now sets that key in the object that is there, and the tab
+  keeps the key when it writes.
+- `Runtime::fail_restarts` (hidden, for tests) makes a plugin's restarts fail. A restart fails
+  in earnest when start-up misses its ticks, which a test can make likely with `ticking` and
+  cannot make certain.
+
+**Tests added.** Host, in `tests/host.rs`:
+`a_plugin_with_both_exports_has_its_tab_and_hears_its_events` (a change queues nothing and
+calls no handler; the count and the settings in one `data.json`; events waiting through a
+`display`, a `change` and a change that traps; the tab after a handler's trap),
+`a_component_may_have_one_of_the_two_exports_or_neither` (the four builds and the 0.8 guest,
+each with and without events listed),
+`a_plugin_that_will_not_start_loses_its_batches_and_then_its_events` (strikes, `rescan`, the
+other ways in, the three that end it, commands and tab back afterwards) and
+`the_world_with_both_exports_is_in_the_wit`; a unit test of `Permissions::grants` with both.
+App: `a_settings_tab_is_asked_of_the_runtime_that_is_loaded` (a round of the old generation
+dropped, a change checked against the new runtime's rows, the watcher's report of `data.json`
+no event, the vault closed).
+
+**Checked.** `cargo test --workspace`, `cargo fmt --all`, `cargo clippy --workspace
+--all-targets`, `cargo build --locked -p scoria` and `cargo check -p scoria
+--no-default-features`: clean; 61 host tests and 11 unit tests in `scoria-plugin`, 900 in the
+app. The host's test file and the app's four plugin tests 100 times each under
+`stress-ng --cpu 256` on 128 cores with other builds beside it (load average 450 to 700): no
+failure in either.
+
+**Driven.** The debug build in a private headless sway over the control socket, on a scratch
+vault of two notes with today's sample and the test guest enabled (every event, `readVault`,
+`writeVault`, `pluginData`).
+
+- At load each handler got `resolved`; the sample wrote its options at their defaults with
+  `"notes": 2`, the guest `{"events":1}`.
+- A note written from outside: `create C.md, changed C.md, resolve C.md, resolved`, the
+  sample's count 3 and the guest's 5. Deleted: `delete C.md, deleted C.md, resolved`, 2 and 8.
+- Settings opened: both plugins under the Community plugins heading. On the sample's tab,
+  *Show reading time* clicked: `"readingTime": true` in `data.json` with `"notes": 2` still
+  beside it, the *Reading speed* slider listed, and the guest's count still 8, so nobody was
+  called for the save.
+- With Settings still up, a note written from outside: the four events, the guest's count 12,
+  the sample's `"notes": 3` and its `"readingTime": true` kept.
+- Started again with `--settings example-plugin`: the tab with the toggle on.
+- The sample built from tag `v0.8.2`'s source and world, under another id, enabled alone: no
+  notice at load, three commands, *Count words* and *Count words in the vault* run
+  (`{"lastTotal": 6}` written), `--settings` with its id opens Community plugins, and a note
+  written from outside calls nothing.
+
+**Not checked, not built.** A control other than a toggle in the running app since the merge;
+Settings in its own window; a handler's trap with Settings open, in the app; Windows and
+macOS. A tab is not asked again when the plugin's handler saves `data.json` while Settings is
+up. The budgets are still the wall clock's in the app ([[Plugin SDK#Open questions]], Budgets
+in whose time), and the versioning question has changed shape ([[Plugin SDK#Open questions]],
+Versioning): three worlds for two additions is the last step that way.
+
+### Claimed fences in Live Preview, 2026-12-24
+
+Milestone step 3's last gap: a fence a plugin's code-block processor claims
+was rendered in the reading view and in exports and left as source lines in
+Live Preview. It is now one of Live Preview's block widgets
+([[Specification#Scoria plugins (experimental)]]).
+
+- `reading::build_widgets` asks `fence_widget` for each top-level fence and
+  each fence in a list item: the builder's own `processed` first, then
+  whether the fence is Mermaid. A fence that comes back `RBlock::Processed`
+  or `RBlock::ProcessorError` is a widget over the fence's lines. Nothing
+  else is new in the model: it is the block the reading view builds, from the
+  runtime's cache of answers, so a note open in both views calls the plugin
+  once per block.
+- In the editor such a widget gets the *Edit this block* button the Mermaid
+  widget has. Folding while no selection touches the lines, the source coming
+  back when one does, the measured height and the scroll corrections are what
+  every widget already had.
+- The call is made where the widgets are built, in `request_parse`'s task on
+  the background executor. One parse runs at a time, so a processor that
+  takes its whole budget (twenty 5 ms ticks) holds back that parse's
+  highlights and widgets by as much and the typed text by nothing. While the
+  caret is inside a claimed fence each parse still calls the plugin with the
+  block as it then reads, so the widget is ready when the caret leaves; the
+  512 kept answers fill with those intermediate blocks and are dropped
+  together when full.
+- `Builder::processed` now takes the fence's content as written and puts
+  `\n` endings on it itself, since both callers need that.
+- **Probed afterwards in Obsidian 1.15.1** with a throwaway community plugin
+  (`tools/obsidian-probe/plugin-fences-live.mjs`, its `main.js` written into
+  the scratch vault and switched on through the trust modal's "Trust author
+  and enable plugins"; [[Specification#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]).
+  A plugin's block is Mermaid's widget, as assumed: the same classes, the
+  same button at the same place, source lines whenever the caret is on any
+  of the fence's lines, never a widget in Source mode. Mermaid's widget was
+  checked beside it and the two agree in every row. Three things the first
+  build had from the other widgets were wrong, for Mermaid too, and are
+  fixed: a click on the widget leaves the caret alone (it had put the caret
+  in the block) and a link in it is followed, so both blocks now keep their
+  clicks as an embed does; the button selects the fence's content, head at
+  its start, rather than putting the caret on the opening fence; and a fence
+  in a list item is a widget (only one under a quote stays lines), so
+  `nested_widgets` now takes fences in lists and is told when it is under a
+  quote. A callout draws the fence inside its own widget, which Scoria
+  already did.
+- Two differences are kept. A throwing processor in Obsidian leaves the
+  source as a plain code block in Live Preview and an empty
+  `block-language-*` div in the reading view, and raises "Encountered an
+  error while rendering code block."; Scoria draws its message over the
+  source in both and raises no notice, which is the plugin host's error
+  report. And Obsidian calls nothing while the caret is inside the block and
+  once when it leaves, where Scoria calls the plugin at each parse (above);
+  matching it would take a reparse on caret movement.
+- Tests: `live_preview_makes_a_claimed_fence_a_widget` and
+  `live_preview_renders_a_fence_in_a_list_item_and_not_in_a_quote` in
+  `reading::model`. The editor's fold, its click and the button's selection
+  have no test of their own: the editor has no harness for painted widgets.
+- Seen once in the app: a debug build in a headless sway, the test guest
+  (`crates/scoria-plugin/tests/guest.wasm`) enabled in a scratch vault and
+  the caret moved over the control socket's `set_selection`. With the caret
+  outside, the `test-list` fence was its list and the `test-fail` fence its
+  message over its source, each with the button; with the caret inside the
+  first, its four source lines; after typing a letter there and leaving, the
+  list with the letter in it. The button and a click on the widget were not
+  pressed.
+- **Run in the app after the probe's fixes**: a debug build in a private
+  headless sway, the test guest enabled in a scratch vault whose note holds a
+  `test-list` fence (its lines `[[Target]]` and `https://example.com` become
+  links in the list the guest returns), a Mermaid fence, both again in list
+  items, a `test-list` fence in a quote, a callout, a math block and an embed.
+  Driven over the control socket, the widgets found through the state dump's
+  new `widgets` (above, [[#Control socket and MCP server, 2026-10-19]]), and
+  every click sent as `mouse` down, a frame, then up: gpui's `InteractiveText`
+  registers its mouse-up listener only in the frame painted after the press,
+  so `click`, which sends both in one go, never follows a link in rendered
+  text (a second `click` then followed the first one's link). For the plugin
+  block and the Mermaid diagram, top level and in a list item: a click off a
+  link left caret and widget as they were; the button selected the content,
+  head at its start; the caret on each of the fence's lines brought its source
+  back; the quote's fence stayed lines. The internal link opened `Target.md`
+  in the same tab, the external one left note and caret alone and reached the
+  URL opener (an `xdg-open` stand-in on the app's `PATH`, so nothing left the
+  sandbox). Clicks on the callout, the math block, the embed and a plain line
+  put the caret where a build of `main` puts it.
+- Two things were wrong and are fixed. **Ctrl+click on a link in a widget
+  opened it in the same tab**: the editor's link handler for its widgets never
+  looked at the modifiers. It now opens a new tab on Mod+click as the reading
+  view's does, for an embed's links as well as a plugin block's. **A fence in
+  a list item stood beside its indent**, the widget moved right by it, where
+  Obsidian keeps the indent as a line of its own above the widget. Now a
+  rendered fence with anything before its backticks gets that line (a bullet
+  on it when the fence follows the marker) and the widget below it takes the
+  column's width; a click on that line opens the source, as a caret on any of
+  the fence's lines does. The widget's left edge at the column's is the
+  CodeMirror layout (a block widget is no `cm-line`, so no list indent), not a
+  measurement: the probe recorded lines and classes, no boxes.
+
+### Menu rows and suggest modals, 2026-12-24
+
+The third item after the milestone, "suggest and menus": a plugin adds rows
+to the file menu and the editor's menu (Obsidian's `file-menu` and
+`editor-menu`), and a command, a row or a choice opens a suggest modal
+(`FuzzySuggestModal`) that Scoria draws in its chooser. The rules are in
+[[Specification#Scoria plugins (experimental)]], the reasons in
+[[Plugin SDK#Built so far]].
+
+- **WIT.** Two interfaces of their own, each optional and looked up in the
+  component as `settings` is: `menus` (exported: `items(target)` and
+  `click(target, id)`, a `target` being `file(path, folder)` or
+  `editor(path, selection, from, to)`, a row a `menu-item` of `id`, `title`,
+  `icon`, `section`, `disabled`, `checked`), and the pair `suggest` (imported:
+  `open(modal)`) and `suggest-handler` (exported: `choose(modal, item)`). The
+  linker offers `suggest` to every component; one that does not import it is
+  linked as before. Two worlds, `plugin-menus` and `plugin-suggest`, one per
+  addition and no combinations: see the decision below.
+- **Host.** `Runtime::menu_items(target, context)` asks every plugin that
+  exports `menus` and may read the target, in plugin-id order, each under a
+  check's two ticks, in a new read-only phase (`vault.modify`, `data.save`
+  and `suggest.open` refused, notices dropped); the answer is checked (at
+  most 16 rows, ids as a tab's, one-line titles of 128 bytes, icon and
+  section names of lowercase letters, digits and `-`), and kept per plugin
+  for `Runtime::click`, which refuses a row of another menu, a row not
+  answered, a disabled row, and a second click on the same menu. A trap or
+  missed budget is a strike; three menus in a row and the plugin is asked
+  about no more until reloaded (its commands go on). A click and a choice run
+  through one new `Loaded::command_call`, a command's run in all but name.
+  `suggest.open` is answered in the command phase only, so the event handler,
+  which used to run as `Phase::Command`, now has `Phase::Events` (the same
+  rights, no modal). A modal is checked (an id as a row's, items of 1 to 1,024
+  bytes of one line, ids unique, at most 10,000) and kept as `Outcome::suggest`,
+  and the host remembers the open modal's id and item ids for `Runtime::choose`;
+  `Runtime::close_suggest` forgets it.
+- **App.** `file_menu::Menu` has `plugin_rows`, and `Menu::items()` merges
+  them with the target's rows (`with_plugin_rows`): a row naming a section the
+  menu draws goes at that section's end, every other row after the menu's
+  own rows in a section per name. `Pick::Plugin(ix)` names the row; the
+  render closures capture the rows, since the menu is closed before a pick
+  is handled. The workspace asks as it opens each of its file menus (`Row`,
+  `Search`, `View`/`Note`, `Tab`, `Linked`) and the editor's, the latter
+  with the editor's note and its selection after the right click placed the
+  caret; the Files view emits `MenuOpened` and is handed its rows back
+  (`set_plugin_rows`), and a click comes back as `ExplorerEvent::PluginRow`.
+  `plugin_menu_target` is the one mapping from a menu to what a plugin is
+  told. The Bookmarks pane's menu is its own and asks nobody yet. A row's
+  icon is drawn only if the app bundles it (`assets::bundled_icon`, which
+  also takes Obsidian's `lucide-` prefix). The chooser has a
+  `PluginSuggest` purpose: the items' texts are its rows, a pick names the
+  item id, Escape forgets the modal. Commands, rows and choices now share
+  `finish_plugin_call` and `plugin_context`.
+- **Decision taken ahead of the maintainer: no world per combination.** The
+  [[Plugin SDK#Open questions]] entry on versioning asked what a guest names
+  before a third addition is written; this is the third and fourth. Taken:
+  candidate (c), one world per addition in the package, and a plugin that
+  wants more than one writes its own world (candidate (a)). The test guest
+  and the sample do so, inline in `wit_bindgen::generate!` with `path`
+  pointing at the package, which needs `generate_all` for the macro to bind
+  another package's interfaces; no `deps` folder is needed for a Rust guest.
+  `plugin-events-settings` stays, since 0.8.x plugins may name it. Easy to
+  reverse before a release: the host never names a world.
+- **Test guest.** A third feature, `menus` (with the other two), builds
+  `guest.wasm` with all four additions in a world the guest writes itself;
+  `guest-events`, `guest-settings` and `guest-plain` are as before, with the
+  three new commands (`pick-note`, `suggest-twice`, `suggest-bad`) listed and
+  answered "unknown" where there is no modal. `guest-0.8.wasm` is untouched.
+- **Sample.** A *Count words* row in a note's file menu, a *Count words in
+  selection* row in the editor's menu over a selection, and *Count words in a
+  note...*, which lists the vault's notes in a suggest modal. Built with the
+  README's commands and loaded in a throwaway host test: its rows, its click,
+  the modal and the choice answered as written. The manifest asks for
+  nothing new.
+- **Not built.** Rows in the Bookmarks pane's menu and in the Files view's
+  empty space; submenus (`setSubmenu`), `setWarning`, a row's own
+  `setIsLabel`; `editor-menu` over a link also raising `file-menu` (unprobed
+  in Obsidian); `SuggestModal.getSuggestions(query)` called per keystroke,
+  `renderSuggestion`, `setInstructions`, `onClose`, and `selectSuggestion`'s
+  modifier keys; `registerEditorSuggest`, which is a trigger while typing and
+  a different shape (a keystroke's budget, the editor's popup), left for its
+  own item.
+- **Unprobed in Obsidian.** Where a plugin's row lands among the menu's own
+  (Scoria puts its own first), the order plugins' rows come in (Scoria: by
+  plugin id, Obsidian presumably by load order), which selection
+  `editor-menu`'s `editor.getSelection()` returns after a right click outside
+  one (Scoria: what survived the click), and whether `file-menu` fires for the
+  vault root, the Files view's empty space or a link in the editor.
+- Tests: in `crates/scoria-plugin/tests/host.rs`, from
+  `a_plugin_adds_rows_to_a_file_menu_and_is_told_which_was_clicked` to
+  `the_menus_and_suggest_worlds_are_in_the_wit` (nine); unit tests of the row
+  and modal checks and of the phases in `src/lib.rs`; in the app,
+  `plugin_rows_go_into_their_section_or_after_the_menu` (`file_menu`),
+  `a_menu_is_a_file_a_folder_or_the_editor_to_a_plugin` (`workspace`) and
+  `a_bundled_icon_is_found_by_its_name` (`assets`). The menu drawn with the
+  rows, the click through gpui and the chooser were not run in the app.
+- **After an independent review** (a second agent reading the diff, nothing
+  serious found), five small fixes: the Files view's menu and the workspace's
+  keep what they were opened on apart (`explorer_plugin_menu` beside
+  `plugin_menu`), so a click in one is never told the other's target; a
+  click whose menu is gone (the plugins loaded again) says so instead of
+  doing nothing; an editor with no file asks nobody; a restart forgets the
+  menu answer and the open modal, so a click or choice is never handed to an
+  instance that did not see them (tested in
+  `a_click_is_checked_against_the_rows_of_that_menu`); and `close_modal`
+  forgets a plugin's modal as Escape does.
+- **Second review, and run in the app.** An adversarial review of the diff,
+  then the debug build in private headless sways (pixman, scale 1), driven
+  over the control socket with every click sent as `mouse` down and up a
+  frame apart, screenshots by grim. Scratch vaults: the sample built with its
+  README's commands and enabled; the test guest (`guest.wasm`, `readVault`,
+  then `writeVault` and `events: ["modify"]`); `guest-events.wasm` alone; and
+  the same notes with no plugin.
+  - *Seen working.* The sample's *Count words* row, with its `sigma` icon, at
+    the end of the Files view's action section; clicked, the notice
+    `Beta.md: 5 words`. The same row in the backlinks row's menu (clicked:
+    `Beta.md`, the row's file, not the open `Alpha.md`), the tab's, the view
+    header's and a reading-view link's (clicked: `Alpha.md`, the link's
+    target). With `two three` selected, *Count words in selection* at the end
+    of the editor menu's selection section (also from `editor:context-menu`),
+    clicked: `Selection: 2 words`; a right click outside the selection moved
+    the caret and the row was not offered. The test guest's rows: an unbundled
+    icon drawn as none, *Disabled* greyed with its check and a click on it
+    doing nothing, rows naming `danger` after Delete, a section of their own
+    after the menu; its *Upper-case two three* row in the editor menu made
+    `one TWO THREE four five` as an edit (dirty, Ctrl+Z restored it); its
+    *Pick a note* row in the Files view's menu opened the modal with the
+    query focused. *Count words in a note...* opened the chooser with the
+    placeholder and the three notes; `gam` and Enter gave
+    `Notes/Gamma.md: 1 words`; `zzz` showed `No notes match.` and Enter
+    closed it with nothing told; Escape closed it with nothing told. A menu
+    row whose plugin spins: 12 to 15 ms to open (5 without), the time-limit
+    notice three times, the third saying it adds no more rows, then the menu
+    as fast as with no plugin.
+  - *Defect found and fixed: a menu waited for an event handler of a plugin
+    that adds no rows.* `Workspace::plugin_rows` locked the runtime to ask
+    `wants_menus()` whenever any plugin was enabled, and an event handler
+    holds that lock on a background thread for up to its time limit (and a
+    restart after a trap). With only `guest-events.wasm` enabled and its
+    handler spinning on `Spin.md` every 400 ms, right clicks on a file took
+    up to 132 ms to show the menu (p90 64 ms); `main` never touched the lock
+    there. The workspace now keeps `plugin_menus`, whether a plugin loaded
+    exports `menus`, read as the runtime is loaded, and opens every menu
+    without the lock or the editor's selection being copied out when none
+    does: the same run then took at most 9 ms. Tested where it can be, in
+    the host: `wants_menus()` is false for a component without the export
+    and after the three strikes.
+  - *Measured.* Asking the sample for its rows costs 1.4 µs in a release
+    build (6 to 8 µs in debug); a right click to a menu in the state dump
+    took a 3 to 7 ms median over 30 to 40 clicks with the sample and without
+    any plugin alike: the frame, not the plugin. With a plugin that has both
+    rows and a handler, the wait that remains is by design (the palette's
+    checks have it too): up to 73 ms seen behind a spinning handler. Worst
+    case by the code: the handler under way (100 ms, plus a restart's 100 ms
+    after a trap; `std::sync::Mutex` is not fair, so a delivery round of
+    several plugins can keep it longer), then per plugin with rows two ticks
+    (5 to 10 ms) plus a restart after a trap or miss, for three menus, plus
+    any single host call (`vault.files()`, a 2 MiB read), which a time limit
+    cannot interrupt.
+  - *Not changed, for the maintainer.* A plugin whose rows are refused by the
+    check is reported at every menu and never switched off (by design: no
+    strike). An empty `empty-state-text` draws an empty line where Obsidian's
+    default is presumably "No results found." (not probed). Lifting a guest's
+    list into the host copies every string, so a hand-written component could
+    answer many entries that alias one large string; that is true of
+    `commands` and `display` already and was not tried here.
+
+### What a plugin may hand the host, 2026-12-24
+
+The two suspicions the second review of
+[[#Menu rows and suggest modals, 2026-12-24]] left open, settled. The limits
+are in [[Specification#Scoria plugins (experimental)]].
+
+- **Host memory: real, up to four times the guest's limit.** wasmtime 48.0.11
+  does cap what it lifts: `Store::set_hostcall_fuel`, one allowance per
+  crossing (an export's answer, or one host call's arguments), taken for each
+  string's bytes and each list's elements as they are copied. Its default is
+  128 MiB, the host never set it, and a guest has 32 MiB. Measured with a
+  guest of 24 MiB written by hand (`tests/lift/lift.wat`: lists whose entries
+  all point at one 1 MiB string), as the most the calling thread had
+  allocated during the call, in MiB:
+
+  | crossing | asked for | before | after |
+  | --- | --- | --- | --- |
+  | `commands`, 64 names | 64 | 65 | 32, not loaded |
+  | `code-blocks`, 64 languages | 64 | 64 | 31, not loaded |
+  | `menus.items`, 100 rows | 100 | 101 | 32, trap |
+  | `settings.display`, 64 rows | 64 | 65 | 32, trap |
+  | `suggest.open`, 64 items | 64 | 65 | 32, trap |
+  | `suggest.open`, 200 items | 200 | 128, trap | 32, trap |
+  | `vault.modify`, path and text | 40 | 41 | 21, trap |
+  | `data.save` | 20 | 21 | 21, refused |
+  | `notice` | 20 | 21 | 21, dropped |
+
+  The memory was given back when the call returned. A single string cannot
+  outgrow the guest, so `data.save` and `notice` never could. An event
+  handler has no list to answer with, but reaches the same imports. The copy
+  is also time no epoch interrupts, on the window's thread for a menu: 100
+  rows took 60 ms in a release build, and take 18 ms now, the restart
+  included.
+- **The bound** is that fuel, set to `MAX_MEMORY` (32 MiB, the same constant
+  as the memory's limit) on every store, a restarted one's too. It is
+  a trap, so everything a trap already does follows: the notice, the restart,
+  a strike for a menu or a handler. The one number was preferred to a smaller
+  one per export: the largest answer the limits allow, 10,000 suggestions of
+  2 KiB, is 20 MiB, and a call under the bound but over a limit is still told
+  which limit. wasmtime's error has no public type, so `stopped` knows it by
+  its words; the tests fail if a new wasmtime changes them, and the user
+  would then read wasmtime's. A guest whose strings are UTF-16 or Latin-1 is
+  counted by its own bytes, which can be half as many as the host's.
+- **An error's message was unbounded, and a code block's was kept.** The
+  `string` of a `result<_, string>` had no limit of Scoria's: a 20 MiB one
+  went to a notice whole, and `Runtime::process` keeps up to 512 answers, so
+  ten such blocks held 201 MiB. It is cut to 4,096 bytes, a notice's limit
+  (`message`), for `run`, `click`, `choose`, `change`, `handle` and
+  `process`. A name refused by a check (a row's id, icon or section, a
+  setting's id, a fence language) is quoted by its first 64 characters rather
+  than whole (`quoted`).
+- **Rows that fail the check are a strike.** They count with traps and
+  missed budgets toward the three, a good answer between them starting the
+  count again, and the third notice says the plugin adds no more menu rows
+  until it is loaded again. This reverses "no strike: the plugin answered":
+  what the count is for is a plugin that fails every menu, and the user
+  cannot tell the two apart. The plugin is not started again for it, since
+  its instance is sound.
+- **The same in events and settings.** A settings tab that fails its check
+  shows the reason in the tab, when Settings opens and after a change; it
+  posts no notice, so nothing nags and nothing is counted. An event handler
+  has no answer to check. One that returns an error of its own is reported at
+  every delivery and is no strike, as before: the message is the plugin's to
+  the user. For the maintainer, since it can nag as the rows did.
+- **Not changed, seen on the way.** wasmtime applies the 32 MiB to each
+  linear memory, and a store may have 16, so by its documentation a component
+  of several modules may have 512 MiB; that wants a limiter of the host's own
+  that adds them up. The changes a call stages (`vault.modify`, 2 MiB a file)
+  have no total, only the time limit and the number of files the vault has.
+  The code blocks kept (512) may hold 2 MiB of Markdown each. None was tried.
+- Tests: `crates/scoria-plugin/tests/lift.rs` (four, with an allocator that
+  counts), `rows_that_cannot_be_drawn_three_menus_in_a_row_end_it` in
+  `tests/host.rs`, `what_a_plugin_said_is_cut_before_it_is_repeated` in
+  `src/lib.rs`. With the fuel, the strike and the cut taken out again, each
+  failed but `what_is_under_the_bound_is_refused_by_its_own_limit`, which
+  says what must not change. `lift.wasm` is built by `jig plugin-guest`, which
+  left the other guests byte for byte as they were. Not run in the app.
+
+### What a plugin may hold in all, 2026-12-25
+
+The four gaps [[#What a plugin may hand the host, 2026-12-24]] saw on the way
+and left, each made to happen before it was closed. All four were real. The
+limits are in [[Specification#Scoria plugins (experimental)]], their constants
+together at the top of `crates/scoria-plugin/src/lib.rs`.
+
+- **Memory was per memory.** The test guest with twelve modules added, each
+  with a memory of 31 MiB, loaded: 372 MiB. wasmtime's `StoreLimits` holds
+  each memory and each table to a limit, and only their number in all.
+  `Limits`, a `ResourceLimiter` of the host's own, adds up what it grants:
+  `MAX_MEMORY`, 32 MiB, is now for the plugin, tables included at a pointer
+  an entry (sixteen of 10,000 were 1.2 MiB more). The number of memories,
+  tables and instances (16) and a table's entries (10,000) are as they were.
+  Growth past a memory's own maximum is refused by the limiter, before it is
+  counted; wasmtime's `memory_grow_failed` is not used to give anything back,
+  since it is also called for growth the limiter was never asked about, which
+  a guest could use to be credited what it holds. While a plugin is started
+  again after a trap its old instance is still there, so for that moment the
+  two may have 64 MiB between them.
+- **Staged changes had no total.** A guest changing 40 files to 2 MiB each in
+  one command had all 80 MiB written. `MAX_STAGED` is 64 MiB of what the host
+  holds for the changes: the new texts, and the texts of the files they
+  replace, kept to be compared before the write (now shared with the call's
+  record of what it read, no longer a second copy). So one call may rewrite
+  32 MiB of notes, more than fits its 100 ms with the reading of them.
+  Refusing the one change was not enough: a plugin that ignores the answer
+  and returns `ok` would leave the vault half changed. The call fails whole
+  (`answered`), its `data.json` and its modal too. `data.save` keeps one
+  text of at most 2 MiB, the last, and needs no total.
+- **Code blocks were kept by number alone.** 40 answers of 2 MiB held 81 MiB.
+  `Blocks` keeps 512 and `MAX_PROCESSED_BYTES`, 32 MiB, sources, paths and
+  answers together, and drops those longest unused, where at 512 the whole
+  cache was emptied. Dropping one draws nothing: the plugin is asked only
+  while a note's model is built, which its text, its settings or its opening
+  brings about and an answer does not. A note of more than fits therefore
+  costs a call for each block that did not fit at each build, and no loop. A
+  block over 2 MiB is refused before the cache is looked at, and its source
+  is no longer kept.
+- **A handler's own errors were reported at every delivery.** The menus' rule
+  fits by half. Three with no success between them and the third says that
+  they are not shown again until the plugin is loaded again; but the plugin
+  goes on hearing its events, where a menu's rows stop being asked for. A
+  menu that fails has nothing to offer, while a handler that answers with an
+  error was given its events and may be stopped by something passing: it is
+  refused `vault.modify` of a note in reading view, and three saves with such
+  a note open would have ended it for the session. The silence is not lifted
+  by a success, or a handler that fails three times in four would nag still.
+  An error no longer starts the count of traps again either: a handler that
+  trapped and failed by turns would have been neither switched off nor quiet.
+- **Not changed, seen on the way.** The files a call *reads* are kept until it
+  returns, to tell a write over a file that has since changed, and have no
+  total but its time limit. A handler that returns `ok` while the host cannot
+  make its change (a read-only file) has that said at every delivery: each
+  names a file that was not written, so none is hidden.
+- Tests: `a_plugins_memories_have_one_limit_together` and
+  `a_handler_that_keeps_failing_is_said_so_three_times` in `tests/host.rs`,
+  `a_call_that_changes_too_much_in_all_changes_nothing` and
+  `the_code_blocks_kept_are_bounded_in_bytes` in `tests/lift.rs`, each of
+  which failed before, and three in `src/lib.rs` for the arithmetic.
+  `lift.wat` learnt to change many files and to answer with many bytes; the
+  other guests are untouched. The example plugin was built and its commands,
+  fence, handler and tab run through the host over 300 notes of 20 KB, with
+  the clock's ticks. Not run in the app.
+
+### Workspace events, 2026-12-25
+
+Obsidian's `workspace.on('file-open')` and `workspace.on('active-leaf-change')`, which
+[[Plugin SDK]] had under "Events beyond the eight". Asked first
+(`tools/obsidian-probe/workspace-events.mjs`, 1.15.1,
+[[Specification#Observed workspace events, Obsidian 1.15.1]]), which corrected three
+guesses: the leaf's event comes before the file's, it fires for a file opened in the
+same tab, and a rename fires neither.
+
+- **A second, optional interface**, `scoria:plugin/workspace-events@0.1.0`, with its own
+  variant (`file-open`, `active-leaf-change`, `rescan`) and its own `handle`, in the
+  world `plugin-workspace-events`. The `event` variant has shipped and a variant is
+  closed, so two more cases would have failed every component with a handler, as
+  `rescan` did. `apiVersion` stays 1, and
+  `components_built_before_workspace_events_load_and_hear_theirs` loads the older
+  guests, 0.8's included, and delivers their events while workspace events wait.
+- **Listed in `scoria.events`** beside the eight (`WORKSPACE_EVENT_NAMES`); the host asks
+  for the export only of a plugin that lists one of the two names. No capability is
+  added: `readVault` hears all, `readActiveNote` the events naming the note active as
+  they are delivered and those naming no file.
+- **The same queue, budget and strikes** as the vault's events. Both kinds wait in the
+  plugin's one queue in the order things happened, and a call takes a run of one kind
+  for that kind's handler.
+- **The app** compares the active leaf (group, tab, view type, file) with the one last
+  told at each paint and queues the difference, so one gesture is one change. A tab has
+  a session number, so another tab on the same file is another leaf; the told leaf
+  follows a renamed file. A plugin is told the active leaf when it loads.
+- **Not told**, where Obsidian tells: a sidebar pane's `active-leaf-change`, the second
+  one after a file opened in a new tab, and a split's first.
+- **A review** found no capability leak and two faults, fixed with tests. After the queue
+  overflowed, older workspace events were still delivered behind the `rescan`, leaving a
+  handler with a leaf no longer active as the latest word: a dropped workspace event
+  now discards the waiting ones. And the watcher cloned the active tab and its layout at
+  every paint: it compares borrowed values and allocates only on a change.
+
+**Driven** in the debug build over the control socket in a private headless sway, on a
+scratch vault with `tests/guest-workspace.wasm`, which says every batch in a notice: a
+note at launch, another in the same tab, a canvas, a new tab and a note in it, previous
+and next tab, a split and its close, the graph, closing down to an empty tab, a new
+note, the open note renamed (the vault's `rename` and nothing else) and deleted, each in
+the order and shape the probe recorded. The sample counts a note's words as it becomes
+the active one, with *Count when a note opens* on. **Not driven:** popout windows, a real
+mouse on the tab strip.
+
+### Links a plugin answers, and a plugin whose folder is gone, 2026-12-25
+
+**`obsidian://` links**, Obsidian's `registerObsidianProtocolHandler`, on top of
+[[#Workspace events, 2026-12-25]] and looked up the same way. The limits and the words
+are in [[Specification#Scoria plugins (experimental)]], "Links".
+
+- **The manifest** lists the actions in `scoria.protocolHandlers`: at most 16, of
+  lower-case ASCII letters, digits, `-` and `_`. An action of Obsidian's own stops the
+  plugin loading. The interface is `scoria:plugin/protocol-handler@0.1.0`, in the world
+  `plugin-protocol-handler`, with `handle(action, params)` taking a list of pairs
+  where Obsidian hands an object. `apiVersion` and `world plugin` are unchanged.
+- **A link is not the person's gesture**: a web page can open one. The parameters are
+  bounded before the plugin sees them (64 of them, 64 KiB in all) and a link past a bound
+  is refused whole. The person is asked before a link runs a plugin, in the open-link
+  question's modal ("Run a plugin from this link?"), with the plugin, what its manifest
+  grants, the action and every parameter shown, the keyboard starting on Cancel.
+  Obsidian asks nothing. "Do not ask again for ... while this vault is open" is kept in
+  memory only. One question at a time, and a link naming another vault is refused. The
+  call is a command's: its budget, its strikes, the manifest's grants.
+- **Two plugins, one action**: the first in the enabled list's order has it and the later
+  one is not loaded, with a notice naming both.
+- **A security review** found three faults, fixed with tests. Keys typed on into the
+  question ran the plugin unseen: the question takes nothing but Cancel for its first
+  second (`HOLD`), and each early key or click starts the second again. "Do not ask
+  again" let a loop of links run the plugin without bound: the leave covers five links
+  in any ten seconds (`UNASKED_LINKS`, `UNASKED_WINDOW`), and the next is asked about.
+  And `obsidian://open?file=%aé` panicked the app, in the decoder that was there before
+  and now feeds the parameters too.
+- **The probe came after** (`tools/obsidian-probe/protocol-handlers.mjs`, 1.15.1): a second
+  registration of one action throws and the first keeps it, registering `open` throws,
+  with the first plugin off the second never takes the action over, and no question is
+  asked. Scoria differs in the last two: a refused plugin takes the action once the
+  owner is turned off.
+
+**A plugin whose folder is gone.** Obsidian's Uninstall deletes the folder and leaves
+Scoria's enabled list naming it. That was an error notice at every open and every toggle,
+and no row in Settings to drop the id by. Such an id, one with no
+`plugins/<id>/manifest.json`, is *missing* now (`Runtime::missing`): said once, the
+saying remembered per machine outside the vault, and listed in Settings → Community
+plugins under "Missing plugins" with its toggle on. Turning it off writes the enabled
+list without it; Obsidian's `community-plugins.json` is not touched.
+
+**Driven** in the debug build in a private headless sway: a link on the command line
+raises the question at launch, one from a second `scoria` run is handed over and asked;
+Run plugin gives the sample's count (`obsidian://example-count?path=<note>`), Cancel and
+Escape run nothing; the bounds, another vault, an unknown action and hidden characters.
+The missing plugin before and after, across two opens, and the toggle's write. **For the
+maintainer**, under [[Plugin SDK#Open questions]]: asking at every link with a leave
+that lasts the session, the reviewer's two numbers, the list of reserved actions, and
+that a blind Enter or Space still cancels the question unseen.
 
 ## Spike gates
 
@@ -8287,7 +12146,7 @@ revealing the cursor and clamping at the end all walk rows from that anchor.
 Saving: the buffer holds `\n`; the file's BOM and `\r\n` endings are
 remembered at load and put back on write, so a save changes nothing but the
 edited bytes (verified with `--stress` on a BOM-and-CRLF note in a scratch
-vault). Edits save two seconds after the last keystroke, on Ctrl+S
+vault). Edits save two seconds after the first unsaved keystroke, on Ctrl+S
 (`editor:save-file`), when another note opens, when the view switches to
 reading mode (which then rebuilds from the saved text), and when the window
 closes. The watcher's reload of the open note is skipped when the file is

@@ -1,0 +1,19 @@
+{% comment %} A Liquid comment {% endcomment %}
+<h1 class="title">{{ product.title | upcase }}</h1>
+{% if product.available and product.price > 1000 %}
+  <p>Price: {{ product.price | money }}</p>
+{% elsif product.tags contains 'sale' %}
+  <p>On sale!</p>
+{% else %}
+  <p>Sold out</p>
+{% endif %}
+<ul>
+{% for item in collection.products limit: 4 offset: 2 %}
+  <li data-index="{{ forloop.index }}">{{ item.title }} - {{ item.variants.first.price }}</li>
+{% endfor %}
+</ul>
+{% assign total = cart.items | size %}
+{% raw %}{{ not parsed }}{% endraw %}
+{%- case shop.name -%}
+  {% when "Cool" %}Cool shop {{ 1..5 }} {{ empty }}
+{% endcase %}

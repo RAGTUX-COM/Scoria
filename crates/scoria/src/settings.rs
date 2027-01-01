@@ -27,8 +27,15 @@
 //! vault is shared, so writing a setting Scoria ignores is still worth
 //! doing — pretending it changes something here is not.
 
+use crate::a11y::{Accessible, ComboBox, Slider};
 use crate::assets::{logo, DISPLAY_FONT_FAMILY};
+use crate::chooser::{Chooser, ChooserEvent, Row as ChooserRow};
+use crate::colour_picker::{normalize_hex, ColourPicker, Hsv, PICKER_SQUARE};
 use crate::palette::hotkey_chip;
+use crate::plugin_tab::{
+    dropdown_label, interned, shown_number, slider_cells, PluginControl, PluginRow, PluginTab,
+    PluginValue,
+};
 use crate::prompt::{Prompt, PromptAction, PromptButton, PromptEvent, PromptSpec};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{fonts, Theme};
@@ -37,27 +44,32 @@ use crate::workspace::{
     VaultState, WindowCorners, Workspace,
 };
 use gpui::{
-    actions, canvas, deferred, div, hsla, linear_color_stop, linear_gradient, point, prelude::*,
-    px, size, uniform_list, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    FontWeight, Hsla, KeyBinding, KeyDownEvent, Keystroke, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, Rgba, ScrollHandle, ScrollStrategy, SharedString,
-    Subscription, Task, UniformListScrollHandle, WeakEntity, Window, WindowBounds, WindowHandle,
-    WindowOptions,
+    actions, deferred, div, point, prelude::*, px, size, uniform_list, App, Bounds, Context,
+    DragMoveEvent, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyBinding,
+    KeyDownEvent, Keystroke, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    ScrollHandle, ScrollStrategy, SharedString, Subscription, Task, UniformListScrollHandle,
+    WeakEntity, Window, WindowBounds, WindowHandle, WindowOptions,
 };
 use scoria_commands::{hotkey_label, keystroke, Command};
 use scoria_formats::config::{
     js_number, FileRecoveryConfig, FILE_RECOVERY_DEFAULT_INTERVAL, FILE_RECOVERY_DEFAULT_KEEP_DAYS,
 };
 use scoria_formats::config::{
-    AppConfig, AppearanceConfig, BacklinkConfig, CanvasConfig, CorePlugins, DailyNotesConfig,
-    Hotkey, Hotkeys, NoteComposerConfig, PagePreviewConfig, SwitcherConfig, TemplatesConfig,
-    WebviewerConfig, ZkPrefixerConfig, CORE_PLUGINS, DAILY_NOTE_DEFAULT_FORMAT,
+    AppConfig, AppearanceConfig, BacklinkConfig, CanvasConfig, CommandPaletteConfig, CorePlugins,
+    DailyNotesConfig, Hotkey, Hotkeys, NoteComposerConfig, PagePreviewConfig, SwitcherConfig,
+    TemplatesConfig, WebviewerConfig, ZkPrefixerConfig, CORE_PLUGINS, DAILY_NOTE_DEFAULT_FORMAT,
     WEBVIEWER_DEFAULT_SEARCH_URL, ZK_PREFIXER_DEFAULT_FORMAT,
 };
 use scoria_search::{fuzzy_match, fuzzy_match_path};
 use scoria_templates as templates;
+#[cfg(feature = "plugins")]
+use scoria_vault::restricted::Switch;
 use serde_json::{json, Value};
 use std::ops::Range;
+#[cfg(feature = "plugins")]
+use std::path::PathBuf;
+#[cfg(feature = "plugins")]
+use std::rc::Rc;
 use std::sync::Arc;
 
 actions!(settings, [Close]);
@@ -109,6 +121,10 @@ pub enum Tab {
     CorePlugins,
     CommunityPlugins,
     Plugin(&'static str),
+    /// A community plugin's own tab, by the plugin's id: the rows it
+    /// describes (see [`crate::plugin_tab`]), listed under the navigation's
+    /// Community plugins heading while the plugin is enabled and has any.
+    Community(&'static str),
 }
 
 impl Tab {
@@ -138,6 +154,9 @@ impl Tab {
                 .find(|(pid, _)| *pid == id)
                 .map(|(_, name)| *name)
                 .unwrap_or(id),
+            // The tab is titled with the manifest's name, which the view
+            // holds: see `SettingsView::tab_title`.
+            Tab::Community(id) => id,
         }
     }
 
@@ -154,11 +173,15 @@ impl Tab {
             Tab::Hotkeys => "hotkeys",
             Tab::CorePlugins => "core-plugins",
             Tab::CommunityPlugins => "community-plugins",
-            Tab::Plugin(id) => id,
+            Tab::Plugin(id) | Tab::Community(id) => id,
         }
     }
 
-    /// Parses `--settings <name>`: a tab name, its Obsidian tab id, or a plugin id.
+    /// Parses `--settings <name>`: a tab name, its Obsidian tab id, or a
+    /// plugin id. Obsidian's id for a community plugin's tab is the
+    /// plugin's own (`app.setting.openTabById`), so a name that is none of
+    /// the others and has an id's shape is taken for one; Settings opens
+    /// on Community plugins when no such plugin has a tab.
     pub fn parse(name: &str) -> Option<Tab> {
         let n = name.trim().to_lowercase();
         let tab = match n.as_str() {
@@ -171,10 +194,13 @@ impl Tab {
             "core plugins" | "plugins" | "core-plugins" => Tab::CorePlugins,
             "community plugins" | "community-plugins" => Tab::CommunityPlugins,
             _ => {
-                let (id, _) = PLUGIN_TABS
+                let core = PLUGIN_TABS
                     .iter()
-                    .find(|(id, label)| *id == n || label.to_lowercase() == n)?;
-                Tab::Plugin(id)
+                    .find(|(id, label)| *id == n || label.to_lowercase() == n);
+                match core {
+                    Some((id, _)) => Tab::Plugin(id),
+                    None => Tab::Community(interned(name.trim())?),
+                }
             }
         };
         Some(tab)
@@ -343,6 +369,10 @@ enum Flag {
     /// A community plugin id in `community-plugins.json`; enabled means
     /// listed.
     CommunityPlugin(String),
+    /// A Scoria plugin id in `scoria-community-plugins.json`; enabled means
+    /// listed. Only a manifest the host can read gets this toggle, so
+    /// nothing builds one when the host is compiled out.
+    #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
     NativePlugin(String),
     /// A CSS snippet by its name (`wider.css` is `wider`); enabled means
     /// listed in `appearance.json`'s `enabledCssSnippets`.
@@ -716,7 +746,7 @@ impl TextField {
 /// colour dialog that writes a lowercase `#rrggbb`, and its "Restore
 /// default" writes the empty string rather than dropping the key (probed
 /// 2026-11-02). GPUI raises no colour dialog, so the swatch opens
-/// Scoria's own picker ([`AccentPicker`]), which carries this field for a hex
+/// Scoria's own picker ([`crate::colour_picker`]), which carries this field for a hex
 /// typed in; what lands in the file is the same.
 const ACCENT_COLOR: TextField = TextField {
     key: "accentColor",
@@ -725,165 +755,10 @@ const ACCENT_COLOR: TextField = TextField {
     read: |state| state.appearance().accent_color.clone().unwrap_or_default(),
     write: |state, value| {
         let mut next = state.appearance().clone();
-        next.accent_color = Some(normalize_accent(value));
+        next.accent_color = Some(normalize_hex(value));
         SettingChange::Appearance(next)
     },
 };
-
-/// What the accent field stores for what was typed: a `#rrggbb` in lower
-/// case, `#rgb` expanded to it, and anything else — the empty field
-/// included — the empty string, which is what Obsidian's "Restore default"
-/// writes and what it reads as "no accent set".
-fn normalize_accent(typed: &str) -> String {
-    let text = typed.trim().trim_start_matches('#');
-    let hex = match text.len() {
-        3 => text.chars().flat_map(|c| [c, c]).collect::<String>(),
-        6 => text.to_string(),
-        _ => return String::new(),
-    };
-    if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-        return String::new();
-    }
-    format!("#{}", hex.to_ascii_lowercase())
-}
-
-/// A colour the way the accent picker holds it: hue in degrees, then
-/// saturation and value in `0..=1`, which is the square's geometry — left
-/// to right is saturation, top to bottom is value falling to black.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Hsv {
-    h: f32,
-    s: f32,
-    v: f32,
-}
-
-impl Hsv {
-    fn of_rgb(r: f32, g: f32, b: f32) -> Hsv {
-        let max = r.max(g).max(b);
-        let min = r.min(g).min(b);
-        let d = max - min;
-        let h = if d < 1e-6 {
-            0.
-        } else if max == r {
-            60. * (((g - b) / d).rem_euclid(6.))
-        } else if max == g {
-            60. * ((b - r) / d + 2.)
-        } else {
-            60. * ((r - g) / d + 4.)
-        };
-        let s = if max < 1e-6 { 0. } else { d / max };
-        Hsv { h, s, v: max }
-    }
-
-    /// From a `#rrggbb`, as [`normalize_accent`] writes it; `None` for
-    /// anything else, the empty "no accent set" included.
-    fn of_hex(hex: &str) -> Option<Hsv> {
-        let hex = normalize_accent(hex);
-        if hex.is_empty() {
-            return None;
-        }
-        let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
-        let (r, g, b) = (byte(1)?, byte(3)?, byte(5)?);
-        Some(Hsv::of_rgb(
-            r as f32 / 255.,
-            g as f32 / 255.,
-            b as f32 / 255.,
-        ))
-    }
-
-    fn of_hsla(c: Hsla) -> Hsv {
-        let rgb = c.to_rgb();
-        Hsv::of_rgb(rgb.r, rgb.g, rgb.b)
-    }
-
-    fn rgb(self) -> (f32, f32, f32) {
-        let c = self.v * self.s;
-        let hp = (self.h.rem_euclid(360.)) / 60.;
-        let x = c * (1. - ((hp % 2.) - 1.).abs());
-        let (r, g, b) = match hp as u32 {
-            0 => (c, x, 0.),
-            1 => (x, c, 0.),
-            2 => (0., c, x),
-            3 => (0., x, c),
-            4 => (x, 0., c),
-            _ => (c, 0., x),
-        };
-        let m = self.v - c;
-        (r + m, g + m, b + m)
-    }
-
-    /// The `#rrggbb` the file gets.
-    fn hex(self) -> String {
-        let (r, g, b) = self.rgb();
-        let byte = |v: f32| (v * 255.).round().clamp(0., 255.) as u8;
-        format!("#{:02x}{:02x}{:02x}", byte(r), byte(g), byte(b))
-    }
-
-    fn hsla(self) -> Hsla {
-        let (r, g, b) = self.rgb();
-        Rgba { r, g, b, a: 1. }.into()
-    }
-
-    /// The hue at full saturation and value: the square's right edge.
-    fn pure(self) -> Hsla {
-        hsla(self.h / 360., 1., 0.5, 1.)
-    }
-}
-
-/// Which part of the picker a press began on, and so what the drag moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PickerPart {
-    Square,
-    Bar,
-}
-
-/// The accent picker open under the swatch: the colour it shows, which
-/// the drag moves before the file is written, and where its two controls
-/// were painted, so a drag that leaves them still maps to them.
-#[derive(Debug)]
-struct AccentPicker {
-    hsv: Hsv,
-    /// The stored hex the colour was read from, so a write that lands
-    /// from elsewhere (the hex field, "Restore default") is picked up on
-    /// the next render and a drag's own write is not.
-    from: String,
-    drag: Option<PickerPart>,
-    square: Bounds<Pixels>,
-    bar: Bounds<Pixels>,
-}
-
-impl AccentPicker {
-    /// For the stored value, or `fallback` - the theme's own accent - when
-    /// nothing is stored.
-    fn new(stored: &str, fallback: Hsla) -> AccentPicker {
-        AccentPicker {
-            hsv: Hsv::of_hex(stored).unwrap_or_else(|| Hsv::of_hsla(fallback)),
-            from: normalize_accent(stored),
-            drag: None,
-            square: Bounds::default(),
-            bar: Bounds::default(),
-        }
-    }
-}
-
-/// The square's width and height, and the hue bar's height, in pixels.
-const PICKER_SQUARE: (f32, f32) = (200., 140.);
-const PICKER_BAR: f32 = 12.;
-
-/// Saturation and value for a point over (or past) the square.
-fn square_pick(square: Bounds<Pixels>, at: Point<Pixels>) -> (f32, f32) {
-    let s = ((at.x - square.origin.x) / square.size.width).clamp(0., 1.);
-    let down = ((at.y - square.origin.y) / square.size.height).clamp(0., 1.);
-    (s, 1. - down)
-}
-
-/// Hue in degrees for a point over (or past) the bar.
-fn bar_pick(bar: Bounds<Pixels>, at: Point<Pixels>) -> f32 {
-    let along = ((at.x - bar.origin.x) / bar.size.width).clamp(0., 1.);
-    // The bar runs 0 to 360, and its right edge is red again: hold the
-    // pick a hair short so the far edge is not the same hue as the near.
-    (along * 360.).min(359.)
-}
 
 /// The presets under the square: the theme's own accent first, written as
 /// the empty "no accent set", then the marks' inks (`docs/scoria/Scoria.md`,
@@ -1614,6 +1489,9 @@ pub enum SettingChange {
     Templates(TemplatesConfig),
     /// `backlink.json`: the Backlinks tab's one toggle.
     Backlink(BacklinkConfig),
+    /// `command-palette.json`: the Command palette tab's pinned commands,
+    /// after one was added, removed or moved.
+    CommandPalette(CommandPaletteConfig),
     /// `canvas.json`: the Canvas tab's four dropdowns and two toggles.
     Canvas(CanvasConfig),
     /// `page-preview.json`: the Page preview tab's ten toggles.
@@ -1656,6 +1534,7 @@ impl SettingChange {
             SettingChange::DailyNotes(_) => "daily-notes.json",
             SettingChange::Templates(_) => "templates.json",
             SettingChange::Backlink(_) => "backlink.json",
+            SettingChange::CommandPalette(_) => "command-palette.json",
             SettingChange::Canvas(_) => "canvas.json",
             SettingChange::PagePreview(_) => "page-preview.json",
             SettingChange::NoteComposer(_) => "note-composer.json",
@@ -1915,6 +1794,131 @@ enum ButtonAction {
     /// File recovery's "Clear history" row, **Clear**: asks first, then
     /// deletes every snapshot.
     ClearSnapshots,
+    /// **Exit Restricted mode**: asks first, then lets the vault's
+    /// community plugins run.
+    #[cfg(feature = "plugins")]
+    ExitRestrictedMode,
+    /// "Restricted mode", **Turn on**: takes them down at once.
+    #[cfg(feature = "plugins")]
+    RestrictedMode,
+}
+
+/// The rows the two buttons are on, Obsidian's names for them.
+#[cfg(feature = "plugins")]
+const ALLOW_PLUGINS_ROW: &str = "Allow community plugins";
+#[cfg(feature = "plugins")]
+const RESTRICTED_MODE_ROW: &str = "Restricted mode";
+
+/// What was asked about when the question went up: the vault, by the folder
+/// an answer is kept for, and its plugins, bytes and all. An answer is to
+/// this and to nothing that has changed since.
+#[cfg(feature = "plugins")]
+struct Asked {
+    root: PathBuf,
+    place: String,
+    enabled: Rc<scoria_plugin::Enabled>,
+}
+
+#[cfg(feature = "plugins")]
+impl Asked {
+    /// Reads the vault as it is now, its enabled list included.
+    fn now(state: &VaultState) -> Asked {
+        // One that cannot be read is a list that is as it was.
+        let _ = state.reload_config("scoria-community-plugins.json");
+        state.refresh_installed();
+        Asked {
+            root: state.root.clone(),
+            place: scoria_vault::restricted::recorded_path(&state.root)
+                .unwrap_or_else(|_| state.root.display().to_string()),
+            enabled: Rc::new(state.read_enabled()),
+        }
+    }
+
+    fn same(&self, now: &Asked) -> bool {
+        self.root == now.root && self.place == now.place && self.enabled.same(&now.enabled)
+    }
+}
+
+/// What **Exit Restricted mode** asks, in Scoria's words: Obsidian's button
+/// asks nothing, its question being the one a vault first opens with ("Do
+/// you trust the author of this vault?"), which Scoria does not raise. It
+/// says what starts and what each may do, so that the answer is about
+/// something. Every word but the ids is the host's: a plugin is an entry of
+/// the list the host would load, whose id is letters, digits, `-` and `_`,
+/// and what it may do is on a line of its own, from the manifest it loads
+/// by. An entry that is no plugin is counted and never quoted. All plugins
+/// are listed; the lines scroll. The keyboard starts on Cancel. `changed`
+/// is the question asked again, about something else than it was.
+#[cfg(feature = "plugins")]
+fn exit_restricted_question(asked: &Asked, changed: bool) -> PromptSpec {
+    let plugins: Vec<_> = asked.enabled.plugins().collect();
+    let starting = plugins.iter().filter(|(_, read)| read.is_ok()).count();
+    let mut detail: Vec<SharedString> = Vec::new();
+    if changed {
+        detail.push(
+            "The plugins in this vault changed while this question was open, so nothing was started. This is what they are now.".into(),
+        );
+    }
+    detail.push(
+        "Do you trust the author of this vault? Community plugins are programs other people wrote. If you got this vault from someone else, plugins of unknown origin might pose security risks.".into(),
+    );
+    detail.push(match starting {
+        0 => "No plugin starts now.".into(),
+        1 => "1 plugin is enabled in this vault and starts now:".into(),
+        n => format!("{n} plugins are enabled in this vault and start now:").into(),
+    });
+    for (id, read) in &plugins {
+        detail.push(format!("Plugin id: {id}").into());
+        detail.push(match read {
+            Ok(manifest) => {
+                let mut grants = manifest.permissions.grants();
+                if grants.is_empty() {
+                    grants.push("post notices only");
+                }
+                format!("• may {}", grants.join("; ")).into()
+            }
+            Err(_) => "• cannot be read and will not start".into(),
+        });
+    }
+    match asked.enabled.others() {
+        0 => {}
+        1 => detail.push(
+            "1 other entry of the list of enabled plugins is no plugin in this vault and starts nothing."
+                .into(),
+        ),
+        n => detail.push(
+            format!("{n} other entries of the list of enabled plugins are no plugins in this vault and start nothing.")
+                .into(),
+        ),
+    }
+    detail.push(
+        format!(
+            "This is remembered on this machine, for the vault in {} alone.",
+            crate::open_link::shown(&asked.place)
+        )
+        .into(),
+    );
+    PromptSpec {
+        title: "Turn on community plugins?".into(),
+        detail,
+        buttons: vec![
+            PromptButton::new("Turn on community plugins", PromptAction::Submit).cta(),
+            PromptButton::new("Cancel", PromptAction::Cancel),
+        ],
+        keyboard: Some(1),
+        builtin_theme: true,
+        ..PromptSpec::default()
+    }
+}
+
+#[cfg(feature = "plugins")]
+fn granted(permissions: &scoria_plugin::Permissions) -> String {
+    let grants = permissions.grants();
+    if grants.is_empty() {
+        "post notices only".to_string()
+    } else {
+        grants.join(", ")
+    }
 }
 
 /// The question **Clear** asks, as Obsidian 1.15 words it: Clear
@@ -1962,6 +1966,84 @@ impl Honored {
     }
 }
 
+/// The most characters of a manifest's name, or of its author, the
+/// Community plugins list shows; past it the rest is `…`.
+const MANIFEST_NAME_SHOWN: usize = 64;
+/// The most of a manifest's version.
+const MANIFEST_VERSION_SHOWN: usize = 32;
+/// The most of a manifest's description: a dozen lines of the row.
+const MANIFEST_DESCRIPTION_SHOWN: usize = 600;
+
+/// An installed plugin's row in the Community plugins list, from its
+/// manifest: the title (`name vversion By author`, as Obsidian writes it)
+/// and the description. All four are whoever wrote the manifest's, so each
+/// goes through [`crate::open_link::shown_label_start`]: a line break, a
+/// tab, a direction mark or override, an isolate, a zero-width space, a
+/// private-use character, a NUL and a pile of combining marks is shown as
+/// its number (`‹U+202E›`) rather than drawn, so that none can break the
+/// row into lines, turn the rest of it round or hide where one field ends,
+/// while the joiners Persian, Hindi and emoji need are kept where they
+/// join; and each is cut short with `…` between grapheme clusters, so a
+/// name of thousands of characters cannot push the toggle off the row.
+/// When a field runs right to left, every field of the title is wrapped in
+/// a first-strong isolate (U+2068 … U+2069), so an Arabic name and an
+/// English author keep their places instead of the whole title being
+/// turned round. The text is drawn as text and no more: a row reads no
+/// markup, link, icon name or path out of it.
+fn manifest_text(name: &str, version: &str, author: &str, description: &str) -> (String, String) {
+    use crate::open_link::shown_label_start as shown;
+    let name = shown(name, MANIFEST_NAME_SHOWN);
+    let version = shown(version, MANIFEST_VERSION_SHOWN);
+    let author = shown(author, MANIFEST_NAME_SHOWN);
+    let rtl = [&name, &version, &author].iter().any(|field| {
+        field.chars().any(|c| {
+            scoria_text::bidi::strong_direction(c.encode_utf8(&mut [0; 4]))
+                == Some(scoria_text::bidi::Direction::Rtl)
+        })
+    });
+    let field = |text: &str| {
+        if rtl {
+            format!("\u{2068}{text}\u{2069}")
+        } else {
+            text.to_string()
+        }
+    };
+    let mut title = field(&name);
+    if !version.is_empty() {
+        title.push_str(&format!(" v{}", field(&version)));
+    }
+    if !author.is_empty() {
+        title.push_str(&format!(" By {}", field(&author)));
+    }
+    (title, shown(description, MANIFEST_DESCRIPTION_SHOWN))
+}
+
+/// For each row of a list, how many rows before it have its title and are
+/// a heading or not as it is: 0 for all of them but a repeat.
+fn rows_called_the_same(items: &[Item]) -> Vec<usize> {
+    let mut seen = std::collections::HashMap::<(bool, &str), usize>::new();
+    items
+        .iter()
+        .map(|item| {
+            let count = seen.entry((item.heading, item.name.as_ref())).or_insert(0);
+            *count += 1;
+            *count - 1
+        })
+        .collect()
+}
+
+/// A row's element id: its title after `prefix`, and for a repeat of a
+/// title the number of the repeat beside it, which is an id no title alone
+/// makes, so no two rows of a list share one.
+fn row_id(prefix: &str, name: &str, nth: usize) -> gpui::ElementId {
+    let named = SharedString::from(format!("{prefix}-{name}"));
+    if nth == 0 {
+        gpui::ElementId::Name(named)
+    } else {
+        gpui::ElementId::NamedInteger(named, nth as u64)
+    }
+}
+
 /// Whether an open dropdown swallows this click, which closes it and spends
 /// the click: the one gesture does not also do what it landed on. The next
 /// click, with nothing open, goes through.
@@ -1998,6 +2080,116 @@ fn escape_closes(capturing: bool, popover_open: bool, page_open: bool) -> Escape
     } else {
         Escape::Modal
     }
+}
+
+/// What `menu` holds while a community plugin's dropdown is open; which
+/// one is `SettingsView::plugin_open`. One key for all of them, so every
+/// rule about an open popover covers these too.
+const PLUGIN_MENU: &str = "scoria-plugin-setting";
+
+/// Under the row of an id Scoria's list enables and no plugin answers to.
+#[cfg(feature = "plugins")]
+const MISSING_PLUGIN: &str = "Enabled in Scoria, but this plugin is no longer in the vault's \
+    plugins folder: uninstalling a plugin in Obsidian deletes its folder. Turn this off to take \
+    it off Scoria's list of enabled plugins.";
+
+/// What `editing` holds while a community plugin's text setting is being
+/// typed into; which one, and what it held, is
+/// `SettingsView::plugin_editing`. It reads and writes no config file: the
+/// typed text goes to the plugin (see `SettingsView::commit_field`).
+const PLUGIN_FIELD: TextField = TextField {
+    key: PLUGIN_MENU,
+    placeholder: "",
+    prefix: "",
+    read: |_| String::new(),
+    // Never called: `commit_field` tells the plugin instead.
+    write: |_, _| SettingChange::Frame(crate::stored_frame_style()),
+};
+
+/// A toggle as every tab draws it. `.checkbox-container`:
+/// `--background-modifier-border-hover`, `--interactive-accent` while on
+/// (probe of 2026-11-02).
+fn toggle_face(on: bool, theme: &Theme) -> gpui::Div {
+    let ground = if on {
+        theme.tokens.interactive_accent
+    } else {
+        theme.tokens.background_modifier_border_hover
+    };
+    div()
+        .relative()
+        .w(px(36.))
+        .h(px(20.))
+        .rounded_full()
+        .bg(ground)
+        .border_1()
+        .border_color(ground)
+        .child(
+            div()
+                .absolute()
+                .top(px(2.))
+                .left(px(if on { 17. } else { 2. }))
+                .size(px(14.))
+                .rounded_full()
+                .bg(theme.tokens.toggle_thumb_color),
+        )
+}
+
+/// A dropdown's closed face. `select.dropdown`: `--text-normal` on
+/// `--dropdown-background`.
+fn dropdown_face(value: SharedString, theme: &Theme) -> gpui::Div {
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .py(px(3.))
+        .rounded_sm()
+        .bg(theme.tokens.dropdown_background)
+        .border_1()
+        .border_color(theme.tokens.background_modifier_border)
+        .text_size(px(12.))
+        .text_color(theme.tokens.text_normal)
+        .child(value)
+        .child(div().text_color(theme.tokens.text_muted).child("\u{25be}"))
+}
+
+/// A text setting's closed face: `--background-modifier-form-field` inside
+/// `--background-modifier-border`, the placeholder faint while it is empty.
+fn text_face(value: &SharedString, placeholder: SharedString, theme: &Theme) -> gpui::Div {
+    div()
+        .min_w(px(160.))
+        .max_w(px(320.))
+        .px_2()
+        .py(px(3.))
+        .rounded_sm()
+        .bg(theme.tokens.background_modifier_form_field)
+        .border_1()
+        .border_color(theme.tokens.background_modifier_border)
+        .text_size(px(12.))
+        .text_color(if value.is_empty() {
+            theme.tokens.text_faint
+        } else {
+            theme.tokens.text_normal
+        })
+        .whitespace_nowrap()
+        .overflow_hidden()
+        .text_ellipsis()
+        .child(if value.is_empty() {
+            placeholder
+        } else {
+            value.clone()
+        })
+}
+
+/// A community plugin's control on a row: whose it is and what it holds.
+#[derive(Debug, Clone, PartialEq)]
+struct PluginCell {
+    plugin: &'static str,
+    /// The setting's id, which a change names to the plugin.
+    id: String,
+    control: PluginControl,
+    disabled: bool,
 }
 
 /// A dropdown whose options are the vault's rather than a fixed table:
@@ -2170,6 +2362,418 @@ fn font_choices(
     (typed, rows)
 }
 
+/// The Command palette tab, whose rows are the pinned commands.
+const PINS_TAB: Tab = Tab::Plugin("command-palette");
+
+/// The payload of a pinned command's drag handle, drawn under the pointer
+/// as the command's name.
+#[derive(Debug, Clone)]
+struct PinMove {
+    id: String,
+    name: SharedString,
+}
+
+/// What a held handle carries on the Ribbon menu configuration page: the
+/// button, and its name drawn under the pointer as a pin's is.
+#[derive(Debug, Clone)]
+struct RibbonMove {
+    plugin: &'static str,
+    label: &'static str,
+}
+
+impl Render for RibbonMove {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        held_name(self.label.into(), cx.global::<Theme>())
+    }
+}
+
+impl Render for PinMove {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        held_name(self.name.clone(), cx.global::<Theme>())
+    }
+}
+
+/// The name a held drag handle draws under the pointer.
+fn held_name(name: SharedString, theme: &Theme) -> gpui::Div {
+    div()
+        .px_3()
+        .py_1()
+        .rounded_sm()
+        .bg(theme.tokens.background_secondary)
+        .border_1()
+        .border_color(theme.tokens.background_modifier_border)
+        .text_size(px(14.))
+        .text_color(theme.tokens.text_normal)
+        .child(name)
+}
+
+/// What the keyboard is on in the Command palette tab: the heading's "+",
+/// a pinned command's row or that row's Delete. Obsidian 1.15.1's Tab went
+/// from the "+" to the first row, its Delete, the next row and so on; the
+/// drag handle is `tabindex="-1"` and is skipped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PinFocus {
+    Add,
+    Row(String),
+    Delete(String),
+}
+
+/// The pinned commands the Command palette tab lists, in the file's order:
+/// each id's command by name. A pin whose command is not registered (its
+/// core plugin is off) has no row, as in Obsidian 1.15.1, and stays in the
+/// file until its command is back (`s08`).
+fn pinned_rows(pinned: &[String], commands: &[Command]) -> Vec<(String, SharedString)> {
+    pinned
+        .iter()
+        .filter_map(|id| {
+            let command = commands.iter().find(|c| &c.id == id)?;
+            Some((id.clone(), command.name.clone().into()))
+        })
+        .collect()
+}
+
+/// What "Add a command..." offers: every command with a name, in the
+/// registry's order and under its palette name, whether or not it could
+/// run now, and without the ones already pinned (`s02`, `s04`).
+fn pin_candidates<'a>(
+    commands: impl Iterator<Item = &'a Command>,
+    pinned: &[String],
+) -> Vec<ChooserRow> {
+    commands
+        .filter(|c| (c.is_named() || c.custom) && !pinned.contains(&c.id))
+        .map(|c| ChooserRow {
+            label: c.name.clone(),
+            value: c.id.clone(),
+            flair: None,
+        })
+        .collect()
+}
+
+/// The row a held handle is over, of `count` rows drawn one under another
+/// from `top` over `height`: the row the pointer is in, the first row from
+/// anywhere above them and the last from anywhere below, which is where
+/// Obsidian 1.15.1 put a handle let go above or below the list
+/// (`2026-12-25-command-palette-pins.json`, `s06`).
+fn pin_drop_index(y: f32, top: f32, height: f32, count: usize) -> usize {
+    if count == 0 || height <= 0. {
+        return 0;
+    }
+    let row = height / count as f32;
+    (((y - top) / row).floor().max(0.) as usize).min(count - 1)
+}
+
+/// The rows as they are drawn while the handle of `id` is held over row
+/// `index`: the held row in that row's place and the others closed up
+/// round it, which is also the order the drop leaves (`s06`: the first
+/// handle over the third row made `[a, b, c, d, e]` `[b, c, a, d, e]`).
+fn pin_shuffled<T: Clone>(rows: &[(String, T)], id: &str, index: usize) -> Vec<(String, T)> {
+    let Some(from) = rows.iter().position(|(i, _)| i == id) else {
+        return rows.to_vec();
+    };
+    let mut shown = rows.to_vec();
+    let held = shown.remove(from);
+    shown.insert(index.min(shown.len()), held);
+    shown
+}
+
+/// One change to the pinned commands: `edit` over `command-palette.json`
+/// as it is on disk now, not over the pins in hand, so a pin Obsidian or a
+/// sync wrote since is not written away. The change to make when `edit`
+/// made one. When it made none the pins in hand are brought up to the
+/// file's, so a row the file no longer has goes from the tab instead of
+/// staying there with a Delete that does nothing. A file that cannot be
+/// read (not JSON, or a `pinned` that is not a list of ids) is not to be
+/// rewritten from nothing: the error is the notice to raise.
+fn pin_edit(
+    state: &VaultState,
+    edit: impl FnOnce(&mut CommandPaletteConfig) -> bool,
+) -> Result<Option<SettingChange>, String> {
+    let unreadable = |err: String| format!("command-palette.json could not be read: {err}");
+    let mut config = state
+        .vault()
+        .command_palette_config()
+        .map_err(|e| unreadable(e.to_string()))?;
+    if edit(&mut config) {
+        return Ok(Some(SettingChange::CommandPalette(config)));
+    }
+    state.reload_palette().map_err(unreadable)?;
+    Ok(None)
+}
+
+/// The Command palette tab's stops in Tab's order: the "+", then each row
+/// and its Delete in turn.
+fn pin_stops(ids: &[String]) -> Vec<PinFocus> {
+    let mut stops = vec![PinFocus::Add];
+    for id in ids {
+        stops.push(PinFocus::Row(id.clone()));
+        stops.push(PinFocus::Delete(id.clone()));
+    }
+    stops
+}
+
+/// Where Tab (or Shift+Tab, `back`) takes the keyboard from `at` among
+/// `stops`, the stops of what Settings shows in their order: the next one,
+/// round from the last to the first and back, since the keyboard stays
+/// inside the dialog. From nowhere, or from a stop that has gone, Tab goes
+/// to the first and Shift+Tab to the last.
+fn tab_stop<T: PartialEq + Clone>(stops: &[T], at: Option<&T>, back: bool) -> Option<T> {
+    let count = stops.len();
+    if count == 0 {
+        return None;
+    }
+    let next = match (at.and_then(|f| stops.iter().position(|s| s == f)), back) {
+        (None, false) => 0,
+        (None, true) => count - 1,
+        (Some(ix), false) => (ix + 1) % count,
+        (Some(ix), true) => (ix + count - 1) % count,
+    };
+    stops.get(next).cloned()
+}
+
+/// Where the keyboard is in Settings: what its ring is on and what Enter,
+/// Space and the arrows act on. Obsidian 1.15.1's Tab stopped once in the
+/// section list, on the section showing, then on each row's links and
+/// controls in document order ([[Specification#Settings]]); these are
+/// those stops, one per control Scoria acts on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Stop {
+    /// The section list, on the section showing.
+    Nav,
+    /// A page's back chevron.
+    Back,
+    /// A control of a row, by the row's title and the number of the rows
+    /// of that title before it ([`rows_called_the_same`]).
+    Row {
+        name: SharedString,
+        nth: usize,
+        part: Part,
+    },
+    /// The Command palette tab's "+", a pinned row or its Delete.
+    Pin(PinFocus),
+    /// The Hotkeys tab's "Filter..." field, which has the keyboard itself.
+    HotkeySearch,
+    /// One of the Hotkeys tab's chips.
+    HotkeyChip(HotkeyFilter),
+    /// "Delete hotkey" on a command's `n`th hotkey.
+    HotkeyDelete(String, usize),
+    /// "Restore default" on a customized command.
+    HotkeyRestore(String),
+    /// "Customize this command".
+    HotkeyAdd(String),
+}
+
+/// Which control of a row a [`Stop::Row`] is on, in the order the row
+/// draws them, left to right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Part {
+    /// "Open themes folder".
+    Folder,
+    /// The Spellcheck row's cog, which opens its page.
+    Cog,
+    /// A plugin row's "Options".
+    Gear,
+    /// "Restore default" before a slider, the accent or the app icon.
+    Restore,
+    /// The row's own control: the toggle, the dropdown, the field, the
+    /// slider, the button, the swatch, "Choose", or a row that opens a
+    /// page.
+    Main,
+    /// The app icon's "Relaunch".
+    Relaunch,
+}
+
+/// A row's dropdown, by what its options are and how a choice is made.
+#[derive(Debug, Clone)]
+enum MenuOf {
+    Typed(Typed),
+    Picker(Picker),
+    Plugin(PluginCell),
+}
+
+/// The keyboard's ring over a control: Obsidian's focus outline, 2 px of
+/// `--background-modifier-border-focus` along the control's edge, drawn
+/// over it rather than as its border so that arriving moves nothing.
+/// `claim` tells assistive technology that the control is the focus, which
+/// one element at most may say in a frame, and only under the focused
+/// node. An open dropdown keeps it: its list is drawn deferred, a sibling
+/// of the dialog in the tree rather than under it, where an option's claim
+/// would be dropped and the dialog told as the focus instead.
+fn keyboard_ring(
+    element: gpui::Stateful<gpui::Div>,
+    ring: bool,
+    claim: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    ring_of(element, ring, claim, px(4.), theme)
+}
+
+/// The ring round a toggle, whose track is a pill.
+fn keyboard_ring_pill(
+    element: gpui::Stateful<gpui::Div>,
+    ring: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    ring_of(element, ring, true, px(10.), theme)
+}
+
+/// The ring drawn just inside the control's edge: the controls stand at
+/// the right end of their rows, where the list clips anything drawn past
+/// them.
+pub(crate) fn ring_of(
+    element: gpui::Stateful<gpui::Div>,
+    ring: bool,
+    claim: bool,
+    radius: Pixels,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let element = element.a11y_keyboard(ring && claim);
+    if !ring {
+        return element;
+    }
+    element.relative().child(
+        div()
+            .absolute()
+            .inset_0()
+            .rounded(radius)
+            .border_2()
+            .border_color(theme.tokens.background_modifier_border_focus),
+    )
+}
+
+/// The value an arrow key moves a slider to, of its `cells` (lowest first):
+/// a step down (`step < 0`) is the greatest cell below `now`, a step up the
+/// least cell above it, so a value stored between two cells goes to the
+/// next one either way and nothing is skipped; at or past an end there is
+/// none, and the value stays. Home and End are a step of `isize::MIN` and
+/// `isize::MAX`: the first and the last cell.
+fn slider_step<T: PartialOrd + Copy>(cells: &[T], now: T, step: isize) -> Option<T> {
+    match step {
+        isize::MIN => cells.first().copied(),
+        isize::MAX => cells.last().copied(),
+        step if step < 0 => cells.iter().rev().find(|c| **c < now).copied(),
+        _ => cells.iter().find(|c| **c > now).copied(),
+    }
+}
+/// The controls of a row the keyboard stops on, in the order the row
+/// draws them. A control drawn and not acted on, a disabled one and a
+/// heading have none. `relaunch`: the app icon has changed, and its row
+/// shows "Relaunch".
+fn row_parts(item: &Item, relaunch: bool) -> Vec<Part> {
+    let mut parts = Vec::new();
+    if item.heading {
+        return parts;
+    }
+    if item.folder.is_some() {
+        parts.push(Part::Folder);
+    }
+    if item.cog.is_some() {
+        parts.push(Part::Cog);
+    }
+    if item.gear.is_some() {
+        parts.push(Part::Gear);
+    }
+    if let Some(cell) = &item.plugin {
+        let acts = !cell.disabled
+            && match &cell.control {
+                PluginControl::None => false,
+                // Shown and left alone: see `plugin_row_item`.
+                PluginControl::Text { value, .. } => !value.contains('\n'),
+                _ => true,
+            };
+        if acts {
+            parts.push(Part::Main);
+        }
+        return parts;
+    }
+    match &item.control {
+        Control::Toggle(_) if item.flag.is_some() => parts.push(Part::Main),
+        Control::Dropdown(_) if item.typed.is_some() || item.picker.is_some() => {
+            parts.push(Part::Main)
+        }
+        Control::Text(_) | Control::File { .. } if item.field.is_some() => parts.push(Part::Main),
+        Control::Slider(_) => {
+            if let Some(number) = item.number {
+                if number.restore.is_some() {
+                    parts.push(Part::Restore);
+                }
+                parts.push(Part::Main);
+            }
+        }
+        Control::Button(_) if item.button.is_some() => parts.push(Part::Main),
+        Control::Color(_) => parts.extend([Part::Restore, Part::Main]),
+        Control::Navigable(_) if item.page.is_some() => parts.push(Part::Main),
+        Control::AppIcon(name) => {
+            if !name.is_empty() {
+                parts.push(Part::Restore);
+            }
+            parts.push(Part::Main);
+            if relaunch {
+                parts.push(Part::Relaunch);
+            }
+        }
+        _ => {}
+    }
+    parts
+}
+
+/// Where the ring goes when the stop it is on is not among `stops` (what
+/// is shown now), or `None` when it is: a Hotkeys stop's row filtered away
+/// leaves it on the filter, a pinned row deleted on the "+", anything else
+/// on the section list.
+fn ring_settled(stop: &Stop, stops: &[Stop]) -> Option<Stop> {
+    if stops.contains(stop) {
+        return None;
+    }
+    let near = match stop {
+        Stop::HotkeySearch
+        | Stop::HotkeyChip(_)
+        | Stop::HotkeyDelete(..)
+        | Stop::HotkeyRestore(_)
+        | Stop::HotkeyAdd(_) => Stop::HotkeySearch,
+        Stop::Pin(_) => Stop::Pin(PinFocus::Add),
+        _ => Stop::Nav,
+    };
+    Some(if stops.contains(&near) {
+        near
+    } else {
+        Stop::Nav
+    })
+}
+
+/// What a capture's row says, after "Press hotkey...": Scoria's words.
+const CAPTURE_HINT: &str = "Escape cancels";
+
+/// Whether a held key's repeats act: those that only move (Tab, and the
+/// arrows of the section list, an open list, a slider or the pinned rows),
+/// never one that presses, toggles, deletes or opens.
+fn held_key_repeats(key: &str, m: &gpui::Modifiers) -> bool {
+    match key {
+        "tab" => !m.alt,
+        "up" | "down" | "left" | "right" | "pageup" | "pagedown" => !m.alt && !m.shift,
+        _ => false,
+    }
+}
+
+/// An open dropdown's highlighted option after `key`, of `count` options:
+/// Up and Down move it and stop at the ends, Home and End go to them.
+fn menu_move(at: usize, count: usize, key: &str) -> usize {
+    let last = count.saturating_sub(1);
+    match key {
+        "up" => at.saturating_sub(1),
+        "down" => (at + 1).min(last),
+        "home" | "pageup" => 0,
+        "end" | "pagedown" => last,
+        _ => at,
+    }
+    .min(last)
+}
+
+/// The row `step` rows below (or above) the row `id`, if there is one.
+fn pin_neighbour(ids: &[String], id: &str, step: isize) -> Option<String> {
+    let at = ids.iter().position(|i| i == id)?;
+    ids.get(at.checked_add_signed(step)?).cloned()
+}
+
 /// The payload of an applied font row's drag handle, drawn under the
 /// pointer as the family's name in its own face.
 #[derive(Debug, Clone)]
@@ -2258,6 +2862,12 @@ struct Item {
     cog: Option<Page>,
     /// What a button does; `None` leaves it drawn but inert.
     button: Option<ButtonAction>,
+    /// A community plugin's control, which tells the plugin when it is
+    /// used rather than writing a config file.
+    plugin: Option<PluginCell>,
+    /// The tab a `lucide-settings` clickable icon before the control opens:
+    /// the options gear on an enabled plugin's row.
+    gear: Option<Tab>,
     honored: Honored,
 }
 
@@ -2294,6 +2904,8 @@ fn heading(name: &str) -> Item {
         folder: None,
         cog: None,
         button: None,
+        plugin: None,
+        gear: None,
         honored: Honored::Live,
     }
 }
@@ -2313,6 +2925,8 @@ fn item(name: &str, desc: &str, control: Control) -> Item {
         folder: None,
         cog: None,
         button: None,
+        plugin: None,
+        gear: None,
         honored: Honored::Live,
     }
 }
@@ -2554,9 +3168,21 @@ pub enum SettingsEvent {
     Report(String),
     /// File recovery's **View**: the snapshots modal over the vault.
     ViewSnapshots,
+    /// "Relaunch" was pressed: the workspace saves everything, and only if
+    /// it may then quit starts a new Scoria on this vault and goes
+    /// ([`relaunch_once_quit`]).
+    Relaunch,
     /// File recovery's **Clear**, its question answered Clear: every
     /// snapshot of the vault deleted.
     ClearSnapshots,
+    /// Restricted mode turned on, or off once its question was answered,
+    /// for the vault at `root`, which was the one shown then: off with the
+    /// plugins that were `agreed` to.
+    #[cfg(feature = "plugins")]
+    RestrictedMode {
+        root: PathBuf,
+        agreed: Option<Rc<scoria_plugin::Enabled>>,
+    },
     /// The Ribbon menu configuration page: `plugin`'s ribbon button taken
     /// off the ribbon (Delete) or put back (a row of Other ribbon items).
     /// The workspace holds the layout, so it writes `left-ribbon.hiddenItems`
@@ -2565,6 +3191,22 @@ pub enum SettingsEvent {
     Ribbon {
         plugin: &'static str,
         hidden: bool,
+    },
+    /// The same page's drag let go: `plugin`'s button to just before
+    /// `before`'s, or after the last when `None`. The workspace moves its
+    /// entry in `hiddenItems` ([`crate::ribbon::move_before`]) and writes
+    /// `workspace.json`.
+    RibbonMove {
+        plugin: &'static str,
+        before: Option<&'static str>,
+    },
+    /// A control of a community plugin's tab was used. The workspace tells
+    /// the plugin, then hands its rows back through
+    /// [`SettingsView::set_plugin_tabs`].
+    PluginSetting {
+        plugin: &'static str,
+        id: String,
+        value: PluginValue,
     },
 }
 
@@ -2641,7 +3283,7 @@ pub struct SettingsView {
     /// accent picker is a popover like the dropdowns, under the accent key.
     menu: Option<&'static str>,
     /// The accent picker's own state while `menu` is the accent key.
-    picker: Option<AccentPicker>,
+    picker: Option<ColourPicker>,
     /// Which window corners the panel's columns round, read off the window
     /// each render: the nav takes the bottom-left, the content the
     /// bottom-right, under the frame's title row.
@@ -2656,6 +3298,23 @@ pub struct SettingsView {
     adding_exclusion: bool,
     /// The highlighted row of the form's suggestions.
     exclusion_selected: usize,
+    /// The Command palette tab's "Add a command..." suggester, up over the
+    /// panel while `adding_pin`.
+    pin_chooser: Entity<Chooser>,
+    adding_pin: bool,
+    /// What the keyboard is on ([`Stop`]); `None` until Tab is pressed,
+    /// and again after a click, which takes the ring away.
+    kb: Option<Stop>,
+    /// The option an open dropdown's keyboard is on, until it is chosen
+    /// or the list is shut; `None` while the list was opened by a click
+    /// and no key has moved in it.
+    menu_at: Option<usize>,
+    /// The pin whose handle is held and the row it is over just now
+    /// ([`pin_drop_index`]), while a handle is dragged.
+    pin_drag: Option<(String, usize)>,
+    /// The ribbon button whose handle is held on the Ribbon menu
+    /// configuration page and the row it is over, as [`Self::pin_drag`].
+    ribbon_drag: Option<(&'static str, usize)>,
     /// The dropdown whose [`Typed::local`] option was picked, by the key it
     /// writes: a pick the file cannot hold (the Daily notes tab's "Custom"),
     /// kept here so the rows it reveals stay until another option is picked.
@@ -2664,10 +3323,23 @@ pub struct SettingsView {
     /// `confirming`: Obsidian asks it in a modal over the Settings window.
     confirm: Entity<Prompt>,
     confirming: bool,
+    /// What that question is about, while it is Restricted mode's.
+    #[cfg(feature = "plugins")]
+    asked_restricted: Option<Asked>,
     /// `left-ribbon.hiddenItems` of the layout the workspace holds, which
     /// the Ribbon menu configuration page lists from; the workspace hands
     /// it over as Settings opens and after every write.
     ribbon_hidden: Option<serde_json::Map<String, Value>>,
+    /// The enabled community plugins' settings tabs, as each plugin last
+    /// described its own; the workspace asks when Settings opens and after
+    /// every change, and hands them over.
+    plugin_tabs: Vec<PluginTab>,
+    /// The plugin dropdown whose options are showing, by its setting's id,
+    /// while `menu` is [`PLUGIN_MENU`].
+    plugin_open: Option<String>,
+    /// The plugin text setting being typed into while `editing` is
+    /// [`PLUGIN_FIELD`]: whose it is, its id and what it held.
+    plugin_editing: Option<(&'static str, String, String)>,
     /// Drawn as the modal in the vault window (`settingsPopoutWindow`
     /// off) rather than filling a window of its own: no title row and no
     /// window corners, and the modal's own close button instead.
@@ -2692,7 +3364,23 @@ impl SettingsView {
         let confirm = cx.new(Prompt::new);
         let file_search = cx.new(|cx| TextInput::new("Search...", cx));
         let exclusion_input = cx.new(|cx| TextInput::new("", cx));
+        let pin_chooser = cx.new(Chooser::new);
         let subscriptions = vec![
+            // A pick is pinned after the pins there are; either way the
+            // suggester goes and the "+" has the keyboard again, as in
+            // Obsidian (`s03`).
+            cx.subscribe(&pin_chooser, |this, _, event: &ChooserEvent, cx| {
+                if !this.adding_pin {
+                    return;
+                }
+                this.adding_pin = false;
+                this.kb = Some(Stop::Pin(PinFocus::Add));
+                if let ChooserEvent::Chosen(id) = event {
+                    let id = id.clone();
+                    this.edit_pins(cx, |config| config.pin(&id));
+                }
+                cx.notify();
+            }),
             // Enter takes the highlighted suggestion, as Obsidian's did: the
             // `+ typed` row once nothing else matches, else a folder.
             cx.subscribe(
@@ -2733,6 +3421,14 @@ impl SettingsView {
                     return;
                 }
                 this.confirming = false;
+                #[cfg(feature = "plugins")]
+                if let Some(asked) = this.asked_restricted.take() {
+                    if let PromptEvent::Submit(_) = event {
+                        this.agreed(asked, cx);
+                    }
+                    cx.notify();
+                    return;
+                }
                 if let PromptEvent::Submit(_) = event {
                     cx.emit(SettingsEvent::ClearSnapshots);
                 }
@@ -2770,6 +3466,7 @@ impl SettingsView {
                 InputEvent::Submit => this.commit_field(cx),
                 InputEvent::Cancel => {
                     this.editing = None;
+                    this.plugin_editing = None;
                     cx.notify();
                 }
                 _ => {}
@@ -2803,10 +3500,21 @@ impl SettingsView {
             field,
             confirm,
             confirming: false,
+            #[cfg(feature = "plugins")]
+            asked_restricted: None,
             exclusion_input,
             adding_exclusion: false,
             exclusion_selected: 0,
+            pin_chooser,
+            adding_pin: false,
+            kb: None,
+            menu_at: None,
+            pin_drag: None,
+            ribbon_drag: None,
             ribbon_hidden: None,
+            plugin_tabs: Vec::new(),
+            plugin_open: None,
+            plugin_editing: None,
             embedded: false,
             _subscriptions: subscriptions,
         };
@@ -2828,6 +3536,12 @@ impl SettingsView {
 
     pub fn set_state(&mut self, state: Arc<VaultState>, cx: &mut Context<Self>) {
         self.css = CssFolders::read(&state);
+        // Another vault: the question was not about this one.
+        #[cfg(feature = "plugins")]
+        if (self.asked_restricted.as_ref()).is_some_and(|asked| asked.root != state.root) {
+            self.asked_restricted = None;
+            self.confirming = false;
+        }
         self.state = Some(state);
         self.load_commands(cx);
         cx.notify();
@@ -2851,11 +3565,116 @@ impl SettingsView {
 
     /// The Ribbon menu configuration page's two lists: the buttons on the
     /// ribbon and the "Other ribbon items", each in ribbon order.
+    /// The enabled community plugins' tabs as they stand, sorted by name
+    /// as the navigation lists them. A tab that is open and no longer among
+    /// them -- its plugin was turned off, or shows no rows now -- gives way
+    /// to Community plugins.
+    pub fn set_plugin_tabs(&mut self, mut tabs: Vec<PluginTab>, cx: &mut Context<Self>) {
+        tabs.sort_by_key(|tab| (tab.name.to_lowercase(), tab.plugin));
+        self.plugin_tabs = tabs;
+        self.settle_tab();
+        cx.notify();
+    }
+
+    /// One plugin's tab as it stands after a change to one of its settings,
+    /// or `None` when it shows no rows any more.
+    #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
+    pub fn set_plugin_tab(&mut self, plugin: &str, tab: Option<PluginTab>, cx: &mut Context<Self>) {
+        let mut tabs = std::mem::take(&mut self.plugin_tabs);
+        tabs.retain(|old| old.plugin != plugin);
+        tabs.extend(tab);
+        self.set_plugin_tabs(tabs, cx);
+    }
+
+    /// Leaves a community plugin's tab that is not there for Community
+    /// plugins, with whatever was open on it.
+    fn settle_tab(&mut self) {
+        if let Tab::Community(id) = self.tab {
+            if self.plugin_tab(id).is_none() {
+                self.tab = Tab::CommunityPlugins;
+                self.plugin_editing = None;
+                if self.editing.is_some_and(|field| field.same(&PLUGIN_FIELD)) {
+                    self.editing = None;
+                }
+            }
+        }
+    }
+
+    fn plugin_tab(&self, plugin: &str) -> Option<&PluginTab> {
+        self.plugin_tabs.iter().find(|tab| tab.plugin == plugin)
+    }
+
+    /// The name on a tab and over its rows: a community plugin's is its
+    /// manifest's.
+    fn tab_title(&self, tab: Tab) -> SharedString {
+        match tab {
+            Tab::Community(id) => match self.plugin_tab(id) {
+                Some(tab) => tab.name.clone().into(),
+                None => id.into(),
+            },
+            tab => tab.name().into(),
+        }
+    }
+
     fn ribbon_lists(&self) -> (Vec<crate::ribbon::Item>, Vec<crate::ribbon::Item>) {
         let state = self.state.as_ref();
         crate::ribbon::page(self.ribbon_hidden.as_ref(), |plugin| {
             state.is_some_and(|s| plugin_enabled(s, plugin))
         })
+    }
+
+    /// The buttons on the ribbon in the order the page draws them: the
+    /// layout's, and while a handle is held the order letting go would
+    /// leave. Obsidian 1.15.1 moved the rows under the pointer as it went,
+    /// the held row an empty place among them (`drag-ghost-hidden`), its
+    /// name under the pointer (`drag-reorder-ghost`)
+    /// (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s03` `midDrag`).
+    fn shown_ribbon(&self) -> Vec<crate::ribbon::Item> {
+        let on = self.ribbon_lists().0;
+        match self.ribbon_drag {
+            Some((plugin, index)) => {
+                let rows: Vec<(String, crate::ribbon::Item)> =
+                    on.into_iter().map(|i| (i.plugin.to_string(), i)).collect();
+                pin_shuffled(&rows, plugin, index)
+                    .into_iter()
+                    .map(|(_, i)| i)
+                    .collect()
+            }
+            None => on,
+        }
+    }
+
+    /// The held ribbon handle let go: the button takes the place of the row
+    /// it was over. The page takes the new order at once, and the workspace
+    /// writes it ([`SettingsEvent::RibbonMove`]) and hands the map back.
+    fn drop_ribbon(&mut self, cx: &mut Context<Self>) {
+        let Some((plugin, _)) = self.ribbon_drag else {
+            return;
+        };
+        let shown = self.shown_ribbon();
+        self.ribbon_drag = None;
+        let Some(at) = shown.iter().position(|i| i.plugin == plugin) else {
+            cx.notify();
+            return;
+        };
+        let before = shown.get(at + 1).map(|i| i.plugin);
+        let (Some(item), on) = (crate::ribbon::by_plugin(plugin), self.ribbon_lists().0) else {
+            return;
+        };
+        let mut layout = json!({
+            "left-ribbon": { "hiddenItems": self.ribbon_hidden.clone().unwrap_or_default() }
+        });
+        let moved = crate::ribbon::move_before(
+            &mut layout,
+            item,
+            before.and_then(crate::ribbon::by_plugin),
+            &on,
+        );
+        if moved {
+            self.ribbon_hidden = crate::ribbon::hidden_items(Some(&layout)).cloned();
+            cx.emit(SettingsEvent::RibbonMove { plugin, before });
+        }
+        cx.notify();
     }
 
     /// Re-reads `themes/` and `snippets/`, which the CSS snippets page's
@@ -2880,12 +3699,38 @@ impl SettingsView {
         self.font_scroll = UniformListScrollHandle::new();
         self.adding_exclusion = false;
         self.page = Some(page);
+        // Opened from the keyboard, the page's back chevron has it next.
+        if self.kb.is_some() {
+            self.kb = Some(Stop::Back);
+        }
         self.focus_tab(window, cx);
         cx.notify();
     }
 
-    /// Back out of a page to the tab's own rows.
+    /// Back out of a page to the tab's own rows. With the keyboard in use,
+    /// it goes back to the row that opened the page.
     fn close_page(&mut self, cx: &mut Context<Self>) {
+        if let (Some(page), Some(_)) = (self.page.take(), &self.kb) {
+            let items = self.items(self.tab);
+            self.kb = items
+                .iter()
+                .zip(rows_called_the_same(&items))
+                .find_map(|(item, nth)| {
+                    let part = if item.page == Some(page) {
+                        Part::Main
+                    } else if item.cog == Some(page) {
+                        Part::Cog
+                    } else {
+                        return None;
+                    };
+                    Some(Stop::Row {
+                        name: item.name.clone(),
+                        nth,
+                        part,
+                    })
+                })
+                .or(Some(Stop::Nav));
+        }
         self.page = None;
         cx.notify();
     }
@@ -2895,17 +3740,34 @@ impl SettingsView {
         if let Some(tab) = tab {
             self.tab = tab;
         }
+        self.settle_tab();
         // The view outlives the modal, so a dropdown or a text field left
         // open by the last session would come back expanded. Every way out
         // of the modal commits the field first, so there is nothing to write
         // here, only state to drop.
         self.menu = None;
         self.editing = None;
+        self.plugin_editing = None;
         self.capturing = None;
         // A page left open by the last session would come back instead of
         // the tab it belongs to.
         self.page = None;
         self.adding_exclusion = false;
+        self.adding_pin = false;
+        // Nor a question the last session was closed over: it would be up
+        // with nothing holding the keyboard, about how things were then.
+        self.confirming = false;
+        #[cfg(feature = "plugins")]
+        {
+            self.asked_restricted = None;
+            if let Some(state) = &self.state {
+                state.refresh_installed();
+            }
+        }
+        self.kb = None;
+        self.menu_at = None;
+        self.pin_drag = None;
+        self.ribbon_drag = None;
         // A filter typed last time would otherwise be what the next thing
         // typed appends to.
         self.hotkey_search
@@ -2946,20 +3808,47 @@ impl SettingsView {
             }
             _ => Value::Null,
         };
-        // The ribbon page: its two lists by name.
+        // The ribbon page: its two lists by name, as drawn, and a held handle.
         let ribbon_page = if self.page == Some(Page::RibbonMenu) {
-            let (on, other) = self.ribbon_lists();
+            let (on, other) = (self.shown_ribbon(), self.ribbon_lists().1);
             let names = |v: &[crate::ribbon::Item]| v.iter().map(|i| i.label).collect::<Vec<_>>();
-            json!({ "ribbon": names(&on), "other": names(&other) })
+            json!({
+                "ribbon": names(&on),
+                "other": names(&other),
+                "dragging": self.ribbon_drag.map(|(plugin, over)| json!({ "plugin": plugin, "over": over })),
+            })
+        } else {
+            Value::Null
+        };
+        // The Command palette tab: the pinned rows with their ids, what the
+        // keyboard is on, and the "Add a command..." suggester while it is up.
+        let pins = if self.tab == PINS_TAB && self.page.is_none() {
+            let listed = self.shown_pin_rows();
+            json!({
+                "icons": listed.iter().map(|(id, _)| self.pin_icon(id)).collect::<Vec<_>>(),
+                "dragging": self.pin_drag.as_ref().map(|(id, index)| json!({ "id": id, "over": index })),
+                "rows": listed.iter().map(|(_, name)| name.as_ref()).collect::<Vec<_>>(),
+                "ids": listed.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
+                "focus": match &self.pin_focus() {
+                    None => Value::Null,
+                    Some(PinFocus::Add) => json!("add"),
+                    Some(PinFocus::Row(id)) => json!(format!("row {id}")),
+                    Some(PinFocus::Delete(id)) => json!(format!("delete {id}")),
+                },
+                "adding": self.adding_pin.then(|| self.pin_chooser.read(cx).describe(rows, cx)),
+            })
         } else {
             Value::Null
         };
         json!({
             "tab": self.tab.id(),
+            "keyboard": self.kb.as_ref().map(|stop| self.describe_stop(stop)),
             "page": self.page.map(Page::title),
             "font_page": font_page,
             "ribbon_page": ribbon_page,
+            "pins": pins,
             "menu": self.menu,
+            "menu_at": self.menu.and(self.menu_at),
             "editing": self.editing.map(|field| field.key),
             "hotkey_search": self.hotkey_search.read(cx).text(),
             "capturing": self.capturing,
@@ -3032,7 +3921,14 @@ impl SettingsView {
     }
 
     fn focus_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tab == Tab::Hotkeys {
+        // The Hotkeys tab gives its filter the keyboard, unless the ring is
+        // on another of its stops, whose Space and Enter the filter would
+        // take for typing.
+        let ring_elsewhere = self
+            .kb
+            .as_ref()
+            .is_some_and(|stop| *stop != Stop::HotkeySearch);
+        if self.tab == Tab::Hotkeys && self.page.is_none() && !ring_elsewhere {
             window.focus(&self.hotkey_search.focus_handle(cx), cx);
         } else {
             window.focus(&self.focus_handle, cx);
@@ -3044,6 +3940,8 @@ impl SettingsView {
         // the user, so leaving the tab is one of the moments that writes.
         self.dismiss_open_controls(cx);
         self.tab = tab;
+        // A section chosen from the keyboard keeps it in the section list.
+        self.kb = self.kb.as_ref().map(|_| Stop::Nav);
         self.items_scroll.set_offset(point(px(0.), px(0.)));
         // A page belongs to the tab that opened it.
         self.page = None;
@@ -3052,6 +3950,14 @@ impl SettingsView {
     }
 
     fn close_action(&mut self, _: &Close, window: &mut Window, cx: &mut Context<Self>) {
+        // Escape in the "Add a command..." suggester closes that alone.
+        if self.adding_pin {
+            self.adding_pin = false;
+            self.kb = Some(Stop::Pin(PinFocus::Add));
+            self.focus_tab(window, cx);
+            cx.notify();
+            return;
+        }
         if self.adding_exclusion {
             self.close_exclusion_form(cx);
             self.focus_tab(window, cx);
@@ -3069,8 +3975,10 @@ impl SettingsView {
                 self.focus_tab(window, cx);
                 cx.notify();
             }
+            // The keyboard stays on the dropdown the list was open under.
             Escape::Popover => {
                 self.menu = None;
+                self.menu_at = None;
                 cx.notify();
             }
             Escape::Page => {
@@ -3099,7 +4007,437 @@ impl SettingsView {
                     .update(cx, |p, cx| p.open(clear_history_question(), window, cx));
                 cx.notify();
             }
+            #[cfg(feature = "plugins")]
+            ButtonAction::ExitRestrictedMode => {
+                let Some(state) = self.state.clone() else {
+                    return;
+                };
+                let asked = Asked::now(&state);
+                let question = exit_restricted_question(&asked, false);
+                self.confirming = true;
+                self.asked_restricted = Some(asked);
+                self.confirm
+                    .update(cx, |p, cx| p.open(question, window, cx));
+                cx.notify();
+            }
+            #[cfg(feature = "plugins")]
+            ButtonAction::RestrictedMode => {
+                if let Some(state) = &self.state {
+                    let root = state.root.clone();
+                    cx.emit(SettingsEvent::RestrictedMode { root, agreed: None });
+                }
+            }
         }
+    }
+
+    /// "Turn on community plugins", about `asked`. If the vault is no longer
+    /// that -- a sync brought another manifest, a component or an entry of
+    /// the list while the question was up -- it is asked again; else what
+    /// starts is what was read when it was asked.
+    #[cfg(feature = "plugins")]
+    fn agreed(&mut self, asked: Asked, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let now = Asked::now(&state);
+        if asked.same(&now) {
+            cx.emit(SettingsEvent::RestrictedMode {
+                root: asked.root,
+                agreed: Some(asked.enabled),
+            });
+            return;
+        }
+        let question = exit_restricted_question(&now, true);
+        self.confirming = true;
+        self.asked_restricted = Some(now);
+        self.confirm.update(cx, |p, cx| p.ask_instead(question, cx));
+    }
+
+    /// The switch was thrown and the page has its other rows: the keyboard,
+    /// if it was on the button that threw it, is on the one that throws it
+    /// back.
+    #[cfg(feature = "plugins")]
+    pub fn restricted_mode_changed(&mut self, cx: &mut Context<Self>) {
+        let restricted =
+            (self.state.as_ref()).is_some_and(|s| !s.restricted_mode().allows_plugins());
+        let (from, to) = if restricted {
+            (RESTRICTED_MODE_ROW, ALLOW_PLUGINS_ROW)
+        } else {
+            (ALLOW_PLUGINS_ROW, RESTRICTED_MODE_ROW)
+        };
+        if let Some(Stop::Row { name, .. }) = &mut self.kb {
+            if self.tab == Tab::CommunityPlugins && name.as_ref() == from {
+                *name = to.into();
+            }
+        }
+        cx.notify();
+    }
+
+    // ----- the Command palette tab's pinned commands --------------------------
+
+    /// The tab's rows: the pinned commands that are registered, id and name.
+    fn pin_rows(&self) -> Vec<(String, SharedString)> {
+        match self.state.as_ref() {
+            Some(state) => pinned_rows(&state.palette().pinned, &self.all_commands),
+            None => Vec::new(),
+        }
+    }
+
+    /// The rows in the order they are drawn: the file's, and while a handle
+    /// is held the order letting go would leave ([`pin_shuffled`]).
+    fn shown_pin_rows(&self) -> Vec<(String, SharedString)> {
+        let rows = self.pin_rows();
+        match &self.pin_drag {
+            Some((id, index)) => pin_shuffled(&rows, id, *index),
+            None => rows,
+        }
+    }
+
+    /// The bundled icon a pinned command's row draws
+    /// ([`crate::assets::command_icon`]).
+    fn pin_icon(&self, id: &str) -> Option<&'static str> {
+        let command = self.all_commands.iter().find(|c| c.id == id)?;
+        crate::assets::command_icon(command.icon)
+    }
+
+    /// The held handle let go, wherever the pointer was: its pin takes the
+    /// place of the row it was over.
+    fn drop_pin(&mut self, cx: &mut Context<Self>) {
+        let Some((id, index)) = self.pin_drag.take() else {
+            return;
+        };
+        let rows = self.pin_rows();
+        if let Some((onto, _)) = rows.get(index) {
+            let onto = onto.clone();
+            self.edit_pins(cx, |config| config.move_pin(&id, &onto));
+        }
+        cx.notify();
+    }
+
+    /// Reads `command-palette.json` as it stands, lets `edit` change the
+    /// pins, and asks the workspace to write it when `edit` says it did
+    /// ([`pin_edit`]). Obsidian wrote the file within a tenth of a second
+    /// of every add, Delete and drop (`s03`). A file that cannot be read is
+    /// left as it is and a notice says so.
+    fn edit_pins(
+        &mut self,
+        cx: &mut Context<Self>,
+        edit: impl FnOnce(&mut CommandPaletteConfig) -> bool,
+    ) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        match pin_edit(&state, edit) {
+            Ok(Some(change)) => cx.emit(SettingsEvent::Changed(Box::new(change))),
+            Ok(None) => {}
+            Err(message) => cx.emit(SettingsEvent::Report(message)),
+        }
+        cx.notify();
+    }
+
+    /// The heading's "+": the suggester over every command not pinned yet,
+    /// its field empty and focused.
+    fn open_pin_chooser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        self.dismiss_open_controls(cx);
+        let pinned = state.palette().pinned.clone();
+        let registry = cx.global::<Commands>().0.clone();
+        let rows = pin_candidates(registry.iter(), &pinned);
+        self.adding_pin = true;
+        self.pin_chooser.update(cx, |chooser, cx| {
+            chooser.open(
+                rows,
+                "Select a command...",
+                "No commands found.",
+                window,
+                cx,
+            )
+        });
+        cx.notify();
+    }
+
+    /// What the keyboard is on in the Command palette tab, if it is there.
+    fn pin_focus(&self) -> Option<PinFocus> {
+        match &self.kb {
+            Some(Stop::Pin(focus)) => Some(focus.clone()),
+            _ => None,
+        }
+    }
+
+    /// The keys of the Command palette tab but Tab, as Obsidian 1.15.1
+    /// answered them (`s06`, `s09`): on a row, Down and Up go to the next
+    /// row, Alt+Down and Alt+Up move the row itself and keep the keyboard
+    /// on it, and Enter goes to its Delete; Enter and Space press the "+"
+    /// or a Delete. Tab and Shift+Tab walk the "+", the rows and their
+    /// Deletes among the rest of [`Self::stops`]. Whether the key was one
+    /// of them.
+    fn pin_key(
+        &mut self,
+        focus: PinFocus,
+        key: &str,
+        m: &gpui::Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let plain = !m.control && !m.alt && !m.shift && !m.platform;
+        let alt_only = m.alt && !m.control && !m.shift && !m.platform;
+        let ids: Vec<String> = self.pin_rows().into_iter().map(|(id, _)| id).collect();
+        match (key, focus) {
+            (key @ ("down" | "up"), PinFocus::Row(id)) if plain || alt_only => {
+                let step = if key == "down" { 1 } else { -1 };
+                if let Some(other) = pin_neighbour(&ids, &id, step) {
+                    if alt_only {
+                        self.edit_pins(cx, |config| config.move_pin(&id, &other));
+                    } else {
+                        self.kb = Some(Stop::Pin(PinFocus::Row(other)));
+                    }
+                }
+            }
+            ("enter", PinFocus::Row(id)) if plain => {
+                self.kb = Some(Stop::Pin(PinFocus::Delete(id)));
+            }
+            ("enter" | "space", PinFocus::Delete(id)) if plain => {
+                // The row has gone; the ring waits on the "+".
+                self.kb = Some(Stop::Pin(PinFocus::Add));
+                self.edit_pins(cx, |config| config.unpin(&id));
+            }
+            ("enter" | "space", PinFocus::Add) if plain => {
+                self.open_pin_chooser(window, cx);
+            }
+            _ => return false,
+        }
+        cx.notify();
+        true
+    }
+
+    /// The Command palette tab as Obsidian 1.15.1 draws it
+    /// (`2026-12-25-command-palette-pins.json`): the heading "Pinned
+    /// commands" with a `lucide-plus` "Add a command..." at its end, then a
+    /// row per pinned command with a `lucide-x` "Delete" and a `lucide-menu`
+    /// "Drag to rearrange" handle, or "No commands found.". Each row starts
+    /// with its command's icon ([`crate::assets::command_icon`]). While a
+    /// handle is held the rows are drawn in the order letting go would
+    /// leave, the held row an empty place among them and the command's name
+    /// under the pointer; let go anywhere, the pin takes the place of the
+    /// row the pointer is level with, the first from above the rows and the
+    /// last from below ([`pin_drop_index`]).
+    fn render_pins(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let t = &theme.tokens;
+        // The button came up, over the rows or anywhere else in the window:
+        // the drag is over and nothing else says so. The rows stay in the
+        // order shown until the move is written.
+        if self.pin_drag.is_some() && !cx.has_active_drag() {
+            let this = cx.entity().downgrade();
+            cx.defer(move |cx| {
+                let _ = this.update(cx, |this, cx| this.drop_pin(cx));
+            });
+        }
+        let held = self
+            .pin_drag
+            .as_ref()
+            .filter(|_| cx.has_active_drag())
+            .map(|(id, _)| id.clone());
+        let rows = self.shown_pin_rows();
+        let count = rows.len();
+        let focus = self.pin_focus();
+        let hover = t.background_modifier_hover;
+        let ring = t.interactive_accent;
+        let control = |id: SharedString, icon: &'static str, label: &'static str, focused: bool| {
+            div()
+                .id(id)
+                .a11y_button(label)
+                .a11y_keyboard(focused)
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .justify_center()
+                .size(px(26.))
+                .rounded_sm()
+                .border_1()
+                .border_color(if focused {
+                    ring
+                } else {
+                    gpui::transparent_black()
+                })
+                .hover(move |s| s.bg(hover))
+                .tooltip(crate::canvas::menu::tooltip(label))
+                .child(crate::assets::icon(icon, 16., t.icon_color))
+        };
+        let add = control(
+            "settings-pins-add".into(),
+            "plus",
+            "Add a command...",
+            focus == Some(PinFocus::Add),
+        )
+        .cursor_pointer()
+        .on_click(cx.listener(|this, _, window, cx| {
+            cx.stop_propagation();
+            if this.click_dismissed_a_popover(cx) {
+                return;
+            }
+            this.open_pin_chooser(window, cx);
+        }));
+        let heading = div()
+            .id("settings-pins-heading")
+            .a11y_heading("Pinned commands", 2)
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .pt_5()
+            .pb_1()
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(t.text_normal)
+                    .child("Pinned commands"),
+            )
+            .child(add);
+        let mut list = div()
+            .id("settings-pins")
+            .overflow_y_scroll()
+            .track_scroll(&self.items_scroll)
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(heading);
+        if rows.is_empty() {
+            // `.setting-item.mod-empty-state`.
+            list = list.child(
+                div()
+                    .py(px(10.))
+                    .border_t_1()
+                    .border_color(t.background_modifier_border)
+                    .text_size(px(14.))
+                    .text_color(t.text_normal)
+                    .child("No commands found."),
+            );
+        }
+        // The rows alone, so that their box is what a held handle is
+        // measured against.
+        let mut pins = div()
+            .id("settings-pin-rows")
+            .a11y_list(count)
+            .flex()
+            .flex_col()
+            .on_drag_move(
+                cx.listener(move |this, event: &DragMoveEvent<PinMove>, _, cx| {
+                    let over = pin_drop_index(
+                        f32::from(event.event.position.y),
+                        f32::from(event.bounds.top()),
+                        f32::from(event.bounds.size.height),
+                        count,
+                    );
+                    let next = Some((event.drag(cx).id.clone(), over));
+                    if this.pin_drag != next {
+                        this.pin_drag = next;
+                        cx.notify();
+                    }
+                }),
+            );
+        for (ix, (id, name)) in rows.iter().enumerate() {
+            let is_held = held.as_deref() == Some(id.as_str());
+            let icon = self.pin_icon(id);
+            let row_focused = focus == Some(PinFocus::Row(id.clone()));
+            let delete_focused = focus == Some(PinFocus::Delete(id.clone()));
+            let drag = PinMove {
+                id: id.clone(),
+                name: name.clone(),
+            };
+            let (click_id, delete_id) = (id.clone(), id.clone());
+            let delete = control(
+                SharedString::from(format!("settings-pin-delete-{ix}")),
+                "x",
+                "Delete",
+                delete_focused,
+            )
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                if this.click_dismissed_a_popover(cx) {
+                    return;
+                }
+                let id = delete_id.clone();
+                this.kb = None;
+                this.edit_pins(cx, |config| config.unpin(&id));
+            }));
+            let handle = control(
+                SharedString::from(format!("settings-pin-drag-{ix}")),
+                "menu",
+                "Drag to rearrange",
+                false,
+            )
+            .cursor_grab()
+            .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone()));
+            pins = pins.child(
+                div()
+                    .id(("settings-pin", ix))
+                    .a11y_list_item(name.clone(), (ix + 1, count))
+                    .a11y_keyboard(row_focused)
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap_4()
+                    .py(px(6.))
+                    .px(px(4.))
+                    .border_1()
+                    .border_color(if row_focused {
+                        ring
+                    } else {
+                        gpui::transparent_black()
+                    })
+                    .rounded_sm()
+                    // The held row is an empty place among the others
+                    // (`drag-ghost-hidden`): its name is under the pointer.
+                    .when(is_held, |d| d.invisible())
+                    // A click on the row gives it the keyboard, as a click
+                    // on Obsidian's `tabindex="-1"` row does.
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                        if this.click_dismissed_a_popover(cx) {
+                            return;
+                        }
+                        this.kb = Some(Stop::Pin(PinFocus::Row(click_id.clone())));
+                        this.focus_tab(window, cx);
+                        cx.notify();
+                    }))
+                    // `.setting-item-icon`: a 16 px box before the name,
+                    // empty for an icon the app does not bundle.
+                    .child(
+                        div()
+                            .size(px(16.))
+                            .flex_shrink_0()
+                            .when_some(icon, |d, icon| {
+                                d.child(crate::assets::icon(icon, 16., t.text_muted))
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(px(14.))
+                            .text_color(t.text_normal)
+                            .whitespace_nowrap()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .child(name.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap_1()
+                            .flex_shrink_0()
+                            .child(delete)
+                            .child(handle),
+                    ),
+            );
+        }
+        list.child(pins)
     }
 
     // ----- the file suggester ------------------------------------------------
@@ -3198,13 +4536,16 @@ impl SettingsView {
     /// The suggester's button (`combobox-button mod-file`): the stored path
     /// or the placeholder, `lucide-file-question` before a path no file
     /// has, a `lucide-x` while there is a value, `chevrons-up-down`; and
-    /// under it, while open, the "Search..." box over the rows.
+    /// under it, while open, the "Search..." box over the rows. `ring`: the
+    /// keyboard is on it.
+    #[allow(clippy::too_many_arguments)]
     fn render_file_field(
         &self,
         item: &Item,
         value: &SharedString,
         any: bool,
         missing: bool,
+        ring: bool,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
@@ -3215,6 +4556,18 @@ impl SettingsView {
         let empty = value.is_empty();
         let button = div()
             .id(SharedString::from(format!("settings-file-{}", field.key)))
+            .a11y_combo_box(ComboBox {
+                name: item.name.clone(),
+                description: item.desc.clone(),
+                value: value
+                    .strip_suffix(".md")
+                    .unwrap_or(value.as_ref())
+                    .to_string()
+                    .into(),
+                expanded: open,
+                disabled: false,
+            })
+            .map(|d| keyboard_ring(d, ring, !open, theme))
             .flex()
             .flex_row()
             .items_center()
@@ -3336,13 +4689,18 @@ impl SettingsView {
             )
             .when(count > 0, |d| {
                 d.child(
-                    uniform_list(
-                        "settings-file-rows",
-                        count,
-                        cx.processor(Self::render_file_rows),
-                    )
-                    .track_scroll(&self.file_scroll)
-                    .h(px(rows_height)),
+                    div()
+                        .id("settings-file-options")
+                        .a11y_list_box(count)
+                        .child(
+                            uniform_list(
+                                "settings-file-rows",
+                                count,
+                                cx.processor(Self::render_file_rows),
+                            )
+                            .track_scroll(&self.file_scroll)
+                            .h(px(rows_height)),
+                        ),
                 )
             });
         div()
@@ -3382,6 +4740,11 @@ impl SettingsView {
                 Some(
                     div()
                         .id(("settings-file-row", ix))
+                        .a11y_option(
+                            label.clone(),
+                            (ix + 1, pick.shown.len()),
+                            ix == pick.selected,
+                        )
                         .w_full()
                         .h(px(30.))
                         .px_2()
@@ -3399,7 +4762,7 @@ impl SettingsView {
                             gpui::StyledText::new(SharedString::from(label.clone()))
                                 .with_highlights(highlights),
                         )
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.pick_file(&path, cx)
                         })),
@@ -3423,12 +4786,22 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// The chord pressed while capturing, as the binding for that command.
+    /// A key pressed in the panel: the chord a ⊕ is waiting for, else the
+    /// keyboard's own keys ([`Self::keyboard`]).
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.capturing.clone() else {
+            if self.keyboard(event, window, cx) {
+                cx.stop_propagation();
+                cx.notify();
+            }
             return;
         };
         cx.stop_propagation();
+        // A key held down repeats: the repeat of the key that began the
+        // capture (Enter on "Customize this command") is no chord pressed.
+        if event.is_held {
+            return;
+        }
         let Some(hotkey) = hotkey_from_keystroke(&event.keystroke) else {
             return;
         };
@@ -3446,6 +4819,675 @@ impl SettingsView {
             },
             &id,
         );
+    }
+
+    // ----- the keyboard ------------------------------------------------------
+
+    /// The keys that move the ring and work what it is on, Obsidian's
+    /// where [[Specification#Settings]] says what Obsidian does and a
+    /// desktop's otherwise:
+    ///
+    /// - Tab and Shift+Tab go through [`Self::stops`], round from the last
+    ///   to the first, leaving an open field (written, as a click away
+    ///   writes it) or an open list (shut, nothing chosen) on the way;
+    /// - on the section list Up and Down show the section above or below,
+    ///   Home and End the first and the last;
+    /// - Space flips a toggle; Enter and Space press a button or a row that
+    ///   opens a page; Enter opens a field for typing;
+    /// - a slider takes Left and Down for a step down, Right and Up for a
+    ///   step up, Home and End for its ends;
+    /// - Enter, Space or Alt+Down open a dropdown, and with its list open
+    ///   Up, Down, Home and End move among the options, Enter, Space or
+    ///   Alt+Up choose the one the keyboard is on, and Escape (the `Close`
+    ///   action) shuts it and leaves the keyboard on the dropdown.
+    ///
+    /// Whether the key was one of them.
+    fn keyboard(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        // A suggester or a question over the panel has the keyboard.
+        if self.adding_pin || self.confirming || self.adding_exclusion {
+            return false;
+        }
+        let stroke = &event.keystroke;
+        let m = &stroke.modifiers;
+        // Ctrl and Cmd chords belong to the workspace and the fields.
+        if m.control || m.platform || m.function {
+            return false;
+        }
+        let key = stroke.key.as_str();
+        let plain = !m.alt && !m.shift;
+        // A held key repeats. Only moving repeats: Tab, an open list's
+        // arrows and a slider's (and the section list's). A repeated Enter
+        // or Space would press, toggle, delete or start a capture again and
+        // again. A field with the keyboard takes its own repeats.
+        if event.is_held && !held_key_repeats(key, m) {
+            return self.focus_handle.is_focused(window) && self.kb.is_some();
+        }
+        if key == "tab" && !m.alt {
+            let from = self.current_stop(window, cx);
+            if self.editing.is_some() {
+                self.commit_field(cx);
+            }
+            self.menu = None;
+            self.menu_at = None;
+            let stops = self.stops(cx);
+            self.kb = tab_stop(&stops, from.as_ref(), m.shift);
+            self.arrive(window, cx);
+            return true;
+        }
+        // An open dropdown's list.
+        if let Some((stop, menu)) = self.open_list() {
+            let count = self.menu_len(&menu);
+            let at = self
+                .menu_at
+                .filter(|at| *at < count)
+                .unwrap_or_else(|| self.menu_selected(&menu));
+            match key {
+                "up" if m.alt && !m.shift => self.choose(menu, at, window, cx),
+                "up" | "down" | "home" | "end" | "pageup" | "pagedown" if plain => {
+                    self.menu_at = Some(menu_move(at, count, key));
+                }
+                "enter" | "space" if plain => self.choose(menu, at, window, cx),
+                _ => return false,
+            }
+            self.kb = Some(stop);
+            return true;
+        }
+        // A field, a file suggester or the accent picker takes its own keys.
+        if self.editing.is_some() || self.menu.is_some() {
+            return false;
+        }
+        match self.kb.clone() {
+            Some(stop) => self.act(stop, key, m, window, cx),
+            None => false,
+        }
+    }
+
+    /// Where the keyboard is, counting an open field or list as being on
+    /// the control it belongs to, whether a click or a key opened it, and
+    /// the Hotkeys filter while it has the keyboard.
+    fn current_stop(&self, window: &Window, cx: &App) -> Option<Stop> {
+        if self.tab == Tab::Hotkeys
+            && self.page.is_none()
+            && self.hotkey_search.focus_handle(cx).is_focused(window)
+        {
+            return Some(Stop::HotkeySearch);
+        }
+        if self.menu.is_some() || self.editing.is_some() {
+            let items = self.shown_items(cx)?;
+            let open = items
+                .iter()
+                .zip(rows_called_the_same(&items))
+                .find(|(item, _)| self.is_open(item));
+            if let Some((item, nth)) = open {
+                return Some(Stop::Row {
+                    name: item.name.clone(),
+                    nth,
+                    part: Part::Main,
+                });
+            }
+        }
+        self.kb.clone()
+    }
+
+    /// Whether the row's control has its list or its field open.
+    fn is_open(&self, item: &Item) -> bool {
+        if let Some(cell) = &item.plugin {
+            let key = format!("{}-{}", cell.plugin, cell.id);
+            let listed =
+                self.menu == Some(PLUGIN_MENU) && self.plugin_open.as_deref() == Some(&key);
+            let typed = self.editing.is_some_and(|f| f.same(&PLUGIN_FIELD))
+                && self
+                    .plugin_editing
+                    .as_ref()
+                    .is_some_and(|(plugin, id, _)| *plugin == cell.plugin && *id == cell.id);
+            return listed || typed;
+        }
+        if let Some(menu) = self.menu {
+            let accent = matches!(item.control, Control::Color(_)) && menu == ACCENT_COLOR.key;
+            if accent
+                || item.typed.is_some_and(|t| t.key == menu)
+                || item.picker.as_ref().is_some_and(|p| p.key == menu)
+                || item.field.is_some_and(|f| f.key == menu)
+            {
+                return true;
+            }
+        }
+        self.editing
+            .is_some_and(|editing| item.field.is_some_and(|f| f.same(&editing)))
+    }
+
+    /// The rows of what is shown, when it is made of rows: a section's,
+    /// or the CSS snippets page's.
+    fn shown_items(&self, cx: &App) -> Option<Vec<Item>> {
+        match self.page {
+            Some(Page::CssSnippets) => {
+                let query = self.snippet_search.read(cx).text().to_string();
+                let state = self.state.as_ref()?;
+                Some(Self::snippet_items(state, &self.css, &query))
+            }
+            Some(_) => None,
+            None if self.tab == Tab::Hotkeys => None,
+            None if self.tab == PINS_TAB && self.state.is_some() => None,
+            None => Some(self.items(self.tab)),
+        }
+    }
+
+    /// The stops of what is shown, in Tab's order: the section showing in
+    /// the list at the left, then a page's back chevron, then what the
+    /// section or page holds, left to right and top to bottom.
+    fn stops(&self, cx: &App) -> Vec<Stop> {
+        let mut stops = vec![Stop::Nav];
+        if self.page.is_some() {
+            stops.push(Stop::Back);
+        }
+        if let Some(items) = self.shown_items(cx) {
+            for (item, nth) in items.iter().zip(rows_called_the_same(&items)) {
+                stops.extend(
+                    row_parts(item, self.app_icon.changed)
+                        .into_iter()
+                        .map(|part| Stop::Row {
+                            name: item.name.clone(),
+                            nth,
+                            part,
+                        }),
+                );
+            }
+        } else if self.page.is_none() && self.tab == Tab::Hotkeys {
+            stops.push(Stop::HotkeySearch);
+            stops.extend(HotkeyFilter::ALL.iter().map(|f| Stop::HotkeyChip(*f)));
+            for c in self
+                .hotkey_rows
+                .iter()
+                .filter_map(|ix| self.all_commands.get(*ix))
+            {
+                stops.extend((0..c.hotkeys.len()).map(|n| Stop::HotkeyDelete(c.id.clone(), n)));
+                if c.custom {
+                    stops.push(Stop::HotkeyRestore(c.id.clone()));
+                }
+                stops.push(Stop::HotkeyAdd(c.id.clone()));
+            }
+        } else if self.page.is_none() && self.tab == PINS_TAB {
+            let ids: Vec<String> = self.pin_rows().into_iter().map(|(id, _)| id).collect();
+            stops.extend(pin_stops(&ids).into_iter().map(Stop::Pin));
+        }
+        stops
+    }
+
+    /// The part of the row `name` (the `nth` of that title) the ring is
+    /// on, if it is on that row.
+    fn ring_on(&self, name: &str, nth: usize) -> Option<Part> {
+        match &self.kb {
+            Some(Stop::Row {
+                name: n,
+                nth: k,
+                part,
+            }) if n == name && *k == nth => Some(*part),
+            _ => None,
+        }
+    }
+
+    /// A stop as the control socket's state dump says it: what it is and,
+    /// for a row's control, the row's title.
+    fn describe_stop(&self, stop: &Stop) -> Value {
+        match stop {
+            Stop::Nav => json!({ "at": "section", "name": self.tab_title(self.tab).as_ref() }),
+            Stop::Back => json!({ "at": "back" }),
+            Stop::Row { name, nth, part } => json!({
+                "at": match part {
+                    Part::Folder => "folder",
+                    Part::Cog => "cog",
+                    Part::Gear => "options",
+                    Part::Restore => "restore",
+                    Part::Main => "control",
+                    Part::Relaunch => "relaunch",
+                },
+                "name": name.as_ref(),
+                "nth": nth,
+            }),
+            Stop::Pin(PinFocus::Add) => json!({ "at": "pin add" }),
+            Stop::Pin(PinFocus::Row(id)) => json!({ "at": "pin row", "id": id }),
+            Stop::Pin(PinFocus::Delete(id)) => json!({ "at": "pin delete", "id": id }),
+            Stop::HotkeySearch => json!({ "at": "hotkey filter" }),
+            Stop::HotkeyChip(filter) => json!({ "at": "hotkey chip", "name": filter.label() }),
+            Stop::HotkeyDelete(id, n) => json!({ "at": "hotkey delete", "id": id, "n": n }),
+            Stop::HotkeyRestore(id) => json!({ "at": "hotkey restore", "id": id }),
+            Stop::HotkeyAdd(id) => json!({ "at": "hotkey add", "id": id }),
+        }
+    }
+
+    /// Puts the ring on a stop that is shown when the one it is on has
+    /// gone: a Hotkeys stop's row filtered away (the filter has it then), a
+    /// pinned row deleted (the "+"), anything else (the section list).
+    /// Whether it moved.
+    fn settle_ring(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(stop) = self.kb.clone() else {
+            return false;
+        };
+        let Some(near) = ring_settled(&stop, &self.stops(cx)) else {
+            return false;
+        };
+        self.kb = Some(near);
+        self.arrive(window, cx);
+        cx.notify();
+        true
+    }
+
+    /// The ring has moved to a new stop: the keyboard goes to the filter
+    /// field for the Hotkeys filter and to the panel for every other stop,
+    /// and the stop is scrolled into sight.
+    fn arrive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kb == Some(Stop::HotkeySearch) {
+            window.focus(&self.hotkey_search.focus_handle(cx), cx);
+        } else {
+            window.focus(&self.focus_handle, cx);
+        }
+        match self.kb.clone() {
+            // The CSS snippets page's list has no scroll handle of its own,
+            // and is seldom longer than the panel.
+            Some(Stop::Row { name, nth, .. }) if self.page.is_none() => {
+                if let Some(items) = self.shown_items(cx) {
+                    let at = items
+                        .iter()
+                        .zip(rows_called_the_same(&items))
+                        .position(|(item, k)| item.name == name && k == nth);
+                    if let Some(at) = at {
+                        self.items_scroll.scroll_to_item(at);
+                    }
+                }
+            }
+            Some(Stop::HotkeyDelete(id, _) | Stop::HotkeyRestore(id) | Stop::HotkeyAdd(id)) => {
+                let at = self
+                    .hotkey_rows
+                    .iter()
+                    .position(|ix| self.all_commands.get(*ix).is_some_and(|c| c.id == id));
+                if let Some(at) = at {
+                    self.hotkey_scroll
+                        .scroll_to_item(at, ScrollStrategy::Center);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A key on the stop the ring is on. Whether it did something.
+    fn act(
+        &mut self,
+        stop: Stop,
+        key: &str,
+        m: &gpui::Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        // A stop that is no longer shown (a Hotkeys row the filter has
+        // taken away, a row an option hid) acts on nothing: the ring goes
+        // where it can be seen, and the key is spent.
+        if self.settle_ring(window, cx) {
+            return true;
+        }
+        let press = !m.alt && !m.shift && matches!(key, "enter" | "space");
+        match stop {
+            Stop::Nav => {
+                if m.alt || m.shift {
+                    return false;
+                }
+                let order = self.nav_order();
+                let Some(last) = order.len().checked_sub(1) else {
+                    return false;
+                };
+                let at = order.iter().position(|t| *t == self.tab).unwrap_or(0);
+                let to = match key {
+                    "up" => at.saturating_sub(1),
+                    "down" => (at + 1).min(last),
+                    "home" => 0,
+                    "end" => last,
+                    _ => return false,
+                };
+                if order[to] != self.tab {
+                    self.select_tab(order[to], window, cx);
+                }
+                self.kb = Some(Stop::Nav);
+                true
+            }
+            Stop::Back if press => {
+                self.dismiss_open_controls(cx);
+                self.close_page(cx);
+                self.focus_tab(window, cx);
+                true
+            }
+            Stop::Pin(focus) => self.pin_key(focus, key, m, window, cx),
+            Stop::HotkeyChip(filter) if press => {
+                self.hotkey_filter = filter;
+                self.refresh_hotkeys(cx);
+                true
+            }
+            Stop::HotkeyDelete(id, n) if press => {
+                let hotkey = (self.all_commands.iter())
+                    .find(|c| c.id == id)
+                    .and_then(|c| c.hotkeys.get(n).cloned());
+                if let Some(hotkey) = hotkey {
+                    self.remove_hotkey(&id, hotkey, cx);
+                }
+                self.kb = Some(Stop::HotkeyAdd(id));
+                true
+            }
+            Stop::HotkeyRestore(id) if press => {
+                self.restore_default_hotkeys(&id, cx);
+                self.kb = Some(Stop::HotkeyAdd(id));
+                true
+            }
+            Stop::HotkeyAdd(id) if press => {
+                self.start_capture(id, window, cx);
+                true
+            }
+            Stop::Row { name, nth, part } => {
+                let Some(items) = self.shown_items(cx) else {
+                    return false;
+                };
+                let found = items
+                    .iter()
+                    .zip(rows_called_the_same(&items))
+                    .find(|(item, k)| item.name == name && *k == nth)
+                    .map(|(item, _)| item.clone());
+                let Some(item) = found else {
+                    return false;
+                };
+                self.act_on_row(&item, &name, nth, part, key, m, window, cx)
+            }
+            _ => false,
+        }
+    }
+
+    /// A key on one control of a row. Whether it did something.
+    #[allow(clippy::too_many_arguments)]
+    fn act_on_row(
+        &mut self,
+        item: &Item,
+        name: &SharedString,
+        nth: usize,
+        part: Part,
+        key: &str,
+        m: &gpui::Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let plain = !m.alt && !m.shift;
+        let press = plain && matches!(key, "enter" | "space");
+        match part {
+            Part::Folder if press => {
+                if let Some(folder) = item.folder {
+                    self.open_css_folder(folder, cx);
+                }
+                true
+            }
+            Part::Cog if press => {
+                if let Some(page) = item.cog {
+                    self.open_page(page, window, cx);
+                }
+                true
+            }
+            Part::Gear if press => {
+                if let Some(tab) = item.gear {
+                    self.select_tab(tab, window, cx);
+                }
+                true
+            }
+            Part::Restore if press => {
+                match &item.control {
+                    Control::Slider(_) => {
+                        let now = self
+                            .state
+                            .as_ref()
+                            .zip(item.number)
+                            .map(|(s, n)| (n.read)(s));
+                        if let (Some(number), Some(now)) = (item.number, now) {
+                            match number.restore {
+                                Some(default) if default != now => {
+                                    self.set_number(number, default, window, cx)
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    Control::Color(_) => self.reset_accent(window, cx),
+                    Control::AppIcon(_) => {
+                        self.restore_app_icon(cx);
+                        // "Restore default" goes with the icon.
+                        self.kb = Some(Stop::Row {
+                            name: name.clone(),
+                            nth,
+                            part: Part::Main,
+                        });
+                    }
+                    _ => return false,
+                }
+                true
+            }
+            Part::Relaunch if press => {
+                self.relaunch(cx);
+                true
+            }
+            Part::Main => self.act_on_control(item, key, m, window, cx),
+            _ => false,
+        }
+    }
+
+    /// A key on a row's own control. Whether it did something.
+    fn act_on_control(
+        &mut self,
+        item: &Item,
+        key: &str,
+        m: &gpui::Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let plain = !m.alt && !m.shift;
+        let press = plain && matches!(key, "enter" | "space");
+        let space = plain && key == "space";
+        let enter = plain && key == "enter";
+        let alt_down = m.alt && !m.shift && key == "down";
+        let arrow = |key: &str| -> Option<isize> {
+            if !plain {
+                return None;
+            }
+            match key {
+                "left" | "down" => Some(-1),
+                "right" | "up" => Some(1),
+                "home" => Some(isize::MIN),
+                "end" => Some(isize::MAX),
+                _ => None,
+            }
+        };
+        if let Some(menu) = Self::menu_of(item) {
+            if press || alt_down {
+                self.open_menu_of(menu, cx);
+                return true;
+            }
+            return false;
+        }
+        if let Some(cell) = &item.plugin {
+            match &cell.control {
+                PluginControl::Toggle(on) if space => {
+                    self.change_plugin_setting(cell, PluginValue::Toggle(!on), window, cx)
+                }
+                PluginControl::Text { .. } if enter => self.edit_plugin_field(cell, window, cx),
+                PluginControl::Slider {
+                    min,
+                    max,
+                    step,
+                    value,
+                } => {
+                    let Some(by) = arrow(key) else {
+                        return false;
+                    };
+                    let cells = slider_cells(*min, *max, *step);
+                    if let Some(to) = slider_step(&cells, *value, by).filter(|to| to != value) {
+                        self.change_plugin_setting(cell, PluginValue::Slider(to), window, cx);
+                    }
+                }
+                PluginControl::Button { .. } if press => {
+                    self.change_plugin_setting(cell, PluginValue::Click, window, cx)
+                }
+                _ => return false,
+            }
+            return true;
+        }
+        match &item.control {
+            Control::Toggle(_) if space => {
+                if let Some(flag) = item.flag.clone() {
+                    self.toggle_flag(flag, window, cx);
+                }
+            }
+            Control::Text(_) if enter => {
+                if let Some(field) = item.field {
+                    self.edit_field(field, window, cx);
+                }
+            }
+            Control::Slider(_) => {
+                let (Some(number), Some(by)) = (item.number, arrow(key)) else {
+                    return false;
+                };
+                let Some(now) = self.state.as_ref().map(|s| (number.read)(s)) else {
+                    return false;
+                };
+                if let Some(to) = slider_step(&number.cells(), now, by).filter(|to| *to != now) {
+                    self.set_number(number, to, window, cx);
+                }
+            }
+            Control::Button(_) if press => {
+                if let Some(action) = item.button {
+                    self.press_button(action, window, cx);
+                }
+            }
+            Control::Color(_) if press => self.open_picker(window, cx),
+            Control::Navigable(_) if press => {
+                if let Some(page) = item.page {
+                    self.open_page(page, window, cx);
+                }
+            }
+            Control::AppIcon(_) if press => self.choose_app_icon(window, cx),
+            Control::File { any, .. } if press || alt_down => {
+                if let Some(field) = item.field {
+                    self.open_file_pick(field, *any, window, cx);
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The dropdown a row carries, if it acts.
+    fn menu_of(item: &Item) -> Option<MenuOf> {
+        if let Some(cell) = &item.plugin {
+            return match &cell.control {
+                PluginControl::Dropdown { .. } if !cell.disabled => {
+                    Some(MenuOf::Plugin(cell.clone()))
+                }
+                _ => None,
+            };
+        }
+        if !matches!(item.control, Control::Dropdown(_)) {
+            return None;
+        }
+        // The vault's options before a table's, as the row draws them.
+        if let Some(picker) = &item.picker {
+            return Some(MenuOf::Picker(picker.clone()));
+        }
+        item.typed.map(MenuOf::Typed)
+    }
+
+    /// The dropdown whose list is open and the stop it is, if any.
+    fn open_list(&self) -> Option<(Stop, MenuOf)> {
+        self.menu?;
+        // The CSS snippets page has no dropdowns; a section's rows do.
+        let items = match self.page {
+            None if self.tab != Tab::Hotkeys && self.tab != PINS_TAB => self.items(self.tab),
+            _ => return None,
+        };
+        items
+            .iter()
+            .zip(rows_called_the_same(&items))
+            .filter(|(item, _)| self.is_open(item))
+            .find_map(|(item, nth)| {
+                let menu = Self::menu_of(item)?;
+                let stop = Stop::Row {
+                    name: item.name.clone(),
+                    nth,
+                    part: Part::Main,
+                };
+                Some((stop, menu))
+            })
+    }
+
+    fn menu_len(&self, menu: &MenuOf) -> usize {
+        match menu {
+            MenuOf::Typed(typed) => typed.options.len(),
+            MenuOf::Picker(picker) => picker.options.len(),
+            MenuOf::Plugin(cell) => match &cell.control {
+                PluginControl::Dropdown { options, .. } => options.len(),
+                _ => 0,
+            },
+        }
+    }
+
+    /// The option a dropdown shows.
+    fn menu_selected(&self, menu: &MenuOf) -> usize {
+        match menu {
+            MenuOf::Typed(typed) => self.selected_of(*typed),
+            MenuOf::Picker(picker) => picker.selected,
+            MenuOf::Plugin(cell) => match &cell.control {
+                PluginControl::Dropdown { options, value } => {
+                    options.iter().position(|(v, _)| v == value).unwrap_or(0)
+                }
+                _ => 0,
+            },
+        }
+    }
+
+    /// Opens a dropdown's list from the keyboard, on the option it shows.
+    fn open_menu_of(&mut self, menu: MenuOf, cx: &mut Context<Self>) {
+        self.commit_field(cx);
+        self.menu_at = Some(self.menu_selected(&menu));
+        match menu {
+            MenuOf::Typed(typed) => self.menu = Some(typed.key),
+            MenuOf::Picker(picker) => self.menu = Some(picker.key),
+            MenuOf::Plugin(cell) => {
+                self.menu = Some(PLUGIN_MENU);
+                self.plugin_open = Some(format!("{}-{}", cell.plugin, cell.id));
+            }
+        }
+        cx.notify();
+    }
+
+    /// Option `ix` of a dropdown chosen, as a click on it chooses it; the
+    /// list shuts.
+    fn choose(&mut self, menu: MenuOf, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu_at = None;
+        match menu {
+            MenuOf::Typed(typed) => self.pick(typed, ix, window, cx),
+            MenuOf::Picker(picker) => match picker.options.get(ix) {
+                Some((_, value)) => self.pick_theme(&value.clone(), window, cx),
+                None => self.menu = None,
+            },
+            MenuOf::Plugin(cell) => {
+                let PluginControl::Dropdown { options, value } = &cell.control else {
+                    self.menu = None;
+                    return;
+                };
+                match options.get(ix) {
+                    Some((picks, _)) if picks != value => {
+                        let picks = picks.clone();
+                        self.change_plugin_setting(&cell, PluginValue::Dropdown(picks), window, cx)
+                    }
+                    _ => self.menu = None,
+                }
+            }
+        }
+        cx.notify();
     }
 
     /// Takes one binding off a command. A default binding taken off writes
@@ -3615,8 +5657,99 @@ impl SettingsView {
             Tab::Files => Self::files_items(state),
             Tab::Hotkeys => Vec::new(),
             Tab::CorePlugins => Self::core_plugin_items(state),
-            Tab::CommunityPlugins => Self::community_plugin_items(state),
+            Tab::CommunityPlugins => {
+                Self::with_gears(Self::community_plugin_items(state), &self.plugin_tabs)
+            }
             Tab::Plugin(id) => Self::plugin_items(state, &self.all_commands, id, self.local_pick),
+            Tab::Community(id) => match self.plugin_tab(id) {
+                Some(tab) => Self::plugin_tab_items(tab),
+                None => Vec::new(),
+            },
+        }
+    }
+
+    /// The Community plugins rows with the options gear on each plugin
+    /// that has a tab: Obsidian draws a `lucide-settings` clickable icon
+    /// before an enabled plugin's toggle, and it opens the plugin's tab.
+    fn with_gears(mut items: Vec<Item>, tabs: &[PluginTab]) -> Vec<Item> {
+        for item in &mut items {
+            if let Some(Flag::NativePlugin(id)) = &item.flag {
+                item.gear = tabs
+                    .iter()
+                    .find(|tab| tab.plugin == id)
+                    .map(|tab| Tab::Community(tab.plugin));
+            }
+        }
+        items
+    }
+
+    /// A community plugin's tab: the rows it described, each drawn as the
+    /// control of the same kind every other tab uses. Three rows are the
+    /// host's own: one saying a plugin without `pluginData` keeps nothing,
+    /// one in place of rows that could not be had, and one for a tab that
+    /// lists no rows.
+    fn plugin_tab_items(tab: &PluginTab) -> Vec<Item> {
+        let mut items = Vec::new();
+        if !tab.keeps_data {
+            items.push(item(
+                "Settings are not kept",
+                "This plugin's manifest does not ask to keep settings (pluginData), so a change here lasts only until the plugin is next started.",
+                Control::None,
+            ));
+        }
+        let rows = match &tab.rows {
+            Ok(rows) => rows,
+            Err(error) => {
+                items.push(item(
+                    "The settings could not be shown",
+                    &format!("{}: {error}.", tab.name),
+                    Control::None,
+                ));
+                return items;
+            }
+        };
+        if rows.is_empty() {
+            items.push(item(
+                "No settings",
+                &format!("{} lists no settings here.", tab.name),
+                Control::None,
+            ));
+        }
+        items.extend(
+            rows.iter()
+                .map(|row| Self::plugin_row_item(tab.plugin, row)),
+        );
+        items
+    }
+
+    fn plugin_row_item(plugin: &'static str, row: &PluginRow) -> Item {
+        if row.heading {
+            return heading(&row.name);
+        }
+        let control = match &row.control {
+            PluginControl::None => Control::None,
+            PluginControl::Toggle(on) => Control::Toggle(*on),
+            PluginControl::Text { value, .. } => Control::Text(value.clone().into()),
+            PluginControl::Dropdown { options, value } => {
+                Control::Dropdown(dropdown_label(options, value).to_string().into())
+            }
+            PluginControl::Slider { value, .. } => Control::Slider(shown_number(*value).into()),
+            PluginControl::Button { text, .. } => Control::Button(text.clone().into()),
+        };
+        let cell = (row.control != PluginControl::None).then(|| PluginCell {
+            plugin,
+            id: row.id.clone(),
+            control: row.control.clone(),
+            disabled: row.disabled,
+        });
+        // A text area's line breaks need a box of several lines, which
+        // Settings does not have: the value is shown and left alone.
+        let unedited =
+            matches!(&row.control, PluginControl::Text { value, .. } if value.contains('\n'));
+        Item {
+            plugin: cell,
+            honored: if unedited { Honored::No } else { Honored::Live },
+            ..item(&row.name, &row.desc, control)
         }
     }
 
@@ -4136,9 +6269,90 @@ impl SettingsView {
             .collect()
     }
 
+    /// The page in Restricted mode: Obsidian's row that ends it and nothing
+    /// of the plugins, which its page does not list then either. Its card
+    /// on how Obsidian reviews plugins is not Scoria's to claim.
+    #[cfg(feature = "plugins")]
+    fn restricted_items(state: &VaultState, why: Option<&str>) -> Vec<Item> {
+        let mut desc = String::from(
+            "Restricted mode is on: no community plugin runs in this vault on this machine. Plugins are programs other people wrote. We recommend backing up your data before enabling them.",
+        );
+        match state.enabled_here() {
+            0 => {}
+            1 => desc.push_str(" 1 plugin is enabled in this vault and is not running."),
+            n => desc.push_str(&format!(
+                " {n} plugins are enabled in this vault and are not running."
+            )),
+        }
+        if let Some(why) = why {
+            desc.push_str(&format!(
+                " It cannot be turned off yet: {}.",
+                crate::open_link::shown_start(why, 600)
+            ));
+        }
+        vec![button(
+            ALLOW_PLUGINS_ROW,
+            &desc,
+            "Exit Restricted mode",
+            ButtonAction::ExitRestrictedMode,
+        )]
+    }
+
     fn community_plugin_items(state: &VaultState) -> Vec<Item> {
-        let n = state.plugin_manifests.len();
+        #[cfg(feature = "plugins")]
+        match state.restricted_mode() {
+            Switch::Off(_) => {}
+            Switch::Unknown(why) => return Self::restricted_items(state, Some(&why)),
+            Switch::Unset | Switch::On => return Self::restricted_items(state, None),
+        }
+        Self::listed_plugin_items(state)
+    }
+
+    /// The page with community plugins on.
+    fn listed_plugin_items(state: &VaultState) -> Vec<Item> {
+        #[cfg(feature = "plugins")]
+        let scorias = Self::scoria_plugin_rows(state);
+        #[cfg(not(feature = "plugins"))]
+        let scorias = std::collections::BTreeMap::<String, Item>::new();
+        #[cfg(feature = "plugins")]
+        let started: std::collections::BTreeSet<String> = (state.installed().iter())
+            .filter(|(_, read)| read.is_ok())
+            .map(|(id, _)| id.clone())
+            .collect();
+        #[cfg(not(feature = "plugins"))]
+        let started = std::collections::BTreeSet::<String>::new();
+        // Obsidian's plugins: a manifest that names a Scoria plugin, or
+        // asks for what only one does, has its row among those, where it is
+        // told of as the host reads it.
+        let theirs = (state.plugin_manifests.iter())
+            .filter(|m| {
+                cfg!(not(feature = "plugins"))
+                    || !m.extra.contains_key("scoria") && !started.contains(&m.id)
+            })
+            .map(|m| {
+                let (title, description) =
+                    manifest_text(&m.name, &m.version, &m.author, &m.description);
+                let row = toggle(
+                    &title,
+                    &description,
+                    state.community_plugins().contains(&m.id),
+                    Flag::CommunityPlugin(m.id.clone()),
+                )
+                // Scoria runs no Obsidian plugins; the list is Obsidian's.
+                .not_yet();
+                (m.id.clone(), row)
+            });
+        let mut rows: Vec<(String, Item)> = theirs.chain(scorias).collect();
+        rows.sort_by(|a, b| a.0.cmp(&b.0));
+        let n = rows.len();
         let mut items = vec![
+            #[cfg(feature = "plugins")]
+            button(
+                RESTRICTED_MODE_ROW,
+                "Turn on Restricted mode to use the app without community plugins. The ones running in this vault stop at once, in every Scoria window that has it open.",
+                "Turn on",
+                ButtonAction::RestrictedMode,
+            ),
             item(
                 "Community plugins",
                 "Browse and install community plugins made by the community.",
@@ -4156,54 +6370,73 @@ impl SettingsView {
         ];
         if n > 0 {
             items.push(heading("Installed plugins"));
-            for m in &state.plugin_manifests {
-                let mut title = m.name.clone();
-                if !m.version.is_empty() {
-                    title.push_str(&format!(" v{}", m.version));
-                }
-                if !m.author.is_empty() {
-                    title.push_str(&format!(" By {}", m.author));
-                }
-                #[cfg(feature = "plugins")]
-                if let Some(permissions) = m
-                    .extra
-                    .get("scoria")
-                    .and_then(|value| {
-                        serde_json::from_value::<scoria_plugin::Permissions>(value.clone()).ok()
-                    })
-                    .filter(|p| p.api_version == 1)
-                {
-                    let grants = permissions.grants();
-                    let description = format!(
-                        "{} · Scoria WASM · May: {}",
-                        m.description,
-                        if grants.is_empty() {
-                            "post notices only".to_string()
-                        } else {
-                            grants.join(", ")
-                        }
-                    );
-                    items.push(toggle(
-                        &title,
-                        &description,
-                        state.native_plugins().contains(&m.id),
-                        Flag::NativePlugin(m.id.clone()),
-                    ));
-                    continue;
-                }
-                items.push(
-                    toggle(
-                        &title,
-                        &m.description,
-                        state.community_plugins().contains(&m.id),
-                        Flag::CommunityPlugin(m.id.clone()),
-                    )
-                    // Scoria runs no Obsidian plugins; the list is Obsidian's.
-                    .not_yet(),
-                );
+            items.extend(rows.into_iter().map(|(_, row)| row));
+        }
+        // An id Scoria's list enables with no plugin behind it: on, so the
+        // toggle that turns a plugin off is the one that drops it, and the
+        // list is written as any toggle writes it.
+        #[cfg(feature = "plugins")]
+        {
+            let gone = Self::missing_plugins(state);
+            if !gone.is_empty() {
+                items.push(heading("Missing plugins"));
+            }
+            for id in gone {
+                // The id is read from a file anything may have written.
+                items.push(toggle(
+                    &crate::open_link::shown_start(&id, MANIFEST_NAME_SHOWN),
+                    MISSING_PLUGIN,
+                    true,
+                    Flag::NativePlugin(id.clone()),
+                ));
             }
         }
         items
+    }
+
+    /// A row for each folder with a plugin of Scoria's in it, by the
+    /// folder's name: every plugin the host would load has one, and every
+    /// one Scoria's list enables, and what it says the plugin may do is
+    /// what the host reads.
+    #[cfg(feature = "plugins")]
+    fn scoria_plugin_rows(state: &VaultState) -> std::collections::BTreeMap<String, Item> {
+        let enabled: std::collections::HashSet<String> =
+            state.native_plugins().iter().cloned().collect();
+        (state.installed().iter())
+            .map(|(id, read)| {
+                let (title, description) = match read {
+                    Ok(m) => {
+                        let (title, description) =
+                            manifest_text(&m.name, &m.version, &m.author, &m.description);
+                        let may = granted(&m.permissions);
+                        (title, format!("{description} · Scoria WASM · May: {may}"))
+                    }
+                    Err(why) => (
+                        crate::open_link::shown_start(id, MANIFEST_NAME_SHOWN),
+                        format!(
+                            "Scoria WASM · This plugin cannot be read, so it will not start: {}",
+                            crate::open_link::shown_start(why, 200)
+                        ),
+                    ),
+                };
+                let flag = Flag::NativePlugin(id.clone());
+                let row = toggle(&title, &description, enabled.contains(id), flag);
+                (id.clone(), row)
+            })
+            .collect()
+    }
+
+    /// The ids Scoria's enabled list names that no plugin answers to: none
+    /// is on the disk now, in the list's order, each once.
+    #[cfg(feature = "plugins")]
+    fn missing_plugins(state: &VaultState) -> Vec<String> {
+        let mut gone: Vec<String> = Vec::new();
+        for id in state.native_plugins().iter() {
+            if !gone.contains(id) && scoria_plugin::is_gone(&state.vault(), id) {
+                gone.push(id.clone());
+            }
+        }
+        gone
     }
 
     fn plugin_items(
@@ -4318,19 +6551,18 @@ impl SettingsView {
                 }
                 items
             }
+            // The pinned commands, for the state dump: the tab itself is
+            // drawn by `render_pins`, with the "+", each row's Delete and
+            // its drag handle. A pin whose command is not registered has
+            // no row (Obsidian 1.15.1, `s08`).
             "command-palette" => {
-                let registry = commands;
+                let rows = pinned_rows(&state.palette().pinned, commands);
                 let mut items = vec![heading("Pinned commands")];
-                if state.palette.pinned.is_empty() {
+                if rows.is_empty() {
                     items.push(item("No commands found.", "", Control::None));
                 }
-                for id in &state.palette.pinned {
-                    let name = registry
-                        .iter()
-                        .find(|c| &c.id == id)
-                        .map(|c| c.name.clone())
-                        .unwrap_or_else(|| id.clone());
-                    items.push(item(&name, id, Control::None));
+                for (id, name) in &rows {
+                    items.push(item(name, id, Control::None));
                 }
                 items
             }
@@ -4619,6 +6851,8 @@ impl SettingsView {
         };
         let mut nav = div()
             .id("settings-nav")
+            .a11y_tab_list(self.nav_order().len())
+            .aria_orientation(gpui::Orientation::Vertical)
             .flex()
             .flex_col()
             // A short window clips the tabs below Core plugins, and the
@@ -4689,7 +6923,38 @@ impl SettingsView {
                 nav = nav.child(self.nav_item(Tab::Plugin(id), theme, cx));
             }
         }
+        // Obsidian lists each enabled community plugin that has a settings
+        // tab under its own heading, after the core plugins'.
+        if !self.plugin_tabs.is_empty() {
+            nav = nav.child(group_title("Community plugins", theme));
+            for tab in &self.plugin_tabs {
+                nav = nav.child(self.nav_item(Tab::Community(tab.plugin), theme, cx));
+            }
+        }
         nav
+    }
+
+    /// The sections the list at the left shows, in its order: what a
+    /// section says of its place among them.
+    fn nav_order(&self) -> Vec<Tab> {
+        let core = match &self.state {
+            Some(state) => nav_plugin_tabs(|id| {
+                CORE_PLUGINS.iter().find(|p| p.id == id).is_some_and(|p| {
+                    CorePlugins::is_enabled_or_default(state.core_plugins().as_ref(), p)
+                })
+            }),
+            None => Vec::new(),
+        };
+        Tab::OPTIONS
+            .iter()
+            .copied()
+            .chain(core.into_iter().map(Tab::Plugin))
+            .chain(
+                self.plugin_tabs
+                    .iter()
+                    .map(|tab| Tab::Community(tab.plugin)),
+            )
+            .collect()
     }
 
     fn nav_item(
@@ -4699,8 +6964,21 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let active = self.tab == tab;
+        let order = self.nav_order();
+        let at = order.iter().position(|t| *t == tab).unwrap_or(0);
+        // A community plugin may have the id a section or a core plugin has
+        // ("general" did it), and two tabs under one id would be one
+        // accessibility node, which gpui panics on in a debug build: its
+        // tab's id is told apart by a colon, which no plugin id can hold.
+        let id = match tab {
+            Tab::Community(id) => format!("settings-nav-community:{id}"),
+            tab => format!("settings-nav-{}", tab.id()),
+        };
+        let ringed = active && self.kb == Some(Stop::Nav);
         div()
-            .id(SharedString::from(format!("settings-nav-{}", tab.name())))
+            .id(SharedString::from(id))
+            .a11y_tab(self.tab_title(tab), (at + 1, order.len()), active)
+            .map(|d| keyboard_ring(d, ringed, true, theme))
             .mx_2()
             .px_2()
             .py(px(5.))
@@ -4713,65 +6991,52 @@ impl SettingsView {
             .text_color(theme.tokens.text_normal)
             .when(active, |d| d.bg(theme.tokens.background_modifier_hover))
             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
-            .on_click(cx.listener(move |this, _, window, cx| {
+            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                 if this.click_dismissed_a_popover(cx) {
                     return;
                 }
                 this.select_tab(tab, window, cx)
             }))
-            .child(tab.name())
+            .child(self.tab_title(tab))
     }
 
+    /// A row's control; `ring` is the part of the row the keyboard is
+    /// on, if it is on this row.
     fn render_control(
         &self,
         item: &Item,
+        ring: Option<Part>,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
+        let main = ring == Some(Part::Main);
+        let restore_ring = ring == Some(Part::Restore);
+        if let Some(cell) = &item.plugin {
+            return self.render_plugin_control(item, cell, main, theme, cx);
+        }
         match &item.control {
             Control::None => div().into_any_element(),
             Control::Toggle(on) => {
-                let on = *on;
-                let toggle = div()
-                    .relative()
-                    .w(px(36.))
-                    .h(px(20.))
-                    .rounded_full()
-                    // `.checkbox-container`: `--background-modifier-border-hover`,
-                    // `--interactive-accent` while on (probe of 2026-11-02).
-                    .bg(if on {
-                        theme.tokens.interactive_accent
-                    } else {
-                        theme.tokens.background_modifier_border_hover
-                    })
-                    .border_1()
-                    .border_color(if on {
-                        theme.tokens.interactive_accent
-                    } else {
-                        theme.tokens.background_modifier_border_hover
-                    })
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(2.))
-                            .left(px(if on { 17. } else { 2. }))
-                            .size(px(14.))
-                            .rounded_full()
-                            .bg(theme.tokens.toggle_thumb_color),
-                    );
+                let toggle = toggle_face(*on, theme);
                 let Some(flag) = item.flag.clone() else {
-                    return toggle.into_any_element();
+                    return toggle
+                        .id(SharedString::from(format!("settings-toggle-{}", item.name)))
+                        .a11y_switch(item.name.clone(), item.desc.clone(), *on)
+                        .a11y_disabled(true)
+                        .into_any_element();
                 };
                 div()
                     .id(SharedString::from(format!("settings-toggle-{}", item.name)))
+                    .a11y_switch(item.name.clone(), item.desc.clone(), *on)
                     .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         if this.click_dismissed_a_popover(cx) {
                             return;
                         }
                         this.toggle_flag(flag.clone(), window, cx)
                     }))
                     .child(toggle)
+                    .map(|d| keyboard_ring_pill(d, main, theme))
                     .into_any_element()
             }
             // A dropdown whose options are the vault's: the same control
@@ -4796,13 +7061,21 @@ impl SettingsView {
                     .child(div().text_color(theme.tokens.text_muted).child("▾"));
                 let open = self.menu == Some(pick.key);
                 let selected = pick.selected;
+                let lit = self.menu_at.filter(|_| open).unwrap_or(selected);
                 div()
                     .relative()
                     .child(
                         div()
                             .id(SharedString::from(format!("settings-menu-{}", pick.key)))
+                            .a11y_combo_box(ComboBox {
+                                name: item.name.clone(),
+                                description: item.desc.clone(),
+                                value: value.clone(),
+                                expanded: open,
+                                disabled: false,
+                            })
                             .cursor_pointer()
-                            .on_click(cx.listener({
+                            .a11y_on_click(cx.listener({
                                 let key = pick.key;
                                 move |this, _, _, cx| {
                                     cx.stop_propagation();
@@ -4814,11 +7087,14 @@ impl SettingsView {
                                     cx.notify();
                                 }
                             }))
-                            .child(shown),
+                            .child(shown)
+                            .map(|d| keyboard_ring(d, main, true, theme)),
                     )
                     .when(open, |d| {
                         d.child(deferred(
                             div()
+                                .id(SharedString::from(format!("settings-options-{}", pick.key)))
+                                .a11y_list_box(pick.options.len())
                                 .absolute()
                                 .top(px(26.))
                                 .right(px(0.))
@@ -4839,20 +7115,27 @@ impl SettingsView {
                                                 "settings-option-{}-{ix}",
                                                 pick.key
                                             )))
+                                            .a11y_option(
+                                                label.clone(),
+                                                (ix + 1, pick.options.len()),
+                                                ix == selected,
+                                            )
                                             .px_3()
                                             .py_1()
                                             .text_size(px(12.))
                                             .cursor_pointer()
-                                            .when(ix == selected, |d| {
+                                            .when(ix == lit, |d| {
                                                 d.bg(theme.tokens.background_modifier_hover)
                                             })
                                             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                                             .text_color(theme.tokens.text_normal)
                                             .child(label.clone())
-                                            .on_click(cx.listener(move |this, _, window, cx| {
-                                                cx.stop_propagation();
-                                                this.pick_theme(&value, window, cx)
-                                            }))
+                                            .a11y_on_click(cx.listener(
+                                                move |this, _, window, cx| {
+                                                    cx.stop_propagation();
+                                                    this.pick_theme(&value, window, cx)
+                                                },
+                                            ))
                                     },
                                 )),
                         ))
@@ -4900,6 +7183,7 @@ impl SettingsView {
                         .zip(self.editing)
                         .is_some_and(|(a, b)| a.same(&b)) =>
             {
+                self.name_open_field(item, cx);
                 div()
                     .id("settings-accent-open")
                     .min_w(px(160.))
@@ -4927,6 +7211,10 @@ impl SettingsView {
                     .child(
                         div()
                             .id("settings-accent-reset")
+                            .a11y_button("Restore default")
+                            .a11y_described(item.name.clone())
+                            .a11y_disabled(at_default)
+                            .map(|d| keyboard_ring(d, restore_ring, true, theme))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -4946,7 +7234,7 @@ impl SettingsView {
                                 16.,
                                 theme.tokens.icon_color,
                             ))
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
@@ -4957,13 +7245,15 @@ impl SettingsView {
                     .child(
                         div()
                             .id("settings-accent-swatch")
+                            .a11y_color_well(item.name.clone(), item.desc.clone(), stored.clone())
+                            .map(|d| keyboard_ring(d, main && !open, true, theme))
                             .size(px(22.))
                             .rounded_full()
                             .bg(swatch)
                             .border_1()
                             .border_color(theme.tokens.background_modifier_border)
                             .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
@@ -4992,17 +7282,36 @@ impl SettingsView {
                     .child(value.clone())
                     .child(div().text_color(theme.tokens.text_muted).child("▾"));
                 let Some(typed) = item.typed else {
-                    return shown.into_any_element();
+                    // A dropdown Scoria draws and does not act on yet: in
+                    // the tree as on screen, and unavailable.
+                    return shown
+                        .id(SharedString::from(format!("settings-menu-{}", item.name)))
+                        .a11y_combo_box(ComboBox {
+                            name: item.name.clone(),
+                            description: item.desc.clone(),
+                            value: value.clone(),
+                            expanded: false,
+                            disabled: true,
+                        })
+                        .into_any_element();
                 };
                 let selected = self.selected_of(typed);
                 let open = self.menu == Some(typed.key);
+                let lit = self.menu_at.filter(|_| open).unwrap_or(selected);
                 div()
                     .relative()
                     .child(
                         div()
                             .id(SharedString::from(format!("settings-menu-{}", typed.key)))
+                            .a11y_combo_box(ComboBox {
+                                name: item.name.clone(),
+                                description: item.desc.clone(),
+                                value: value.clone(),
+                                expanded: open,
+                                disabled: false,
+                            })
                             .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, _, cx| {
                                 // The root closes whatever is open on any
                                 // click; this one has to survive it, or the
                                 // menu would shut again as the click bubbles.
@@ -5018,13 +7327,19 @@ impl SettingsView {
                                 this.menu = Some(typed.key);
                                 cx.notify();
                             }))
-                            .child(shown),
+                            .child(shown)
+                            .map(|d| keyboard_ring(d, main, true, theme)),
                     )
                     .when(open, |d| {
                         // Deferred, or the rows after this one paint over
                         // the options: a later sibling wins otherwise.
                         d.child(deferred(
                             div()
+                                .id(SharedString::from(format!(
+                                    "settings-options-{}",
+                                    typed.key
+                                )))
+                                .a11y_list_box(typed.options.len())
                                 .absolute()
                                 .top(px(26.))
                                 .right(px(0.))
@@ -5043,17 +7358,22 @@ impl SettingsView {
                                             "settings-option-{}-{ix}",
                                             typed.key
                                         )))
+                                        .a11y_option(
+                                            typed.option_label(ix),
+                                            (ix + 1, typed.options.len()),
+                                            ix == selected,
+                                        )
                                         .px_3()
                                         .py_1()
                                         .text_size(px(12.))
                                         .cursor_pointer()
-                                        .when(ix == selected, |d| {
+                                        .when(ix == lit, |d| {
                                             d.bg(theme.tokens.background_modifier_hover)
                                         })
                                         .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                                         .text_color(theme.tokens.text_normal)
                                         .child(SharedString::from(typed.option_label(ix)))
-                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                        .a11y_on_click(cx.listener(move |this, _, window, cx| {
                                             cx.stop_propagation();
                                             this.pick(typed, ix, window, cx)
                                         }))
@@ -5068,6 +7388,7 @@ impl SettingsView {
                     .zip(self.editing)
                     .is_some_and(|(a, b)| a.same(&b)) =>
             {
+                self.name_open_field(item, cx);
                 div()
                     .id("settings-field-open")
                     .min_w(px(220.))
@@ -5082,6 +7403,13 @@ impl SettingsView {
                 let field = item.field.expect("checked above");
                 div()
                     .id(SharedString::from(format!("settings-field-{}", field.key)))
+                    .a11y_field_face(
+                        item.name.clone(),
+                        item.desc.clone(),
+                        value.clone(),
+                        field.placeholder,
+                    )
+                    .map(|d| keyboard_ring(d, main, true, theme))
                     .min_w(px(160.))
                     .max_w(px(320.))
                     .px_2()
@@ -5107,7 +7435,7 @@ impl SettingsView {
                     } else {
                         value.clone()
                     })
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         // Without this the click would bubble to the root and
                         // be read as a click away from the field it just
                         // opened, closing it again on the same frame.
@@ -5120,6 +7448,9 @@ impl SettingsView {
                     .into_any_element()
             }
             Control::Text(value) => div()
+                .id(SharedString::from(format!("settings-field-{}", item.name)))
+                .a11y_field_face(item.name.clone(), item.desc.clone(), value.clone(), "")
+                .a11y_disabled(true)
                 .min_w(px(160.))
                 .max_w(px(320.))
                 .px_2()
@@ -5180,6 +7511,10 @@ impl SettingsView {
                             "settings-restore-{}",
                             number.key
                         )))
+                        .a11y_button("Restore default")
+                        .a11y_described(item.name.clone())
+                        .a11y_disabled(at_default)
+                        .map(|d| keyboard_ring(d, restore_ring, true, theme))
                         .flex()
                         .items_center()
                         .justify_center()
@@ -5199,7 +7534,7 @@ impl SettingsView {
                                 theme.tokens.icon_color
                             },
                         ))
-                        .on_click(cx.listener(move |this, _, window, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             if this.click_dismissed_a_popover(cx) || at_default {
                                 return;
@@ -5213,29 +7548,65 @@ impl SettingsView {
                     .items_center()
                     .gap_2()
                     .children(restore)
-                    .child(div().flex().flex_row().items_center().h(px(14.)).children(
-                        steps.into_iter().map(|step| {
-                            div()
-                                .id(SharedString::from(format!(
-                                    "settings-step-{}-{step}",
-                                    number.key
-                                )))
-                                .w(px(width))
-                                .h(px(4.))
-                                .cursor_pointer()
-                                .bg(if step <= now {
-                                    theme.tokens.slider_fill_background
-                                } else {
-                                    theme.tokens.slider_track_background
-                                })
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    if this.click_dismissed_a_popover(cx) {
-                                        return;
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "settings-slider-{}",
+                                number.key
+                            )))
+                            .a11y_slider(
+                                item.name.clone(),
+                                item.desc.clone(),
+                                Slider {
+                                    value: now as f64 / number.divisor as f64,
+                                    min: number.min as f64 / number.divisor as f64,
+                                    max: number.max as f64 / number.divisor as f64,
+                                    step: number.step as f64 / number.divisor as f64,
+                                    shown: value.clone(),
+                                },
+                                {
+                                    let view = cx.entity().downgrade();
+                                    move |value, window, cx| {
+                                        let unit = (value * number.divisor as f64).round() as i64;
+                                        view.update(cx, |this, cx| {
+                                            // A client's request is no
+                                            // press: an open list is shut
+                                            // here, as a press outside it
+                                            // shuts it, and the value set.
+                                            this.click_dismissed_a_popover(cx);
+                                            this.set_number(number, unit, window, cx)
+                                        })
+                                        .ok();
                                     }
-                                    this.set_number(number, step, window, cx)
-                                }))
-                        }),
-                    ))
+                                },
+                            )
+                            .map(|d| keyboard_ring(d, main, true, theme))
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .h(px(14.))
+                            .children(steps.into_iter().map(|step| {
+                                div()
+                                    .id(SharedString::from(format!(
+                                        "settings-step-{}-{step}",
+                                        number.key
+                                    )))
+                                    .w(px(width))
+                                    .h(px(4.))
+                                    .cursor_pointer()
+                                    .bg(if step <= now {
+                                        theme.tokens.slider_fill_background
+                                    } else {
+                                        theme.tokens.slider_track_background
+                                    })
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        if this.click_dismissed_a_popover(cx) {
+                                            return;
+                                        }
+                                        this.set_number(number, step, window, cx)
+                                    }))
+                            })),
+                    )
                     .child(
                         div()
                             .text_size(px(12.))
@@ -5257,13 +7628,19 @@ impl SettingsView {
                     .text_color(theme.tokens.text_normal)
                     .child(label.clone());
                 let Some(action) = item.button else {
-                    return shown.into_any_element();
+                    return shown
+                        .id(SharedString::from(format!("settings-button-{}", item.name)))
+                        .a11y_row_button(label.clone(), item.name.clone())
+                        .a11y_disabled(true)
+                        .into_any_element();
                 };
                 shown
                     .id(SharedString::from(format!("settings-button-{}", item.name)))
+                    .a11y_row_button(label.clone(), item.name.clone())
+                    .map(|d| keyboard_ring(d, main, true, theme))
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.tokens.interactive_hover))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         if this.click_dismissed_a_popover(cx) {
                             return;
@@ -5272,17 +7649,20 @@ impl SettingsView {
                     }))
                     .into_any_element()
             }
-            Control::Languages => self.render_languages(theme, cx),
+            Control::Languages => self.render_languages(item, theme, cx),
             Control::File {
                 value,
                 any,
                 missing,
-            } => self.render_file_field(item, value, *any, *missing, theme, cx),
+            } => self.render_file_field(item, value, *any, *missing, main, theme, cx),
             Control::AppIcon(name) => {
                 let chosen = !name.is_empty();
-                let button = |id: &'static str, label: &'static str, cta: bool| {
+                let button = |id: &'static str, label: &'static str, cta: bool, ringed: bool| {
                     div()
                         .id(id)
+                        .a11y_button(label)
+                        .a11y_described(item.name.clone())
+                        .map(|d| keyboard_ring(d, ringed, true, theme))
                         .px_3()
                         .py(px(3.))
                         .rounded_sm()
@@ -5316,6 +7696,9 @@ impl SettingsView {
                         d.child(
                             div()
                                 .id("settings-icon-reset")
+                                .a11y_button("Restore default")
+                                .a11y_described(item.name.clone())
+                                .map(|d| keyboard_ring(d, restore_ring, true, theme))
                                 .flex()
                                 .items_center()
                                 .justify_center()
@@ -5329,7 +7712,7 @@ impl SettingsView {
                                     16.,
                                     theme.tokens.icon_color,
                                 ))
-                                .on_click(cx.listener(|this, _, _, cx| {
+                                .a11y_on_click(cx.listener(|this, _, _, cx| {
                                     cx.stop_propagation();
                                     if this.click_dismissed_a_popover(cx) {
                                         return;
@@ -5339,23 +7722,31 @@ impl SettingsView {
                         )
                     })
                     .child(
-                        button("settings-icon-choose", "Choose", false).on_click(cx.listener(
-                            |this, _, window, cx| {
+                        button("settings-icon-choose", "Choose", false, main).a11y_on_click(
+                            cx.listener(|this, _, window, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
                                 }
                                 this.choose_app_icon(window, cx)
-                            },
-                        )),
+                            }),
+                        ),
                     )
                     .when(self.app_icon.changed, |d| {
-                        d.child(button("settings-icon-relaunch", "Relaunch", true).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.relaunch(cx)
-                            }),
-                        ))
+                        d.child(
+                            button(
+                                "settings-icon-relaunch",
+                                "Relaunch",
+                                true,
+                                ring == Some(Part::Relaunch),
+                            )
+                            .a11y_on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.relaunch(cx)
+                                },
+                            )),
+                        )
                     })
                     .into_any_element()
             }
@@ -5430,23 +7821,11 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// "Relaunch": a new Scoria on this vault, in a window of its own so it
-    /// does not hand itself back to this one, then this one quits.
+    /// "Relaunch": asked of the workspace, which has to agree to quit before
+    /// anything is started.
     fn relaunch(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
-        let spawned = std::env::current_exe().and_then(|exe| {
-            std::process::Command::new(exe)
-                .arg(&state.root)
-                .arg("--new-window")
-                .spawn()
-        });
-        match spawned {
-            Ok(_) => cx.quit(),
-            Err(err) => cx.emit(SettingsEvent::Report(format!(
-                "Scoria could not be relaunched: {err}"
-            ))),
+        if self.state.is_some() {
+            cx.emit(SettingsEvent::Relaunch);
         }
     }
 
@@ -5467,7 +7846,7 @@ impl SettingsView {
         };
         let accent = cx.global::<Theme>().tokens.interactive_accent;
         let stored = (ACCENT_COLOR.read)(&state);
-        self.picker = Some(AccentPicker::new(&stored, accent));
+        self.picker = Some(ColourPicker::new(&stored, accent));
         // The field closes any menu; the picker is the menu, so it is
         // named after the field is up.
         self.edit_field(ACCENT_COLOR, window, cx);
@@ -5482,7 +7861,7 @@ impl SettingsView {
             return;
         };
         if let Some(picker) = &mut self.picker {
-            picker.from = normalize_accent(&hex);
+            picker.from = normalize_hex(&hex);
         }
         self.field
             .update(cx, |input, cx| input.set_text(hex.clone(), cx));
@@ -5494,29 +7873,10 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// A press on the square or the bar: the colour moves to the point at
-    /// once and follows the mouse until it is let go.
-    fn picker_press(&mut self, part: PickerPart, at: Point<Pixels>, cx: &mut Context<Self>) {
-        if let Some(picker) = &mut self.picker {
-            picker.drag = Some(part);
-        }
-        self.picker_move(at, cx);
-    }
-
     fn picker_move(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let Some(picker) = &mut self.picker else {
-            return;
-        };
-        match picker.drag {
-            Some(PickerPart::Square) => {
-                let (s, v) = square_pick(picker.square, at);
-                picker.hsv.s = s;
-                picker.hsv.v = v;
-            }
-            Some(PickerPart::Bar) => picker.hsv.h = bar_pick(picker.bar, at),
-            None => return,
+        if self.picker.as_mut().is_some_and(|p| p.drag_to(at)) {
+            cx.notify();
         }
-        cx.notify();
     }
 
     /// Letting go is the write: one file per pick rather than one per
@@ -5556,113 +7916,13 @@ impl SettingsView {
             return div().into_any_element();
         };
         let hsv = picker.hsv;
-        let (w, h) = PICKER_SQUARE;
-        let view = cx.entity().clone();
-        let square_bounds = view.clone();
-        let bar_bounds = view;
-        let black = hsla(0., 0., 0., 1.);
-        let clear = hsla(0., 0., 0., 0.);
-        let white = hsla(0., 0., 1., 1.);
-        let ring = div()
-            .absolute()
-            .size(px(12.))
-            .rounded_full()
-            .border_2()
-            .border_color(white)
-            .shadow_sm()
-            .left(px(hsv.s * w - 6.))
-            .top(px((1. - hsv.v) * h - 6.));
-        let square = div()
-            .id("settings-accent-square")
-            .relative()
-            .w(px(w))
-            .h(px(h))
-            .rounded_sm()
-            .overflow_hidden()
-            .bg(linear_gradient(
-                90.,
-                linear_color_stop(white, 0.),
-                linear_color_stop(hsv.pure(), 1.),
-            ))
-            .cursor(gpui::CursorStyle::Crosshair)
-            .child(div().absolute().inset_0().bg(linear_gradient(
-                180.,
-                linear_color_stop(clear, 0.),
-                linear_color_stop(black, 1.),
-            )))
-            .child(
-                canvas(
-                    move |bounds, _, cx| {
-                        square_bounds.update(cx, |this, _| {
-                            if let Some(p) = &mut this.picker {
-                                p.square = bounds;
-                            }
-                        })
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .inset_0(),
-            )
-            .child(ring)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    this.picker_press(PickerPart::Square, e.position, cx)
-                }),
-            );
-        let bar = div()
-            .id("settings-accent-bar")
-            .relative()
-            .w(px(w))
-            .h(px(PICKER_BAR))
-            .rounded_sm()
-            .overflow_hidden()
-            .flex()
-            .flex_row()
-            .cursor(gpui::CursorStyle::Crosshair)
-            // Six two-stop runs make the wheel: gpui's gradient takes two
-            // colours, and red to red through five more is six of them.
-            .children((0..6).map(|i| {
-                div().flex_1().h_full().bg(linear_gradient(
-                    90.,
-                    linear_color_stop(hsla(i as f32 / 6., 1., 0.5, 1.), 0.),
-                    linear_color_stop(hsla((i + 1) as f32 / 6., 1., 0.5, 1.), 1.),
-                ))
-            }))
-            .child(
-                canvas(
-                    move |bounds, _, cx| {
-                        bar_bounds.update(cx, |this, _| {
-                            if let Some(p) = &mut this.picker {
-                                p.bar = bounds;
-                            }
-                        })
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .inset_0(),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(-1.))
-                    .w(px(4.))
-                    .h(px(PICKER_BAR + 2.))
-                    .rounded_sm()
-                    .border_2()
-                    .border_color(white)
-                    .left(px((hsv.h / 360. * w - 2.).clamp(0., w - 4.))),
-            )
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    this.picker_press(PickerPart::Bar, e.position, cx)
-                }),
-            );
+        let (w, _) = PICKER_SQUARE;
+        let [square, bar] = picker.controls(
+            "settings-accent",
+            |this: &mut SettingsView| this.picker.as_mut(),
+            |_, cx| cx.notify(),
+            cx,
+        );
         let presets = div().flex().flex_row().flex_wrap().gap_1().children(
             PICKER_PRESETS.iter().enumerate().map(|(ix, (name, hex))| {
                 let colour = Hsv::of_hex(hex)
@@ -5735,6 +7995,16 @@ impl SettingsView {
         .into_any_element()
     }
 
+    /// Tells assistive technology the one shared input by the row it is
+    /// open in: the row's title as its name and the text under it as its
+    /// description, where Obsidian's is named by its placeholder or by
+    /// nothing. Called from the frame that draws the input in the row.
+    fn name_open_field(&self, item: &Item, cx: &mut Context<Self>) {
+        let label = Some((item.name.clone(), item.desc.clone()));
+        self.field
+            .update(cx, |input, _| input.set_a11y_label(label));
+    }
+
     fn edit_field(&mut self, field: TextField, window: &mut Window, cx: &mut Context<Self>) {
         // One input serves every row, so opening the next one is the last
         // moment the one before it can be written.
@@ -5747,6 +8017,7 @@ impl SettingsView {
         self.menu = None;
         self.field.update(cx, |input, cx| {
             input.set_placeholder(field.placeholder);
+            input.set_a11y_label(None);
             input.set_text(value, cx);
         });
         window.focus(&self.field.focus_handle(cx), cx);
@@ -5758,6 +8029,22 @@ impl SettingsView {
         let Some(field) = self.editing.take() else {
             return;
         };
+        // A community plugin's text setting: the plugin is told what was
+        // typed, once, when the field is left, and keeps it itself.
+        if field.same(&PLUGIN_FIELD) {
+            if let Some((plugin, id, held)) = self.plugin_editing.take() {
+                let typed = self.field.read(cx).text().to_string();
+                if typed != held {
+                    cx.emit(SettingsEvent::PluginSetting {
+                        plugin,
+                        id,
+                        value: PluginValue::Text(typed),
+                    });
+                }
+            }
+            cx.notify();
+            return;
+        }
         let Some(state) = self.state.clone() else {
             return;
         };
@@ -5768,6 +8055,387 @@ impl SettingsView {
             ))));
         }
         cx.notify();
+    }
+
+    /// Opens a community plugin's text setting for typing, holding what the
+    /// plugin last said it holds.
+    fn edit_plugin_field(
+        &mut self,
+        cell: &PluginCell,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.commit_field(cx);
+        let PluginControl::Text {
+            value, placeholder, ..
+        } = &cell.control
+        else {
+            return;
+        };
+        self.editing = Some(PLUGIN_FIELD);
+        self.plugin_editing = Some((cell.plugin, cell.id.clone(), value.clone()));
+        self.menu = None;
+        let (value, placeholder) = (value.clone(), placeholder.clone());
+        self.field.update(cx, |input, cx| {
+            input.set_placeholder(placeholder);
+            input.set_a11y_label(None);
+            input.set_text(value, cx);
+        });
+        window.focus(&self.field.focus_handle(cx), cx);
+        cx.notify();
+    }
+
+    /// A community plugin's control was used: the workspace tells the
+    /// plugin, after an open text field has told its own.
+    fn change_plugin_setting(
+        &mut self,
+        cell: &PluginCell,
+        value: PluginValue,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        let (plugin, id) = (cell.plugin, cell.id.clone());
+        self.after_open_field(window, cx, move |_, cx| {
+            cx.emit(SettingsEvent::PluginSetting { plugin, id, value });
+            cx.notify();
+        });
+    }
+
+    /// A community plugin's control, drawn as the control of its kind on
+    /// every other tab. Using one writes no config file: the plugin is told
+    /// the setting's id and its new value, and its rows are asked for
+    /// again. A disabled row is drawn faint and takes no click.
+    fn render_plugin_control(
+        &self,
+        item: &Item,
+        cell: &PluginCell,
+        ring: bool,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let key = format!("{}-{}", cell.plugin, cell.id);
+        let live = !cell.disabled;
+        let face: gpui::AnyElement = match &cell.control {
+            PluginControl::None => div().into_any_element(),
+            PluginControl::Toggle(on) => {
+                let (on, cell) = (*on, cell.clone());
+                div()
+                    .id(SharedString::from(format!("settings-toggle-{key}")))
+                    .a11y_switch(item.name.clone(), item.desc.clone(), on)
+                    .a11y_disabled(!live)
+                    .when(live, |d| {
+                        d.cursor_pointer()
+                            .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                                if this.click_dismissed_a_popover(cx) {
+                                    return;
+                                }
+                                this.change_plugin_setting(
+                                    &cell,
+                                    PluginValue::Toggle(!on),
+                                    window,
+                                    cx,
+                                )
+                            }))
+                    })
+                    .child(toggle_face(on, theme))
+                    .map(|d| keyboard_ring_pill(d, ring, theme))
+                    .into_any_element()
+            }
+            PluginControl::Text { area, .. }
+                if self.editing.is_some_and(|f| f.same(&PLUGIN_FIELD))
+                    && self.plugin_editing.as_ref().is_some_and(|(plugin, id, _)| {
+                        *plugin == cell.plugin && *id == cell.id
+                    }) =>
+            {
+                self.name_open_field(item, cx);
+                div()
+                    .id("settings-field-open")
+                    .min_w(px(if *area { 320. } else { 220. }))
+                    .max_w(px(if *area { 420. } else { 320. }))
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .child(self.field.clone())
+                    .into_any_element()
+            }
+            PluginControl::Text {
+                value,
+                placeholder,
+                area,
+            } => {
+                // Line breaks cannot be typed into the one-line field, and
+                // opening it would drop them: such a value is shown, its
+                // breaks as a mark, and left to the plugin.
+                let broken = value.contains('\n');
+                let shown: SharedString = value.replace('\n', " \u{23ce} ").into();
+                let face = text_face(&shown, placeholder.clone().into(), theme)
+                    .when(*area, |d| d.min_w(px(320.)).max_w(px(420.)))
+                    .id(SharedString::from(format!("settings-field-{key}")))
+                    // What is drawn is what is told: the breaks as the mark.
+                    .a11y_field_face(
+                        item.name.clone(),
+                        item.desc.clone(),
+                        shown.clone(),
+                        placeholder.clone(),
+                    )
+                    .a11y_disabled(!live || broken);
+                if !live || broken {
+                    face.into_any_element()
+                } else {
+                    let cell = cell.clone();
+                    keyboard_ring(face, ring, true, theme)
+                        .cursor_text()
+                        .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            if this.click_dismissed_a_popover(cx) {
+                                return;
+                            }
+                            this.edit_plugin_field(&cell, window, cx)
+                        }))
+                        .into_any_element()
+                }
+            }
+            PluginControl::Dropdown { options, value } => {
+                let Control::Dropdown(label) = &item.control else {
+                    return div().into_any_element();
+                };
+                let open = self.menu == Some(PLUGIN_MENU)
+                    && self.plugin_open.as_deref() == Some(key.as_str());
+                let opens = key.clone();
+                let lit = self
+                    .menu_at
+                    .filter(|_| open)
+                    .or_else(|| options.iter().position(|(v, _)| v == value));
+                div()
+                    .relative()
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("settings-menu-{key}")))
+                            .a11y_combo_box(ComboBox {
+                                name: item.name.clone(),
+                                description: item.desc.clone(),
+                                value: label.clone(),
+                                expanded: open,
+                                disabled: !live,
+                            })
+                            .when(live, |d| {
+                                d.cursor_pointer().a11y_on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        if this.click_dismissed_a_popover(cx) {
+                                            return;
+                                        }
+                                        this.commit_field(cx);
+                                        this.menu = Some(PLUGIN_MENU);
+                                        this.plugin_open = Some(opens.clone());
+                                        cx.notify();
+                                    },
+                                ))
+                            })
+                            .child(dropdown_face(label.clone(), theme))
+                            .map(|d| keyboard_ring(d, ring, true, theme)),
+                    )
+                    .when(open, |d| {
+                        d.child(deferred(
+                            div()
+                                .id(SharedString::from(format!("settings-options-{key}")))
+                                .a11y_list_box(options.len())
+                                .absolute()
+                                .top(px(26.))
+                                .right(px(0.))
+                                .min_w(px(200.))
+                                .flex()
+                                .flex_col()
+                                .bg(theme.tokens.background_secondary)
+                                .border_1()
+                                .border_color(theme.tokens.background_modifier_border)
+                                .rounded_md()
+                                .shadow_lg()
+                                .py_1()
+                                .children(options.iter().enumerate().map(
+                                    |(ix, (picks, label))| {
+                                        let (cell, picks) = (cell.clone(), picks.clone());
+                                        let selected = picks == *value;
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "settings-option-{key}-{ix}"
+                                            )))
+                                            .a11y_option(
+                                                label.clone(),
+                                                (ix + 1, options.len()),
+                                                selected,
+                                            )
+                                            .px_3()
+                                            .py_1()
+                                            .text_size(px(12.))
+                                            .cursor_pointer()
+                                            .when(lit == Some(ix), |d| {
+                                                d.bg(theme.tokens.background_modifier_hover)
+                                            })
+                                            .hover(|s| s.bg(theme.tokens.background_modifier_hover))
+                                            .text_color(theme.tokens.text_normal)
+                                            .child(SharedString::from(label.clone()))
+                                            .a11y_on_click(cx.listener(
+                                                move |this, _, window, cx| {
+                                                    cx.stop_propagation();
+                                                    if selected {
+                                                        this.menu = None;
+                                                        cx.notify();
+                                                        return;
+                                                    }
+                                                    this.change_plugin_setting(
+                                                        &cell,
+                                                        PluginValue::Dropdown(picks.clone()),
+                                                        window,
+                                                        cx,
+                                                    )
+                                                },
+                                            ))
+                                    },
+                                )),
+                        ))
+                    })
+                    .into_any_element()
+            }
+            PluginControl::Slider {
+                min,
+                max,
+                step,
+                value,
+            } => {
+                let cells = slider_cells(*min, *max, *step);
+                let width = (120. / cells.len() as f32).max(2.);
+                let now = *value;
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("settings-slider-{key}")))
+                            .a11y_slider(
+                                item.name.clone(),
+                                item.desc.clone(),
+                                Slider {
+                                    value: now,
+                                    min: *min,
+                                    max: *max,
+                                    step: *step,
+                                    shown: shown_number(now).into(),
+                                },
+                                {
+                                    let (view, cell) = (cx.entity().downgrade(), cell.clone());
+                                    move |value, window, cx| {
+                                        if !live {
+                                            return;
+                                        }
+                                        view.update(cx, |this, cx| {
+                                            this.click_dismissed_a_popover(cx);
+                                            this.change_plugin_setting(
+                                                &cell,
+                                                PluginValue::Slider(value),
+                                                window,
+                                                cx,
+                                            )
+                                        })
+                                        .ok();
+                                    }
+                                },
+                            )
+                            .a11y_disabled(!live)
+                            .map(|d| keyboard_ring(d, ring, true, theme))
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .h(px(14.))
+                            .children(cells.into_iter().enumerate().map(|(ix, at)| {
+                                let cell = cell.clone();
+                                div()
+                                    .id(SharedString::from(format!("settings-step-{key}-{ix}")))
+                                    .w(px(width))
+                                    .h(px(4.))
+                                    .bg(if at <= now {
+                                        theme.tokens.slider_fill_background
+                                    } else {
+                                        theme.tokens.slider_track_background
+                                    })
+                                    .when(live, |d| {
+                                        d.cursor_pointer().on_click(cx.listener(
+                                            move |this, _, window, cx| {
+                                                if this.click_dismissed_a_popover(cx) || at == now {
+                                                    return;
+                                                }
+                                                this.change_plugin_setting(
+                                                    &cell,
+                                                    PluginValue::Slider(at),
+                                                    window,
+                                                    cx,
+                                                )
+                                            },
+                                        ))
+                                    })
+                            })),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(theme.tokens.text_muted)
+                            .child(shown_number(now)),
+                    )
+                    .into_any_element()
+            }
+            // `button`, `button.mod-cta` (`--text-on-accent` on
+            // `--interactive-accent`) and `button.mod-warning` (the error
+            // colour as the ground).
+            PluginControl::Button { text, cta, warning } => {
+                let (cta, warning, cell) = (*cta, *warning, cell.clone());
+                div()
+                    .id(SharedString::from(format!("settings-button-{key}")))
+                    .a11y_row_button(text.clone(), item.name.clone())
+                    .a11y_disabled(!live)
+                    .map(|d| keyboard_ring(d, ring, true, theme))
+                    .px_3()
+                    .py(px(3.))
+                    .rounded_sm()
+                    .border_1()
+                    .text_size(px(12.))
+                    .map(|d| {
+                        if warning {
+                            d.bg(theme.tokens.text_error)
+                                .border_color(theme.tokens.text_error)
+                                .text_color(theme.tokens.text_on_accent)
+                        } else if cta {
+                            d.bg(theme.tokens.interactive_accent)
+                                .border_color(theme.tokens.interactive_accent)
+                                .text_color(theme.tokens.text_on_accent)
+                        } else {
+                            d.bg(theme.tokens.interactive_normal)
+                                .border_color(theme.tokens.background_modifier_border)
+                                .text_color(theme.tokens.text_normal)
+                        }
+                    })
+                    .child(SharedString::from(text.clone()))
+                    .when(live, |d| {
+                        d.cursor_pointer()
+                            .when(!cta && !warning, |d| {
+                                d.hover(|s| s.bg(theme.tokens.interactive_hover))
+                            })
+                            .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                if this.click_dismissed_a_popover(cx) {
+                                    return;
+                                }
+                                this.change_plugin_setting(&cell, PluginValue::Click, window, cx)
+                            }))
+                    })
+                    .into_any_element()
+            }
+        };
+        if live {
+            face
+        } else {
+            div().opacity(0.5).child(face).into_any_element()
+        }
     }
 
     fn set_number(&mut self, number: Number, value: i64, window: &Window, cx: &mut Context<Self>) {
@@ -5866,9 +8534,24 @@ impl SettingsView {
         });
     }
 
-    fn render_item(&self, item: &Item, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// One row of a section. `nth` is how many rows before it in the same
+    /// list are called what it is ([`rows_called_the_same`]): a row's id is
+    /// made of its title, and two rows under one id would be one node to
+    /// assistive technology, which gpui refuses (a panic in a debug build,
+    /// the second control dropped from the tree in a release one). Two
+    /// installed plugins of one name and version are such rows, and so are
+    /// two headings a plugin gives one name.
+    fn render_item(
+        &self,
+        item: &Item,
+        nth: usize,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         if item.heading {
             return div()
+                .id(row_id("settings-heading", &item.name, nth))
+                .a11y_heading(item.name.clone(), 2)
                 .pt_5()
                 .pb_1()
                 .text_size(px(15.))
@@ -5880,8 +8563,9 @@ impl SettingsView {
         // A navigable row is `tappable`: the whole row opens the page, not
         // only the chevron at its end.
         let page = item.page;
+        let ring = self.ring_on(&item.name, nth);
         div()
-            .id(SharedString::from(format!("settings-row-{}", item.name)))
+            .id(row_id("settings-row", &item.name, nth))
             .flex()
             .flex_row()
             .items_center()
@@ -5891,9 +8575,17 @@ impl SettingsView {
             .border_t_1()
             .border_color(theme.tokens.background_modifier_border)
             .when_some(page, |d, page| {
-                d.cursor_pointer()
+                // The whole row is the control: a button named by the row,
+                // which is what Obsidian's focusable `mod-navigable` row
+                // reads as from its contents.
+                d.a11y_button(item.name.clone())
+                    .a11y_described(item.desc.clone())
+                    // Inside the row: it is as wide as the list, which
+                    // clips what is drawn past its sides.
+                    .map(|d| keyboard_ring(d, ring == Some(Part::Main), true, theme))
+                    .cursor_pointer()
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         if this.click_dismissed_a_popover(cx) {
                             return;
                         }
@@ -5914,7 +8606,11 @@ impl SettingsView {
                             .items_center()
                             .gap_2()
                             .child(
+                                // A title wider than the column (a long
+                                // manifest name's) wraps inside it rather
+                                // than running under the control.
                                 div()
+                                    .min_w_0()
                                     .text_size(px(14.))
                                     .text_color(theme.tokens.text_normal)
                                     .child(item.name.clone()),
@@ -5964,9 +8660,17 @@ impl SettingsView {
                             theme,
                             cx,
                         )
+                        .map(|d| keyboard_ring(d, ring == Some(Part::Folder), true, theme))
                     }))
-                    .children(item.cog.map(|page| self.cog_button(page, theme, cx)))
-                    .child(self.render_control(item, theme, cx)),
+                    .children(item.cog.map(|page| {
+                        self.cog_button(page, theme, cx)
+                            .map(|d| keyboard_ring(d, ring == Some(Part::Cog), true, theme))
+                    }))
+                    .children(item.gear.map(|tab| {
+                        self.gear_button(tab, theme, cx)
+                            .map(|d| keyboard_ring(d, ring == Some(Part::Gear), true, theme))
+                    }))
+                    .child(self.render_control(item, ring, theme, cx)),
             )
             .into_any_element()
     }
@@ -6001,6 +8705,40 @@ impl SettingsView {
             }))
     }
 
+    /// The options gear on a community plugin's row: a `lucide-settings`
+    /// clickable icon that opens the plugin's own tab.
+    fn gear_button(
+        &self,
+        tab: Tab,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(SharedString::from(format!("settings-gear-{}", tab.id())))
+            .a11y_button("Options")
+            .a11y_described(self.tab_title(tab))
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(24.))
+            .rounded_sm()
+            .cursor_pointer()
+            .hover(|s| s.bg(theme.tokens.background_modifier_hover))
+            .tooltip(crate::canvas::menu::tooltip("Options"))
+            .child(crate::assets::icon(
+                "settings",
+                16.,
+                theme.tokens.icon_color,
+            ))
+            .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                if this.click_dismissed_a_popover(cx) {
+                    return;
+                }
+                this.select_tab(tab, window, cx)
+            }))
+    }
+
     /// A `lucide-folder-open` clickable icon that opens one of the
     /// `.obsidian` subfolders in the desktop's file manager.
     fn folder_button(
@@ -6013,6 +8751,7 @@ impl SettingsView {
     ) -> gpui::Stateful<gpui::Div> {
         div()
             .id(id)
+            .a11y_button(label)
             .flex()
             .items_center()
             .justify_center()
@@ -6026,7 +8765,7 @@ impl SettingsView {
                 theme.tokens.icon_color,
             ))
             .tooltip(crate::canvas::menu::tooltip(label))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .a11y_on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 if this.click_dismissed_a_popover(cx) {
                     return;
@@ -6054,6 +8793,7 @@ impl SettingsView {
              on_click: fn(&mut Self, &mut Window, &mut Context<Self>)| {
                 div()
                     .id(id)
+                    .a11y_button(label)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -6063,7 +8803,7 @@ impl SettingsView {
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                     .child(crate::assets::icon(icon, 16., theme.tokens.icon_color))
                     .tooltip(crate::canvas::menu::tooltip(label))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         if this.click_dismissed_a_popover(cx) {
                             return;
@@ -6088,8 +8828,8 @@ impl SettingsView {
                     }),
             );
         }
-        for item in &rows {
-            list = list.child(self.render_item(item, theme, cx));
+        for (item, nth) in rows.iter().zip(rows_called_the_same(&rows)) {
+            list = list.child(self.render_item(item, nth, theme, cx));
         }
         div()
             .flex()
@@ -6219,6 +8959,7 @@ impl SettingsView {
         let icon_button = |id: SharedString, icon: &'static str, label: &'static str| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .flex()
                 .flex_shrink_0()
                 .items_center()
@@ -6293,6 +9034,8 @@ impl SettingsView {
                             "x",
                             "Delete",
                         )
+                        // Which rule: every row's button is "Delete".
+                        .a11y_described(rule.clone())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             if this.click_dismissed_a_popover(cx) {
@@ -6314,19 +9057,39 @@ impl SettingsView {
     /// "Drag to rearrange" handle; once a button is deleted, a second group
     /// headed "Other ribbon items" holds it as a tappable row of icon and
     /// name. Delete writes at once and the ribbon loses the button; a click
-    /// on an Other ribbon items row puts it back (the inverse write: the
-    /// probe did not drive that click). The drag handle is drawn but does
-    /// nothing: what a reorder writes was not observed.
+    /// on an Other ribbon items row puts it back in its old place
+    /// (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s04`). Holding a
+    /// handle draws the rows in the order letting go would leave, as the
+    /// Command palette tab's pins do ([`pin_drop_index`]); let go, the
+    /// button takes the place of the row it was over, `workspace.json` is
+    /// written and the ribbon follows (`s03`). The handle is a mouse
+    /// control only, `tabindex="-1"` in Obsidian, whose arrow keys, Space
+    /// and Enter on it moved nothing (`s03` `afterKeys`).
     fn render_ribbon_page(
         &self,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        let (on, other) = self.ribbon_lists();
+        // The button came up, over the rows or anywhere else: the drag is
+        // over and nothing else says so.
+        if self.ribbon_drag.is_some() && !cx.has_active_drag() {
+            let this = cx.entity().downgrade();
+            cx.defer(move |cx| {
+                let _ = this.update(cx, |this, cx| this.drop_ribbon(cx));
+            });
+        }
+        let held = self
+            .ribbon_drag
+            .filter(|_| cx.has_active_drag())
+            .map(|(plugin, _)| plugin);
+        let other = self.ribbon_lists().1;
+        let on = self.shown_ribbon();
+        let count = on.len();
         let t = &theme.tokens;
         let control = |id: SharedString, icon: &'static str, label: &'static str| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .flex()
                 .flex_shrink_0()
                 .items_center()
@@ -6359,51 +9122,95 @@ impl SettingsView {
                         .child(item.label),
                 )
         };
-        let mut page = div()
+        let page = div()
             .id("settings-ribbon")
             .overflow_y_scroll()
             .size_full()
             .flex()
             .flex_col();
+        // The rows on the ribbon alone, so that their box is what a held
+        // handle is measured against.
+        let mut rows = div()
+            .id("settings-ribbon-rows")
+            .flex()
+            .flex_col()
+            .on_drag_move(
+                cx.listener(move |this, event: &DragMoveEvent<RibbonMove>, _, cx| {
+                    let over = pin_drop_index(
+                        f32::from(event.event.position.y),
+                        f32::from(event.bounds.top()),
+                        f32::from(event.bounds.size.height),
+                        count,
+                    );
+                    let next = Some((event.drag(cx).plugin, over));
+                    if this.ribbon_drag != next {
+                        this.ribbon_drag = next;
+                        cx.notify();
+                    }
+                }),
+            );
         for item in &on {
             let plugin = item.plugin;
-            page = page.child(
-                row(item).child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap_1()
-                        .child(
-                            control(
-                                SharedString::from(format!("settings-ribbon-delete-{plugin}")),
-                                "x",
-                                "Delete",
+            let drag = RibbonMove {
+                plugin,
+                label: item.label,
+            };
+            rows = rows.child(
+                row(item)
+                    // The held row is an empty place among the others
+                    // (`drag-ghost-hidden`): its name is under the pointer.
+                    .when(held == Some(plugin), |d| d.invisible())
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap_1()
+                            .child(
+                                control(
+                                    SharedString::from(format!("settings-ribbon-delete-{plugin}")),
+                                    "x",
+                                    "Delete",
+                                )
+                                // Which button: every row's is "Delete".
+                                .a11y_described(item.label)
+                                .cursor_pointer()
+                                .hover(|s| s.bg(t.background_modifier_hover))
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        if this.click_dismissed_a_popover(cx) {
+                                            return;
+                                        }
+                                        cx.emit(SettingsEvent::Ribbon {
+                                            plugin,
+                                            hidden: true,
+                                        });
+                                    },
+                                )),
                             )
-                            .cursor_pointer()
-                            .hover(|s| s.bg(t.background_modifier_hover))
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    if this.click_dismissed_a_popover(cx) {
-                                        return;
-                                    }
-                                    cx.emit(SettingsEvent::Ribbon {
-                                        plugin,
-                                        hidden: true,
-                                    });
-                                },
-                            )),
-                        )
-                        // `mod-drag-handle`: drawn, inert.
-                        .child(control(
-                            SharedString::from(format!("settings-ribbon-drag-{plugin}")),
-                            "menu",
-                            "Drag to rearrange (not in Scoria yet)",
-                        )),
-                ),
+                            // `mod-drag-handle`.
+                            .child(
+                                control(
+                                    SharedString::from(format!("settings-ribbon-drag-{plugin}")),
+                                    "menu",
+                                    "Drag to rearrange",
+                                )
+                                .a11y_described(item.label)
+                                // A mouse control only: Obsidian's handle is
+                                // `tabindex="-1"` and no key moved a row, so
+                                // assistive technology is told it does
+                                // nothing rather than offered a button that
+                                // does not act; the mouse still drags it.
+                                .a11y_disabled(true)
+                                .cursor_grab()
+                                .hover(|s| s.bg(t.background_modifier_hover))
+                                .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone())),
+                            ),
+                    ),
             );
         }
+        let mut page = page.child(rows);
         if !other.is_empty() {
             // `.setting-item-heading` of the second `setting-group`.
             page = page.child(
@@ -6420,10 +9227,15 @@ impl SettingsView {
                 page = page.child(
                     // `setting-item mod-action tappable`: the row is the
                     // control.
+                    // A button named by the row, as a row that opens a
+                    // page is: without a node a client that deleted a
+                    // button could not put it back.
                     row(item)
                         .id(SharedString::from(format!(
                             "settings-ribbon-other-{plugin}"
                         )))
+                        .a11y_button(item.label)
+                        .a11y_described("Other ribbon items")
                         .cursor_pointer()
                         .hover(|s| s.bg(t.background_modifier_hover))
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -6592,6 +9404,7 @@ impl SettingsView {
                     .child(
                         div()
                             .id(SharedString::from(format!("settings-spell-remove-{ix}")))
+                            .a11y_button("Remove from dictionary")
                             .flex()
                             .items_center()
                             .justify_center()
@@ -6601,7 +9414,7 @@ impl SettingsView {
                             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                             .tooltip(crate::canvas::menu::tooltip("Remove from dictionary"))
                             .child(crate::assets::icon("x", 14., theme.tokens.icon_color))
-                            .on_click(cx.listener(move |_, _, _, cx| {
+                            .a11y_on_click(cx.listener(move |_, _, _, cx| {
                                 cx.stop_propagation();
                                 crate::spellcheck::remove_word(&remove, cx);
                                 cx.notify();
@@ -6621,7 +9434,12 @@ impl SettingsView {
     /// "Spellcheck languages": the chosen languages as pills, a restore
     /// icon away from the default, and the "+" dropdown of the others a
     /// dictionary was found for.
-    fn render_languages(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn render_languages(
+        &self,
+        item: &Item,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         const KEY: &str = "spellcheck-languages";
         let chosen = crate::spellcheck::languages(cx);
         let missing = crate::spellcheck::missing(cx);
@@ -6680,12 +9498,18 @@ impl SettingsView {
         let open = self.menu == Some(KEY);
         let at_default = chosen == scoria_spell::default_languages();
         let mut rows = Vec::new();
+        let offered = others.len();
         for (ix, code) in others.into_iter().enumerate() {
             let mut next = chosen.clone();
             next.push(code.clone());
             rows.push(
                 div()
                     .id(SharedString::from(format!("settings-option-{KEY}-{ix}")))
+                    .a11y_option(
+                        crate::spellcheck::display_name(&code),
+                        (ix + 1, offered),
+                        false,
+                    )
                     .px_3()
                     .py_1()
                     .text_size(px(12.))
@@ -6693,7 +9517,7 @@ impl SettingsView {
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                     .text_color(theme.tokens.text_normal)
                     .child(SharedString::from(crate::spellcheck::display_name(&code)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.menu = None;
                         crate::spellcheck::set_languages(next.clone(), cx);
@@ -6711,6 +9535,8 @@ impl SettingsView {
                 d.child(
                     div()
                         .id("settings-spell-lang-restore")
+                        .a11y_button("Restore default")
+                        .a11y_described(item.name.clone())
                         .flex()
                         .items_center()
                         .justify_center()
@@ -6724,7 +9550,7 @@ impl SettingsView {
                             16.,
                             theme.tokens.icon_color,
                         ))
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .a11y_on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             if this.click_dismissed_a_popover(cx) {
                                 return;
@@ -6740,6 +9566,14 @@ impl SettingsView {
                     .child(
                         div()
                             .id("settings-menu-spellcheck-languages")
+                            // Obsidian's `<select>` shows "+" and so holds it.
+                            .a11y_combo_box(ComboBox {
+                                name: item.name.clone(),
+                                description: item.desc.clone(),
+                                value: "+".into(),
+                                expanded: open,
+                                disabled: false,
+                            })
                             .px_2()
                             .py(px(3.))
                             .rounded_sm()
@@ -6750,7 +9584,7 @@ impl SettingsView {
                             .text_size(px(12.))
                             .text_color(theme.tokens.text_normal)
                             .child("+")
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .a11y_on_click(cx.listener(|this, _, _, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
@@ -6765,6 +9599,7 @@ impl SettingsView {
                         d.child(deferred(
                             div()
                                 .id("settings-spell-lang-options")
+                                .a11y_list_box(offered)
                                 .absolute()
                                 .top(px(26.))
                                 .right(px(0.))
@@ -6839,6 +9674,7 @@ impl SettingsView {
         let icon_button = |id: (&'static str, usize), icon: &'static str, label: &'static str| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -6894,6 +9730,8 @@ impl SettingsView {
                             .flex_shrink_0()
                             .child(
                                 icon_button(("settings-font-delete", ix), "x", "Delete")
+                                    // Which font: every row's is "Delete".
+                                    .a11y_described(family.to_string())
                                     .cursor_pointer()
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -6906,6 +9744,7 @@ impl SettingsView {
                                     "menu",
                                     "Drag to rearrange",
                                 )
+                                .a11y_described(family.to_string())
                                 .cursor_grab()
                                 .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone())),
                             ),
@@ -7027,9 +9866,10 @@ impl SettingsView {
         range: Range<usize>,
         _window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Vec<gpui::Div> {
+    ) -> Vec<gpui::Stateful<gpui::Div>> {
         let theme = cx.global::<Theme>().clone();
         let counts = self.chord_counts();
+        let total = self.hotkey_rows.len();
         let danger = theme.callout_color("danger");
         range
             .filter_map(|ix| {
@@ -7061,10 +9901,16 @@ impl SettingsView {
                         chip.child(
                             div()
                                 .id(SharedString::from(format!("hotkey-remove-{}-{hix}", c.id)))
+                                .a11y_button("Delete hotkey")
+                                .a11y_described(hotkey_label(h))
+                                .map(|d| {
+                                    let here = Stop::HotkeyDelete(c.id.clone(), hix);
+                                    keyboard_ring(d, self.kb.as_ref() == Some(&here), true, &theme)
+                                })
                                 .cursor_pointer()
                                 .text_color(theme.tokens.text_faint)
                                 .hover(|s| s.text_color(theme.tokens.text_normal))
-                                .on_click(cx.listener(move |this, _, _, cx| {
+                                .a11y_on_click(cx.listener(move |this, _, _, cx| {
                                     this.remove_hotkey(&id, hotkey.clone(), cx)
                                 }))
                                 .child("×"),
@@ -7092,18 +9938,50 @@ impl SettingsView {
                 };
                 let add = {
                     let id = c.id.clone();
-                    icon(format!("hotkey-add-{}", c.id), "⊕", &theme).on_click(cx.listener(
-                        move |this, _, window, cx| this.start_capture(id.clone(), window, cx),
-                    ))
+                    icon(format!("hotkey-add-{}", c.id), "⊕", &theme)
+                        .a11y_button("Customize this command")
+                        .a11y_described(c.name.clone())
+                        .map(|d| {
+                            let here = Stop::HotkeyAdd(c.id.clone());
+                            keyboard_ring(d, self.kb.as_ref() == Some(&here), true, &theme)
+                        })
+                        .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                            this.start_capture(id.clone(), window, cx)
+                        }))
                 };
-                let restore = c.custom.then(|| {
-                    let id = c.id.clone();
-                    icon(format!("hotkey-restore-{}", c.id), "↺", &theme).on_click(
-                        cx.listener(move |this, _, _, cx| this.restore_default_hotkeys(&id, cx)),
-                    )
-                });
+                let restore =
+                    c.custom.then(|| {
+                        let id = c.id.clone();
+                        icon(format!("hotkey-restore-{}", c.id), "↺", &theme)
+                            .a11y_button("Restore default")
+                            .a11y_described(c.name.clone())
+                            .map(|d| {
+                                let here = Stop::HotkeyRestore(c.id.clone());
+                                keyboard_ring(d, self.kb.as_ref() == Some(&here), true, &theme)
+                            })
+                            .a11y_on_click(cx.listener(move |this, _, _, cx| {
+                                this.restore_default_hotkeys(&id, cx)
+                            }))
+                    });
+                // The row says its hotkeys as its description, the text
+                // Obsidian's row holds after its name: "Ctrl + B", "Blank",
+                // and "Press hotkey..." while it waits for one.
+                let mut said: Vec<String> = c
+                    .hotkeys
+                    .iter()
+                    .map(|h| hotkey_label(h).to_string())
+                    .collect();
+                if capturing {
+                    said.push("Press hotkey...".into());
+                    said.push(CAPTURE_HINT.into());
+                } else if said.is_empty() {
+                    said.push("Blank".into());
+                }
                 Some(
                     div()
+                        .id(("hotkey-row", ix))
+                        .a11y_list_item(c.name.clone(), (ix + 1, total))
+                        .a11y_described(said.join(", "))
                         .w_full()
                         .h(px(36.))
                         .flex()
@@ -7144,6 +10022,16 @@ impl SettingsView {
                                             .border_color(theme.tokens.interactive_accent)
                                             .text_color(theme.tokens.text_normal),
                                     )
+                                    // Scoria's: every key but Escape is
+                                    // recorded, Tab and Space included, so
+                                    // the way out is said where the chord
+                                    // goes.
+                                    .child(
+                                        div()
+                                            .text_size(px(11.))
+                                            .text_color(theme.tokens.text_faint)
+                                            .child(CAPTURE_HINT),
+                                    )
                                 })
                                 .children(restore)
                                 .child(add),
@@ -7163,6 +10051,8 @@ impl SettingsView {
             filters = filters.child(
                 div()
                     .id(SharedString::from(format!("hotkey-filter-{}", f.label())))
+                    .a11y_toggle_button(f.label(), active)
+                    .map(|d| keyboard_ring(d, self.kb == Some(Stop::HotkeyChip(f)), true, theme))
                     .px_2()
                     .py(px(2.))
                     .rounded_sm()
@@ -7175,7 +10065,7 @@ impl SettingsView {
                     })
                     .when(active, |d| d.bg(theme.tokens.background_modifier_hover))
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         this.hotkey_filter = f;
                         this.refresh_hotkeys(cx);
                     }))
@@ -7202,9 +10092,18 @@ impl SettingsView {
                     ),
             )
             .child(
-                uniform_list("hotkeys", count, cx.processor(Self::render_hotkey_rows))
-                    .track_scroll(&self.hotkey_scroll)
-                    .flex_1(),
+                // The list's node: a `uniform_list` cannot have one itself.
+                div()
+                    .id("hotkey-list")
+                    .a11y_list(count)
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        uniform_list("hotkeys", count, cx.processor(Self::render_hotkey_rows))
+                            .track_scroll(&self.hotkey_scroll)
+                            .flex_1(),
+                    ),
             )
     }
 }
@@ -7225,6 +10124,15 @@ impl Render for SettingsView {
         if !self.confirming && self.confirm.focus_handle(cx).contains_focused(window, cx) {
             self.focus_tab(window, cx);
         }
+        // And the "Add a command..." suggester once it has gone.
+        if !self.adding_pin
+            && self
+                .pin_chooser
+                .focus_handle(cx)
+                .contains_focused(window, cx)
+        {
+            self.focus_tab(window, cx);
+        }
         // And for the file suggester's box, which any click that closes a
         // popover takes away with `menu`.
         if self
@@ -7236,6 +10144,11 @@ impl Render for SettingsView {
         }
         if self.file_pick.is_none() && self.file_search.focus_handle(cx).is_focused(window) {
             self.focus_tab(window, cx);
+        }
+        // The ring is drawn where the keyboard is: a stop that has gone
+        // since the last frame (its row filtered away or hidden) gives way.
+        if self.capturing.is_none() {
+            self.settle_ring(window, cx);
         }
         let theme = cx.global::<Theme>().clone();
         // Embedded, the panel is a modal inside the vault window, whose
@@ -7251,8 +10164,8 @@ impl Render for SettingsView {
         if self.menu == Some(ACCENT_COLOR.key) {
             if let (Some(picker), Some(state)) = (&mut self.picker, &self.state) {
                 let stored = (ACCENT_COLOR.read)(state);
-                if picker.drag.is_none() && picker.from != normalize_accent(&stored) {
-                    *picker = AccentPicker::new(&stored, theme.tokens.interactive_accent);
+                if picker.drag.is_none() && picker.from != normalize_hex(&stored) {
+                    *picker = ColourPicker::new(&stored, theme.tokens.interactive_accent);
                     // The hex field follows too, or dismissing the picker
                     // would commit the value it was showing before.
                     self.field
@@ -7271,6 +10184,9 @@ impl Render for SettingsView {
             Some(Page::ExcludedFiles) => self.render_excluded_page(&theme, cx).into_any_element(),
             Some(Page::RibbonMenu) => self.render_ribbon_page(&theme, cx).into_any_element(),
             None if tab == Tab::Hotkeys => self.render_hotkeys(&theme, cx).into_any_element(),
+            None if tab == PINS_TAB && self.state.is_some() => {
+                self.render_pins(&theme, cx).into_any_element()
+            }
             None => {
                 let items = self.items(tab);
                 let mut list = div()
@@ -7278,8 +10194,8 @@ impl Render for SettingsView {
                     .overflow_y_scroll()
                     .track_scroll(&self.items_scroll)
                     .size_full();
-                for item in &items {
-                    list = list.child(self.render_item(item, &theme, cx));
+                for (item, nth) in items.iter().zip(rows_called_the_same(&items)) {
+                    list = list.child(self.render_item(item, nth, &theme, cx));
                 }
                 list.into_any_element()
             }
@@ -7329,11 +10245,46 @@ impl Render for SettingsView {
         });
         div()
             .id("settings")
+            // As the vault window's modal the panel is a dialog, named as
+            // its own window is titled; the panel holds the keyboard
+            // itself, so it is the focus until a field of its takes it.
+            // In a window of its own the window is what is named, and the
+            // panel a group: the element that holds the keyboard has to
+            // have a node for the control its ring is on to be the focus.
+            .map(|d| {
+                if embedded {
+                    d.a11y_dialog(Some("Settings".into()), None)
+                } else {
+                    d.a11y_pane()
+                }
+            })
             .key_context("Settings")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::close_action))
             .on_key_down(cx.listener(Self::key_down))
-            .on_click(cx.listener(|this, _, _, cx| this.dismiss_open_controls(cx)))
+            // gpui makes the release of an Enter or a Space over the
+            // focused panel a click too; that one is the keyboard's, which
+            // has done what it does on the way down, and is no click away
+            // from what is open (it would shut the list Enter opened).
+            .on_click(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
+                if !event.is_keyboard() {
+                    this.dismiss_open_controls(cx)
+                }
+            }))
+            // A press of the mouse anywhere in the panel takes the ring
+            // away, as a browser's focus ring goes for a click: the
+            // keyboard starts again from the section list. The press
+            // reaches this before the click it begins lands anywhere.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if this.kb.is_some() || this.menu_at.is_some() {
+                        this.kb = None;
+                        this.menu_at = None;
+                        cx.notify();
+                    }
+                }),
+            )
             // The backdrop is outside the panel, and it closes the modal on
             // mouse up; writing on the way down is what keeps a click there
             // from losing what was typed.
@@ -7405,6 +10356,14 @@ impl Render for SettingsView {
                                         d.child(
                                             div()
                                                 .id("settings-page-back")
+                                                .map(|d| {
+                                                    keyboard_ring(
+                                                        d,
+                                                        self.kb == Some(Stop::Back),
+                                                        true,
+                                                        &theme,
+                                                    )
+                                                })
                                                 .flex()
                                                 .items_center()
                                                 .justify_center()
@@ -7435,8 +10394,8 @@ impl Render for SettingsView {
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(theme.tokens.text_normal)
                                             .child(match page {
-                                                Some(page) => page.title(),
-                                                None => tab.name(),
+                                                Some(page) => page.title().into(),
+                                                None => self.tab_title(tab),
                                             }),
                                     ),
                             ),
@@ -7456,12 +10415,42 @@ impl Render for SettingsView {
                     ),
             )
             .children(modal_close)
-            // A question over the panel (File recovery's "Clear history"):
-            // the panel dimmed behind it and out of the pointer's reach.
+            // A question (File recovery's "Clear history", the one before
+            // community plugins start): over the whole window and dimming
+            // it, not within the panel, which in the vault window is less
+            // than the window and cuts off what reaches out of it.
             .when(self.confirming, |d| {
+                let area = crate::workspace::client_area(window);
+                d.child(
+                    gpui::deferred(
+                        gpui::anchored().position(area.origin).child(
+                            div()
+                                .id("settings-confirm")
+                                .occlude()
+                                .w(area.size.width)
+                                .h(area.size.height)
+                                .flex()
+                                .flex_row()
+                                .justify_center()
+                                .items_start()
+                                .px(px(8.))
+                                .pt((area.size.height * 0.12).min(px(120.)))
+                                .pb(px(8.))
+                                .map(|d| WindowCorners::of(window).apply(d))
+                                .bg(theme.tokens.background_modifier_cover)
+                                .on_click(|_, _, cx| cx.stop_propagation())
+                                .child(self.confirm.clone()),
+                        ),
+                    )
+                    .with_priority(3),
+                )
+            })
+            // "Add a command...": Obsidian's prompt, raised over the window
+            // that was last active, which a click on the "+" makes this one.
+            .when(self.adding_pin, |d| {
                 d.child(
                     div()
-                        .id("settings-confirm")
+                        .id("settings-pin-chooser")
                         .occlude()
                         .absolute()
                         .inset_0()
@@ -7469,10 +10458,10 @@ impl Render for SettingsView {
                         .flex_row()
                         .justify_center()
                         .items_start()
-                        .pt(px(120.))
+                        .pt(px(80.))
                         .bg(theme.tokens.background_modifier_cover)
                         .on_click(|_, _, cx| cx.stop_propagation())
-                        .child(self.confirm.clone()),
+                        .child(self.pin_chooser.clone()),
                 )
             })
     }
@@ -7648,9 +10637,52 @@ impl Render for SettingsWindow {
     }
 }
 
+/// A new Scoria on the vault at `root`, in a window of its own so it does
+/// not hand itself back to the one that started it.
+pub(crate) fn start_scoria_on(root: &std::path::Path) -> std::io::Result<()> {
+    let exe = std::env::current_exe()?;
+    #[allow(clippy::disallowed_methods)] // Scoria itself
+    let mut new = std::process::Command::new(exe);
+    new.arg(root).arg("--new-window").spawn().map(|_| ())
+}
+
+/// "Relaunch", in the one order that is safe: `may_quit` saves everything
+/// and answers whether this Scoria can go, and `start` runs the new one only
+/// when it can. Started first, the new one was on the vault beside this one
+/// whenever the quit was refused for edits that could be written nowhere.
+/// Answers whether to quit; a new one that would not start is an error, and
+/// this one stays.
+pub(crate) fn relaunch_once_quit(
+    may_quit: impl FnOnce() -> bool,
+    start: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<bool> {
+    if !may_quit() {
+        return Ok(false);
+    }
+    start().map(|()| true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A quit that is refused starts nothing: two Scorias on one vault is
+    /// what "Relaunch" must never leave.
+    #[test]
+    fn relaunch_starts_the_new_scoria_only_once_this_one_may_quit() {
+        let started = std::cell::Cell::new(0);
+        let start = || {
+            started.set(started.get() + 1);
+            Ok(())
+        };
+        assert!(!relaunch_once_quit(|| false, start).unwrap());
+        assert_eq!(started.get(), 0);
+        assert!(relaunch_once_quit(|| true, start).unwrap());
+        assert_eq!(started.get(), 1);
+        // The new one would not start: this one stays.
+        let failed = || Err(std::io::Error::other("no such file"));
+        assert!(relaunch_once_quit(|| true, failed).is_err());
+    }
 
     fn stroke(s: &str) -> Keystroke {
         // gpui 0.3: `Keystroke::parse` takes a `&'static str`; a run-time
@@ -8031,6 +11063,656 @@ mod tests {
             );
         }
         std::fs::read_to_string(dir.path().join(".obsidian").join(file)).unwrap()
+    }
+
+    /// The Command palette tab lists the pinned commands by name in the
+    /// file's order and leaves out a pin nothing registers; "Add a
+    /// command..." offers every named command in the registry's order but
+    /// the pinned ones (Obsidian 1.15.1, `s02`, `s04`, `s08`).
+    /// `2026-12-25-command-palette-pins.json`, `s06`: the rows shuffle as
+    /// the handle goes, and a handle let go outside them takes the nearest
+    /// end. Five 40 px rows from y 100.
+    #[test]
+    fn a_held_pin_takes_the_place_of_the_row_it_is_level_with() {
+        let over = |y: f32| pin_drop_index(y, 100., 200., 5);
+        assert_eq!(over(100.), 0);
+        assert_eq!(over(139.), 0);
+        assert_eq!(over(140.), 1);
+        assert_eq!(over(299.), 4);
+        // Above the rows (the heading, the window's title) and below them.
+        assert_eq!(over(20.), 0);
+        assert_eq!(over(900.), 4);
+        assert_eq!(pin_drop_index(50., 100., 0., 0), 0);
+
+        let rows: Vec<(String, ())> = ["a", "b", "c", "d", "e"]
+            .iter()
+            .map(|id| (id.to_string(), ()))
+            .collect();
+        let order = |id: &str, index: usize| -> String {
+            pin_shuffled(&rows, id, index)
+                .iter()
+                .map(|(id, _)| id.as_str())
+                .collect()
+        };
+        // The first handle over the third row, the last over the first.
+        assert_eq!(order("a", 2), "bcade");
+        assert_eq!(order("e", 0), "eabcd");
+        // Over its own row, and a pin the tab does not list.
+        assert_eq!(order("c", 2), "abcde");
+        assert_eq!(order("zz", 1), "abcde");
+        // What the drop writes is the same order: the pin moved to the
+        // place of the row that was at that index.
+        let mut config = CommandPaletteConfig::default();
+        for (id, _) in &rows {
+            config.pin(id);
+        }
+        assert!(config.move_pin("a", &rows[2].0));
+        assert_eq!(config.pinned.concat(), order("a", 2));
+        assert!(config.move_pin("d", &config.pinned[0].clone()));
+        assert_eq!(config.pinned.concat(), "dbcae");
+    }
+
+    #[test]
+    fn the_command_palette_tab_lists_registered_pins_and_offers_the_rest() {
+        let registry = scoria_commands::CommandRegistry::with_known_ids();
+        let commands: Vec<Command> = registry.iter().cloned().collect();
+        let pinned = vec![
+            "switcher:open".to_string(),
+            "no-such:command".to_string(),
+            "editor:toggle-bold".to_string(),
+        ];
+        let rows = pinned_rows(&pinned, &commands);
+        assert_eq!(
+            rows,
+            [
+                (
+                    "switcher:open".to_string(),
+                    SharedString::from("Quick switcher: Open quick switcher")
+                ),
+                (
+                    "editor:toggle-bold".to_string(),
+                    SharedString::from("Toggle bold")
+                ),
+            ]
+        );
+        let all = pin_candidates(registry.iter(), &[]);
+        let offered = pin_candidates(registry.iter(), &pinned);
+        assert_eq!(all.len(), offered.len() + 2);
+        assert!(!offered.iter().any(|r| r.value == "switcher:open"));
+        assert!(!offered.iter().any(|r| r.value == "editor:toggle-bold"));
+        // The registry's order, which is Obsidian's registration order, and
+        // each row under its palette name.
+        assert_eq!(all[0].label, "Save current file");
+        assert_eq!(all[0].value, "editor:save-file");
+        let order: Vec<&str> = all.iter().map(|r| r.value.as_str()).collect();
+        let named: Vec<&str> = registry
+            .iter()
+            .filter(|c| c.is_named())
+            .map(|c| c.id.as_str())
+            .collect();
+        assert_eq!(order, named);
+        // The tab's rows in the state dump: the same list, and the empty
+        // state's wording.
+        let (dir, state) = vault();
+        assert_eq!(
+            SettingsView::plugin_items(&state, &commands, "command-palette", None)
+                .iter()
+                .map(|i| i.name.to_string())
+                .collect::<Vec<_>>(),
+            ["Pinned commands", "No commands found."]
+        );
+        std::fs::write(
+            dir.path().join(".obsidian/command-palette.json"),
+            r#"{"pinned":["switcher:open","no-such:command","editor:toggle-bold"]}"#,
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        assert_eq!(
+            SettingsView::plugin_items(&state, &commands, "command-palette", None)
+                .iter()
+                .map(|i| i.name.to_string())
+                .collect::<Vec<_>>(),
+            [
+                "Pinned commands",
+                "Quick switcher: Open quick switcher",
+                "Toggle bold"
+            ]
+        );
+    }
+
+    /// The tab's keyboard order, as Obsidian's Tab walked it (`s06`): the
+    /// "+", then each row and its Delete; and a row's neighbours for the
+    /// arrows.
+    #[test]
+    fn the_command_palette_tab_walks_the_plus_the_rows_and_their_deletes() {
+        let ids = vec!["a".to_string(), "b".to_string()];
+        let stops = pin_stops(&ids);
+        let mut focus = None;
+        let mut seen = Vec::new();
+        for _ in 0..6 {
+            focus = tab_stop(&stops, focus.as_ref(), false);
+            seen.push(focus.clone());
+        }
+        assert_eq!(
+            seen,
+            [
+                Some(PinFocus::Add),
+                Some(PinFocus::Row("a".into())),
+                Some(PinFocus::Delete("a".into())),
+                Some(PinFocus::Row("b".into())),
+                Some(PinFocus::Delete("b".into())),
+                // Round again: the keyboard stays in the dialog.
+                Some(PinFocus::Add),
+            ]
+        );
+        assert_eq!(
+            tab_stop(&stops, None, true),
+            Some(PinFocus::Delete("b".into()))
+        );
+        assert_eq!(
+            tab_stop(&stops, Some(&PinFocus::Add), true),
+            Some(PinFocus::Delete("b".into()))
+        );
+        assert_eq!(
+            tab_stop(&stops, Some(&PinFocus::Row("b".into())), true),
+            Some(PinFocus::Delete("a".into()))
+        );
+        // A row that has gone starts over at the "+".
+        assert_eq!(
+            tab_stop(&stops, Some(&PinFocus::Row("gone".into())), false),
+            Some(PinFocus::Add)
+        );
+        assert_eq!(tab_stop(&pin_stops(&[]), None, false), Some(PinFocus::Add));
+        assert_eq!(tab_stop::<PinFocus>(&[], None, false), None);
+        assert_eq!(pin_neighbour(&ids, "a", 1), Some("b".to_string()));
+        assert_eq!(pin_neighbour(&ids, "b", -1), Some("a".to_string()));
+        assert_eq!(pin_neighbour(&ids, "a", -1), None);
+        assert_eq!(pin_neighbour(&ids, "b", 1), None);
+        assert_eq!(pin_neighbour(&ids, "gone", 1), None);
+    }
+
+    /// A slider's arrows go one cell at a time from the cell the value is
+    /// in and stop at the ends; Home and End go to them.
+    #[test]
+    fn a_sliders_arrows_step_along_its_cells() {
+        let cells = [10, 12, 14, 16, 18, 20];
+        assert_eq!(slider_step(&cells, 14, 1), Some(16));
+        assert_eq!(slider_step(&cells, 14, -1), Some(12));
+        // At an end the value stays.
+        assert_eq!(slider_step(&cells, 20, 1), None);
+        assert_eq!(slider_step(&cells, 10, -1), None);
+        assert_eq!(slider_step(&cells, 14, isize::MIN), Some(10));
+        assert_eq!(slider_step(&cells, 14, isize::MAX), Some(20));
+        // A value between two cells goes to the next cell either way.
+        assert_eq!(slider_step(&cells, 15, 1), Some(16));
+        assert_eq!(slider_step(&cells, 15, -1), Some(14));
+        // Past an end: towards the range it comes to the end, away from
+        // it the value stays.
+        assert_eq!(slider_step(&cells, 3, 1), Some(10));
+        assert_eq!(slider_step(&cells, 3, -1), None);
+        assert_eq!(slider_step(&cells, 25, -1), Some(20));
+        assert_eq!(slider_step(&cells, 25, 1), None);
+        // A Zoom level stored as -0.7 on a grid of halves.
+        let zoom = [-2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5];
+        assert_eq!(slider_step(&zoom, -0.7, -1), Some(-1.0));
+        assert_eq!(slider_step(&zoom, -0.7, 1), Some(-0.5));
+        assert_eq!(slider_step(&[0.0, 0.5, 1.0], 0.5, 1), Some(1.0));
+        assert_eq!(slider_step::<i64>(&[], 3, 1), None);
+    }
+
+    /// An open list's highlight moves with the arrows and stops at its
+    /// ends; Home, End and the page keys go to them.
+    #[test]
+    fn an_open_lists_arrows_stop_at_its_ends() {
+        assert_eq!(menu_move(0, 3, "down"), 1);
+        assert_eq!(menu_move(2, 3, "down"), 2);
+        assert_eq!(menu_move(0, 3, "up"), 0);
+        assert_eq!(menu_move(1, 3, "home"), 0);
+        assert_eq!(menu_move(1, 3, "end"), 2);
+        assert_eq!(menu_move(1, 3, "pagedown"), 2);
+        assert_eq!(menu_move(5, 3, "x"), 2);
+        assert_eq!(menu_move(0, 0, "down"), 0);
+    }
+
+    /// The controls of a row the keyboard stops on, left to right: every
+    /// control that acts, nothing drawn and dead, nothing on a heading.
+    #[test]
+    fn a_rows_stops_are_its_live_controls_in_order() {
+        let (_dir, state) = vault();
+        let parts = |items: Vec<Item>| -> Vec<(String, Vec<Part>)> {
+            items
+                .iter()
+                .map(|item| (item.name.to_string(), row_parts(item, false)))
+                .filter(|(_, parts)| !parts.is_empty())
+                .collect()
+        };
+        let editor = parts(SettingsView::editor_items(&state));
+        let names: Vec<&str> = editor.iter().map(|(n, _)| n.as_str()).collect();
+        assert!(names.contains(&"Line numbers"), "{names:?}");
+        // The zoom level row is a reset and then the slider, the font size
+        // row the slider alone.
+        let appearance = parts(SettingsView::appearance_items(
+            &state,
+            &CssFolders::default(),
+            None,
+        ));
+        let interface = parts(SettingsView::interface_items(&state));
+        let zoom = interface
+            .iter()
+            .find(|(n, _)| n == "Zoom level")
+            .expect("the row");
+        assert_eq!(zoom.1, [Part::Restore, Part::Main]);
+        let size = appearance
+            .iter()
+            .find(|(n, _)| n == "Font size")
+            .expect("the row");
+        assert_eq!(size.1, [Part::Main]);
+        let accent = appearance
+            .iter()
+            .find(|(n, _)| n == "Accent color")
+            .expect("the row");
+        assert_eq!(accent.1, [Part::Restore, Part::Main]);
+        let themes = appearance
+            .iter()
+            .find(|(n, _)| n == "Themes")
+            .expect("the row");
+        assert_eq!(themes.1, [Part::Folder, Part::Main]);
+        assert!(editor.iter().all(|(_, p)| !p.is_empty()));
+        // A heading and a control that is only drawn have none.
+        assert!(row_parts(&heading("Display"), false).is_empty());
+        assert!(row_parts(
+            &item("Web viewer data", "", Control::Button("Clear".into())),
+            false
+        )
+        .is_empty());
+        // A plugin's disabled control and its multi-line text have none.
+        let tab = plugin_tab(vec![
+            plugin_row("a", "Live", PluginControl::Toggle(true)),
+            PluginRow {
+                disabled: true,
+                ..plugin_row("b", "Dead", PluginControl::Toggle(true))
+            },
+            plugin_row(
+                "c",
+                "Lines",
+                PluginControl::Text {
+                    value: "one\ntwo".into(),
+                    placeholder: String::new(),
+                    area: true,
+                },
+            ),
+        ]);
+        let rows = parts(SettingsView::plugin_tab_items(&tab));
+        assert_eq!(rows, [("Live".to_string(), vec![Part::Main])]);
+    }
+
+    /// Text from a plugin's manifest, however it is written, is one line of
+    /// the Community plugins list of a bounded length, with every character
+    /// that would not show as itself shown as its number.
+    #[test]
+    fn a_hostile_manifest_is_shown_as_text_on_one_bounded_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let plugins = dir.path().join(".obsidian/plugins");
+        let hostile = [
+            // A line break, a tab and a carriage return in each field.
+            (
+                "lines",
+                serde_json::json!({
+                    "id": "lines", "name": "Two\nLines", "version": "1.0\r\n9",
+                    "author": "A\tB", "description": "first line\nsecond line\u{2028}third",
+                }),
+            ),
+            // Direction overrides and isolates, which turn the rest round.
+            (
+                "bidi",
+                serde_json::json!({
+                    "id": "bidi", "name": "evil\u{202E}txt.exe", "version": "1\u{2066}0",
+                    "author": "\u{202B}Mallory", "description": "safe\u{202D}reversed\u{2069}",
+                }),
+            ),
+            // Markup, a link, an icon name and a path, which are text.
+            (
+                "markup",
+                serde_json::json!({
+                    "id": "markup", "name": "<b>Bold</b> [[Note]]", "version": "lucide-x",
+                    "author": "[me](https://example.com)",
+                    "description": "**strong** <img src=x onerror=alert(1)> ../../etc/passwd file:///etc/passwd obsidian://open?vault=x",
+                }),
+            ),
+            // NUL and the other controls, zero widths, private use, a pile
+            // of combining marks and a non-character.
+            (
+                "hidden",
+                serde_json::json!({
+                    "id": "hidden", "name": "A\u{0}B\u{7}C\u{200B}D\u{E000}E\u{FFFF}",
+                    "version": "", "author": "",
+                    "description": format!("Z{}", "\u{301}".repeat(40)),
+                }),
+            ),
+            // Very long fields.
+            (
+                "long",
+                serde_json::json!({
+                    "id": "long", "name": "N".repeat(10_000), "version": "9".repeat(5_000),
+                    "author": "W".repeat(10_000), "description": "d ".repeat(50_000),
+                }),
+            ),
+        ];
+        for (id, manifest) in &hostile {
+            let folder = plugins.join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("manifest.json"), manifest.to_string()).unwrap();
+        }
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        assert_eq!(
+            state.plugin_manifests.len(),
+            hostile.len(),
+            "every manifest read"
+        );
+        let rows: Vec<Item> = SettingsView::listed_plugin_items(&state)
+            .into_iter()
+            .filter(|i| i.flag.is_some())
+            .collect();
+        assert_eq!(rows.len(), hostile.len());
+        let shows_as_itself = |c: char| {
+            !c.is_control()
+                && !(c.is_whitespace() && c != ' ')
+                && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+                    | '\u{2060}'..='\u{206F}' | '\u{E000}'..='\u{F8FF}' | '\u{FFFF}')
+        };
+        for row in &rows {
+            for text in [&row.name, &row.desc] {
+                assert!(text.chars().all(shows_as_itself), "{text:?}");
+                assert!(!text.contains('\n'));
+            }
+            // Name, version and author at their most, and the joins.
+            assert!(
+                row.name.chars().count() <= 64 + 3 + 32 + 4 + 64 + 3,
+                "{}",
+                row.name.len()
+            );
+            assert!(row.desc.chars().count() <= MANIFEST_DESCRIPTION_SHOWN + 1);
+        }
+        let by_id = |id: &str| -> &Item {
+            let at = state
+                .plugin_manifests
+                .iter()
+                .position(|m| m.id == id)
+                .unwrap();
+            &rows[at]
+        };
+        assert_eq!(
+            by_id("lines").name,
+            "Two‹U+000A›Lines v1.0‹U+000D›‹U+000A›9 By A‹U+0009›B"
+        );
+        assert_eq!(
+            by_id("lines").desc,
+            "first line‹U+000A›second line‹U+2028›third"
+        );
+        assert_eq!(
+            by_id("bidi").name,
+            "evil‹U+202E›txt.exe v1‹U+2066›0 By ‹U+202B›Mallory"
+        );
+        // Markup, links, icon names and paths are left as the text they are.
+        assert_eq!(
+            by_id("markup").name,
+            "<b>Bold</b> [[Note]] vlucide-x By [me](https://example.com)"
+        );
+        assert!(by_id("markup").desc.starts_with("**strong** <img src=x"));
+        assert_eq!(
+            by_id("hidden").name,
+            "A‹U+0000›B‹U+0007›C‹U+200B›D‹U+E000›E‹U+FFFF›"
+        );
+        // Three marks stand on a character; the rest are numbered, and the
+        // description is cut short.
+        assert!(by_id("hidden")
+            .desc
+            .starts_with("Z\u{301}\u{301}\u{301}‹U+0301›"));
+        let long = by_id("long");
+        assert!(
+            long.name.starts_with(&format!("{}… v", "N".repeat(64))),
+            "{}",
+            &long.name[..80]
+        );
+        assert!(long.name.ends_with(&format!(" By {}…", "W".repeat(64))));
+        assert!(long.desc.ends_with('…'));
+        // The ids, which the toggles write, are the manifests' own.
+        let flags: Vec<Option<Flag>> = rows.iter().map(|r| r.flag.clone()).collect();
+        for (id, _) in &hostile {
+            assert!(
+                flags.contains(&Some(Flag::CommunityPlugin(id.to_string()))),
+                "{id}"
+            );
+        }
+    }
+
+    /// Names in other scripts and emoji are shown as they are written:
+    /// the joiners they need are kept, an RTL field is isolated so the
+    /// title's fields keep their order, and a cut falls between grapheme
+    /// clusters.
+    #[test]
+    fn a_manifest_in_any_script_is_shown_as_written() {
+        let title = |n: &str, v: &str, a: &str| manifest_text(n, v, a, "").0;
+        let desc = |d: &str| manifest_text("x", "", "", d).1;
+        // Persian with a zero-width non-joiner, a Hindi conjunct with a
+        // joiner: kept.
+        assert_eq!(desc("می\u{200c}شود"), "می\u{200c}شود");
+        assert_eq!(title("क्\u{200d}ष नोट्स", "", ""), "क्\u{200d}ष नोट्स");
+        // An emoji family, a heart with its variation selector, a
+        // subdivision flag: kept whole.
+        let family = "Family 👨\u{200d}👩\u{200d}👧 Heart ❤\u{fe0f}";
+        assert_eq!(title(family, "", ""), family);
+        let flag = "🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f} flag";
+        assert_eq!(desc(flag), flag);
+        // An Arabic name and author: each field isolated, so " v1.0 By "
+        // stays between them.
+        assert_eq!(
+            title("ملاحظات يومية", "1.0", "سارة"),
+            "\u{2068}ملاحظات يومية\u{2069} v\u{2068}1.0\u{2069} By \u{2068}سارة\u{2069}"
+        );
+        assert_eq!(
+            title("Daily", "2", "דנה"),
+            "\u{2068}Daily\u{2069} v\u{2068}2\u{2069} By \u{2068}דנה\u{2069}"
+        );
+        // An all-left-to-right title is not touched.
+        assert_eq!(title("Daily", "2", "Dana"), "Daily v2 By Dana");
+        // A cut never splits a flag or takes a letter's mark from it.
+        let capped = title(&format!("{}🇫🇷", "a".repeat(63)), "", "");
+        assert_eq!(capped, format!("{}…", "a".repeat(63)));
+        let marked = title(&format!("{}e\u{301}x", "a".repeat(63)), "", "");
+        assert_eq!(marked, format!("{}…", "a".repeat(63)));
+        // Joiners that join nothing, a run of them, and the direction
+        // marks are still numbered.
+        assert_eq!(desc("\u{200d}a"), "‹U+200D›a");
+        assert_eq!(desc(" \u{fe0f}"), " ‹U+FE0F›");
+        assert_eq!(desc("a\u{200d}\u{200d}b"), "a\u{200d}‹U+200D›b");
+        assert_eq!(
+            desc("a\u{200e}b\u{200f}c\u{2066}d"),
+            "a‹U+200E›b‹U+200F›c‹U+2066›d"
+        );
+        assert_eq!(
+            desc(&format!("🏴{}", "\u{e0061}".repeat(20)))
+                .matches("‹U+E0061›")
+                .count(),
+            12
+        );
+    }
+
+    /// Only the keys that move repeat while held; one that presses,
+    /// toggles, deletes or opens acts once.
+    #[test]
+    fn a_held_key_repeats_only_when_it_moves() {
+        let plain = gpui::Modifiers::default();
+        let shift = gpui::Modifiers {
+            shift: true,
+            ..Default::default()
+        };
+        let alt = gpui::Modifiers {
+            alt: true,
+            ..Default::default()
+        };
+        for key in ["tab", "up", "down", "left", "right"] {
+            assert!(held_key_repeats(key, &plain), "{key}");
+        }
+        assert!(held_key_repeats("tab", &shift));
+        for key in ["enter", "space", "escape", "home", "end", "a"] {
+            assert!(!held_key_repeats(key, &plain), "{key}");
+        }
+        // Alt+Down opens a dropdown and Alt+arrows move a pinned row.
+        assert!(!held_key_repeats("down", &alt));
+        assert!(!held_key_repeats("up", &alt));
+    }
+
+    /// A stop that is no longer shown gives way to one that is.
+    #[test]
+    fn a_stop_that_has_gone_gives_way_to_one_shown() {
+        let hotkeys = vec![
+            Stop::Nav,
+            Stop::HotkeySearch,
+            Stop::HotkeyChip(HotkeyFilter::All),
+        ];
+        let gone = Stop::HotkeyAdd("editor:toggle-bold".into());
+        assert_eq!(ring_settled(&gone, &hotkeys), Some(Stop::HotkeySearch));
+        let deleted = Stop::HotkeyDelete("editor:toggle-bold".into(), 0);
+        assert_eq!(ring_settled(&deleted, &hotkeys), Some(Stop::HotkeySearch));
+        assert_eq!(ring_settled(&Stop::HotkeySearch, &hotkeys), None);
+        let pins = vec![Stop::Nav, Stop::Pin(PinFocus::Add)];
+        let row = Stop::Pin(PinFocus::Delete("a".into()));
+        assert_eq!(ring_settled(&row, &pins), Some(Stop::Pin(PinFocus::Add)));
+        let hidden = Stop::Row {
+            name: "Attachment folder path".into(),
+            nth: 0,
+            part: Part::Main,
+        };
+        assert_eq!(ring_settled(&hidden, &[Stop::Nav]), Some(Stop::Nav));
+        // A Hotkeys stop on another section goes to the section list.
+        assert_eq!(ring_settled(&gone, &[Stop::Nav]), Some(Stop::Nav));
+    }
+
+    /// A pin added, moved and removed through
+    /// [`VaultState::apply_setting`] leaves Obsidian 1.15.1's bytes in
+    /// `command-palette.json` (`s03`, `s06`, `s09`), and the state the
+    /// palette reads follows each write.
+    #[test]
+    fn pinned_commands_are_written_and_read_back_by_the_palette() {
+        let (dir, state) = vault();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let apply = |edit: &dyn Fn(&mut CommandPaletteConfig) -> bool| {
+            let mut config = state.vault().command_palette_config().unwrap();
+            assert!(edit(&mut config));
+            state
+                .apply_setting(&SettingChange::CommandPalette(config))
+                .unwrap();
+            std::fs::read_to_string(&path).unwrap()
+        };
+        assert!(!path.exists());
+        assert_eq!(
+            apply(&|c| c.pin("editor:toggle-bold")),
+            "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}"
+        );
+        assert_eq!(
+            apply(&|c| c.pin("switcher:open")),
+            "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"switcher:open\"\n  ]\n}"
+        );
+        assert_eq!(
+            state.palette().pinned,
+            ["editor:toggle-bold", "switcher:open"]
+        );
+        assert_eq!(
+            apply(&|c| c.move_pin("switcher:open", "editor:toggle-bold")),
+            "{\n  \"pinned\": [\n    \"switcher:open\",\n    \"editor:toggle-bold\"\n  ]\n}"
+        );
+        assert_eq!(
+            state.palette().pinned,
+            ["switcher:open", "editor:toggle-bold"]
+        );
+        assert_eq!(
+            apply(&|c| c.unpin("switcher:open")),
+            "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}"
+        );
+        assert_eq!(apply(&|c| c.unpin("editor:toggle-bold")), "{}");
+        assert!(state.palette().pinned.is_empty());
+        assert_eq!(
+            SettingChange::CommandPalette(CommandPaletteConfig::default()).file(),
+            "command-palette.json"
+        );
+    }
+
+    /// `command-palette.json` written from outside while the tab still
+    /// lists the pins it read: a Delete on a row the file no longer has,
+    /// and an add of a command the file already pins, write nothing and
+    /// leave the tab and the palette with the file's pins, not with a row
+    /// whose Delete does nothing; a change that does apply is made over the
+    /// file's pins, so the one written from outside is kept.
+    #[test]
+    fn a_pin_edit_follows_a_file_written_from_outside() {
+        let (dir, state) = vault();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        assert_eq!(state.palette().pinned, ["editor:toggle-bold"]);
+        let outside = "\u{feff}{\"zzz\":1,\"pinned\":[\"switcher:open\",\"editor:save-file\"]}\r\n";
+        std::fs::write(&path, outside).unwrap();
+        // Delete on the row that is still drawn.
+        let nothing = pin_edit(&state, |c| c.unpin("editor:toggle-bold"));
+        assert!(matches!(nothing, Ok(None)));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), outside);
+        assert_eq!(
+            state.palette().pinned,
+            ["switcher:open", "editor:save-file"]
+        );
+        // The watcher's reading of the same file changes nothing more.
+        assert_eq!(state.reload_palette(), Ok(false));
+        std::fs::write(&path, r#"{"pinned":["editor:save-file"]}"#).unwrap();
+        assert_eq!(state.reload_palette(), Ok(true));
+        assert_eq!(state.palette().pinned, ["editor:save-file"]);
+        // An add over a file that has gained a pin keeps that pin.
+        std::fs::write(&path, r#"{"pinned":["editor:save-file","graph:open"]}"#).unwrap();
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        assert_eq!(
+            state.palette().pinned,
+            ["editor:save-file", "graph:open", "editor:toggle-bold"]
+        );
+    }
+
+    /// A `command-palette.json` nobody can read as pins (not JSON, a
+    /// `pinned` that is not a list, a list holding a number) is left byte
+    /// for byte, the pins in hand stay, and the change is refused with the
+    /// words of a notice rather than dropped without one.
+    #[test]
+    fn a_pin_edit_over_an_unreadable_file_says_so_and_writes_nothing() {
+        let (dir, state) = vault();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        for body in [
+            "{not json",
+            r#"{"pinned":"editor:toggle-bold","k":1}"#,
+            r#"{"pinned":["editor:toggle-bold",5]}"#,
+        ] {
+            std::fs::write(&path, body).unwrap();
+            for edit in [
+                (&|c: &mut CommandPaletteConfig| c.pin("switcher:open")) as &dyn Fn(&mut _) -> bool,
+                &|c: &mut CommandPaletteConfig| c.unpin("editor:toggle-bold"),
+                &|c: &mut CommandPaletteConfig| c.unpin("no-such:command"),
+            ] {
+                let refused = pin_edit(&state, edit).unwrap_err();
+                assert!(
+                    refused.starts_with("command-palette.json could not be read: "),
+                    "{refused}"
+                );
+            }
+            assert!(state.reload_palette().is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), body);
+            assert_eq!(state.palette().pinned, ["editor:toggle-bold"]);
+        }
     }
 
     /// The Backlinks tab: one toggle, off by default, writing
@@ -9571,11 +13253,11 @@ mod tests {
     /// than dropping the key.
     #[test]
     fn the_accent_row_stores_a_hex_and_restores_to_empty() {
-        assert_eq!(normalize_accent("#E11D48"), "#e11d48");
-        assert_eq!(normalize_accent("e11d48"), "#e11d48");
-        assert_eq!(normalize_accent(" #f0a "), "#ff00aa");
+        assert_eq!(normalize_hex("#E11D48"), "#e11d48");
+        assert_eq!(normalize_hex("e11d48"), "#e11d48");
+        assert_eq!(normalize_hex(" #f0a "), "#ff00aa");
         for bad in ["", "   ", "#12345", "rebeccapurple", "#gggggg"] {
-            assert_eq!(normalize_accent(bad), "", "{bad}");
+            assert_eq!(normalize_hex(bad), "", "{bad}");
         }
         let (dir, mut state) = vault_with_css();
         state
@@ -9602,57 +13284,11 @@ mod tests {
         assert!(crate::theme::accent_swatch("").is_none());
     }
 
-    /// The picker's colour model: a hex round-trips through it, the
-    /// square and the bar map a point to the channel each one moves, and a
-    /// picker opened on "no accent set" starts from the theme's own.
+    /// Every preset is a hex the file can hold, or the empty default.
     #[test]
-    fn the_accent_picker_maps_points_to_colours() {
-        for hex in [
-            "#be4f2d", "#ff5721", "#000000", "#ffffff", "#8a5cf6", "#00ff80",
-        ] {
-            let hsv = Hsv::of_hex(hex).unwrap();
-            assert_eq!(hsv.hex(), hex);
-        }
-        assert_eq!(Hsv::of_hex(""), None);
-        assert_eq!(Hsv::of_hex("nope"), None);
-        let brick = Hsv::of_hex("#be4f2d").unwrap();
-        assert!((brick.h - 14.).abs() < 1., "{}", brick.h);
-
-        let square = Bounds::new(gpui::point(px(10.), px(20.)), size(px(200.), px(100.)));
-        assert_eq!(square_pick(square, gpui::point(px(10.), px(20.))), (0., 1.));
-        assert_eq!(
-            square_pick(square, gpui::point(px(210.), px(120.))),
-            (1., 0.)
-        );
-        assert_eq!(
-            square_pick(square, gpui::point(px(110.), px(70.))),
-            (0.5, 0.5)
-        );
-        // Past the edges the pick stays on them.
-        assert_eq!(
-            square_pick(square, gpui::point(px(-50.), px(500.))),
-            (0., 0.)
-        );
-        let bar = Bounds::new(gpui::point(px(0.), px(0.)), size(px(360.), px(12.)));
-        assert_eq!(bar_pick(bar, gpui::point(px(90.), px(6.))), 90.);
-        assert_eq!(bar_pick(bar, gpui::point(px(9999.), px(6.))), 359.);
-
-        let fallback = hsla(14. / 360., 0.62, 0.46, 1.);
-        let fresh = AccentPicker::new("", fallback);
-        assert_eq!(fresh.hex_for_test(), "#be4f2d");
-        assert_eq!(fresh.from, "");
-        let set = AccentPicker::new("#E11D48", fallback);
-        assert_eq!(set.hex_for_test(), "#e11d48");
-        assert_eq!(set.from, "#e11d48");
-        // Every preset is a hex the file can hold, or the empty default.
+    fn the_accent_presets_are_hexes() {
         for (_, hex) in PICKER_PRESETS {
             assert!(hex.is_empty() || Hsv::of_hex(hex).is_some(), "{hex}");
-        }
-    }
-
-    impl AccentPicker {
-        fn hex_for_test(&self) -> String {
-            self.hsv.hex()
         }
     }
 
@@ -10210,5 +13846,611 @@ mod tests {
         assert_eq!(next, CorePlugins::List(Vec::new()));
         let next = toggled_core_plugin(Some(&next), "graph", false);
         assert_eq!(next, CorePlugins::List(vec!["graph".into()]));
+    }
+
+    // ----- a community plugin's tab ---------------------------------------
+
+    /// Two rows of one title (two installed plugins of one name and
+    /// version, two headings a plugin calls the same) are still two
+    /// elements: one id for both is one accessibility node, which gpui
+    /// panics on in a debug build and drops in a release one.
+    #[test]
+    fn rows_of_one_title_have_ids_of_their_own() {
+        let rows = vec![
+            heading("Twin"),
+            toggle("Twin", "", false, Flag::NativePlugin("a".into())),
+            toggle("Twin", "", false, Flag::NativePlugin("b".into())),
+            heading("Twin"),
+            item("Other", "", Control::None),
+            toggle("Twin", "", true, Flag::NativePlugin("c".into())),
+        ];
+        let nth = rows_called_the_same(&rows);
+        assert_eq!(nth, [0, 0, 1, 1, 0, 2]);
+        let ids: std::collections::HashSet<gpui::ElementId> = rows
+            .iter()
+            .zip(&nth)
+            .map(|(row, nth)| {
+                let prefix = if row.heading {
+                    "settings-heading"
+                } else {
+                    "settings-row"
+                };
+                row_id(prefix, &row.name, *nth)
+            })
+            .collect();
+        assert_eq!(ids.len(), rows.len());
+        // A title that is no repeat keeps the id it always had.
+        assert_eq!(
+            row_id("settings-row", "Other", 0),
+            gpui::ElementId::Name("settings-row-Other".into())
+        );
+    }
+
+    fn plugin_row(id: &str, name: &str, control: PluginControl) -> PluginRow {
+        PluginRow {
+            id: id.into(),
+            name: name.into(),
+            desc: format!("About {name}."),
+            heading: false,
+            disabled: false,
+            control,
+        }
+    }
+
+    fn plugin_tab(rows: Vec<PluginRow>) -> PluginTab {
+        PluginTab {
+            plugin: interned("word-count").expect("an id"),
+            name: "Word Count".into(),
+            keeps_data: true,
+            rows: Ok(rows),
+        }
+    }
+
+    #[test]
+    fn a_plugin_tab_draws_each_row_as_the_control_of_its_kind() {
+        let tab = plugin_tab(vec![
+            PluginRow {
+                heading: true,
+                ..plugin_row("", "Counting", PluginControl::None)
+            },
+            plugin_row("note", "A note", PluginControl::None),
+            plugin_row("loud", "Loud", PluginControl::Toggle(true)),
+            plugin_row(
+                "label",
+                "Label",
+                PluginControl::Text {
+                    value: "words".into(),
+                    placeholder: "Label".into(),
+                    area: false,
+                },
+            ),
+            plugin_row(
+                "unit",
+                "Unit",
+                PluginControl::Dropdown {
+                    options: vec![
+                        ("w".into(), "Words".into()),
+                        ("c".into(), "Characters".into()),
+                    ],
+                    value: "c".into(),
+                },
+            ),
+            plugin_row(
+                "speed",
+                "Speed",
+                PluginControl::Slider {
+                    min: 0.0,
+                    max: 1.0,
+                    step: 0.1,
+                    value: 0.1 + 0.2,
+                },
+            ),
+            PluginRow {
+                disabled: true,
+                ..plugin_row(
+                    "reset",
+                    "Reset",
+                    PluginControl::Button {
+                        text: "Reset".into(),
+                        cta: false,
+                        warning: true,
+                    },
+                )
+            },
+        ]);
+        let items = SettingsView::plugin_tab_items(&tab);
+        let drawn: Vec<(&str, bool, Control)> = items
+            .iter()
+            .map(|i| (i.name.as_ref(), i.heading, i.control.clone()))
+            .collect();
+        assert_eq!(
+            drawn,
+            [
+                ("Counting", true, Control::None),
+                ("A note", false, Control::None),
+                ("Loud", false, Control::Toggle(true)),
+                ("Label", false, Control::Text("words".into())),
+                ("Unit", false, Control::Dropdown("Characters".into())),
+                ("Speed", false, Control::Slider("0.3".into())),
+                ("Reset", false, Control::Button("Reset".into())),
+            ]
+        );
+        assert_eq!(items[2].desc.as_ref(), "About Loud.");
+        // A row with a control names its plugin and its setting; a heading
+        // and a row of text name nothing, and nothing writes a config file.
+        let cells: Vec<Option<(&str, &str, bool)>> = items
+            .iter()
+            .map(|i| {
+                i.plugin
+                    .as_ref()
+                    .map(|c| (c.plugin, c.id.as_str(), c.disabled))
+            })
+            .collect();
+        assert_eq!(
+            cells,
+            [
+                None,
+                None,
+                Some(("word-count", "loud", false)),
+                Some(("word-count", "label", false)),
+                Some(("word-count", "unit", false)),
+                Some(("word-count", "speed", false)),
+                Some(("word-count", "reset", true)),
+            ]
+        );
+        assert!(items.iter().all(|i| {
+            i.flag.is_none() && i.typed.is_none() && i.field.is_none() && i.number.is_none()
+        }));
+        assert!(items.iter().all(|i| i.honored == Honored::Live));
+    }
+
+    #[test]
+    fn a_plugin_tab_says_when_nothing_is_kept_and_when_the_rows_could_not_be_had() {
+        let unkept = PluginTab {
+            keeps_data: false,
+            ..plugin_tab(vec![plugin_row(
+                "loud",
+                "Loud",
+                PluginControl::Toggle(false),
+            )])
+        };
+        let items = SettingsView::plugin_tab_items(&unkept);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].name.as_ref(), "Settings are not kept");
+        assert!(items[0].desc.contains("pluginData"));
+        assert!(items[0].plugin.is_none());
+        let failed = PluginTab {
+            rows: Err("the settings tab ran past its time limit".into()),
+            ..plugin_tab(Vec::new())
+        };
+        let items = SettingsView::plugin_tab_items(&failed);
+        assert_eq!(items.len(), 1);
+        assert_eq!(
+            items[0].desc.as_ref(),
+            "Word Count: the settings tab ran past its time limit."
+        );
+        // A tab is the component's `settings` export, whatever it lists.
+        let items = SettingsView::plugin_tab_items(&plugin_tab(Vec::new()));
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].name.as_ref(), "No settings");
+        assert_eq!(items[0].desc.as_ref(), "Word Count lists no settings here.");
+    }
+
+    #[test]
+    fn a_text_area_holding_line_breaks_is_shown_and_tagged() {
+        let area = |value: &str| {
+            let control = PluginControl::Text {
+                value: value.into(),
+                placeholder: String::new(),
+                area: true,
+            };
+            SettingsView::plugin_tab_items(&plugin_tab(vec![plugin_row("notes", "Notes", control)]))
+                .remove(0)
+        };
+        assert_eq!(area("one line").honored, Honored::Live);
+        assert_eq!(area("one\ntwo").honored, Honored::No);
+    }
+
+    #[test]
+    fn a_plugin_id_names_its_tab() {
+        let tab = Tab::parse("word-count").expect("a plugin's tab");
+        assert_eq!(tab, Tab::Community("word-count"));
+        assert_eq!(Tab::parse(tab.id()), Some(tab));
+        // A plugin's id keeps its case; a core plugin's tab comes first.
+        assert_eq!(
+            Tab::parse(" Word-Count "),
+            Some(Tab::Community("Word-Count"))
+        );
+        assert_eq!(Tab::parse("daily-notes"), Some(Tab::Plugin("daily-notes")));
+        assert_eq!(Tab::parse("Daily notes"), Some(Tab::Plugin("daily-notes")));
+        assert_eq!(Tab::parse("no such tab!"), None);
+    }
+
+    /// Obsidian's Uninstall deletes a plugin's folder and leaves Scoria's
+    /// list naming it: the id has a row of its own, and its toggle writes
+    /// the list without it, as turning any plugin off does.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn an_enabled_plugin_that_is_gone_has_a_row_that_drops_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join(".obsidian");
+        let folder = config.join("plugins/here");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"here","name":"Here","version":"1.0.0","scoria":{"apiVersion":1}}"#,
+        )
+        .unwrap();
+        // A folder with no manifest is no plugin; an id that is a path is
+        // not looked for, and is the load's error to report.
+        std::fs::create_dir_all(config.join("plugins/emptied")).unwrap();
+        let list = config.join("scoria-community-plugins.json");
+        std::fs::write(&list, r#"["ghost","here","emptied","../x","ghost"]"#).unwrap();
+        let theirs = config.join("community-plugins.json");
+        std::fs::write(&theirs, r#"["ghost"]"#).unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let rows = |state: &VaultState| -> Vec<(String, bool, Option<Flag>)> {
+            SettingsView::listed_plugin_items(state)
+                .into_iter()
+                .filter(|i| i.flag.is_some())
+                .map(|i| {
+                    let on = i.flag.as_ref().is_some_and(|f| f.is_on(state));
+                    (i.name.to_string(), on, i.flag)
+                })
+                .collect()
+        };
+        let flag = |id: &str| Some(Flag::NativePlugin(id.into()));
+        assert_eq!(
+            rows(&state),
+            [
+                ("Here v1.0.0".to_string(), true, flag("here")),
+                ("ghost".to_string(), true, flag("ghost")),
+                ("emptied".to_string(), true, flag("emptied")),
+            ]
+        );
+        let items = SettingsView::listed_plugin_items(&state);
+        let at = items.iter().position(|i| i.name == "Missing plugins");
+        assert_eq!(at, Some(items.len() - 3), "a heading over the missing rows");
+        assert!(items.iter().any(|i| i.desc == MISSING_PLUGIN));
+        // Opening Settings wrote nothing.
+        assert_eq!(
+            std::fs::read_to_string(&list).unwrap(),
+            r#"["ghost","here","emptied","../x","ghost"]"#
+        );
+        // The toggle drops the id, every copy of it, and nothing else; the
+        // file is the one a toggle writes, in its bytes, and Obsidian's
+        // list is not touched.
+        let change = Flag::NativePlugin("ghost".into()).toggled(&state);
+        assert_eq!(change.file(), "scoria-community-plugins.json");
+        let SettingChange::NativePlugins(ids) = &change else {
+            panic!("the enabled list");
+        };
+        assert_eq!(ids, &["here", "emptied", "../x"]);
+        state.apply_setting(&change).unwrap();
+        assert_eq!(
+            rows(&state).into_iter().map(|r| r.0).collect::<Vec<_>>(),
+            ["Here v1.0.0", "emptied"]
+        );
+        assert_eq!(
+            std::fs::read_to_string(&list).unwrap(),
+            "[\n  \"here\",\n  \"emptied\",\n  \"../x\"\n]"
+        );
+        assert_eq!(std::fs::read_to_string(&theirs).unwrap(), r#"["ghost"]"#);
+        // No missing plugin, no heading.
+        std::fs::write(&list, r#"["here"]"#).unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let items = SettingsView::listed_plugin_items(&state);
+        assert!(items.iter().all(|i| i.name != "Missing plugins"));
+        assert_eq!(rows(&state).len(), 1);
+    }
+
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn the_options_gear_is_on_the_row_of_a_plugin_with_a_tab() {
+        let dir = tempfile::tempdir().unwrap();
+        for id in ["word-count", "other"] {
+            let folder = dir.path().join(".obsidian/plugins").join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            let manifest = format!(
+                r#"{{"id":"{id}","name":"{id}","version":"1.0.0","scoria":{{"apiVersion":1}}}}"#
+            );
+            std::fs::write(folder.join("manifest.json"), manifest).unwrap();
+        }
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let items = SettingsView::with_gears(
+            SettingsView::listed_plugin_items(&state),
+            &[plugin_tab(Vec::new())],
+        );
+        let gears: Vec<(Option<Flag>, Option<Tab>)> = items
+            .into_iter()
+            .filter(|i| i.flag.is_some())
+            .map(|i| (i.flag, i.gear))
+            .collect();
+        assert_eq!(
+            gears,
+            [
+                (Some(Flag::NativePlugin("other".into())), None),
+                (
+                    Some(Flag::NativePlugin("word-count".into())),
+                    Some(Tab::Community("word-count"))
+                ),
+            ]
+        );
+    }
+
+    /// In Restricted mode the page is Obsidian's one row and its button,
+    /// with nothing of the plugins to switch; off, the row that turns it
+    /// on again comes first.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn the_community_plugins_page_in_restricted_mode_and_out_of_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/here");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"here","name":"Here","version":"1.0.0","scoria":{"apiVersion":1,"readVault":true,"writeVault":true}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join(".obsidian/scoria-community-plugins.json"),
+            r#"["here","gh\u202eost"]"#,
+        )
+        .unwrap();
+        // Another folder that says it is `here`, and wants nothing.
+        let decoy = dir.path().join(".obsidian/plugins/aaa");
+        std::fs::create_dir_all(&decoy).unwrap();
+        std::fs::write(
+            decoy.join("manifest.json"),
+            r#"{"id":"here","name":"Here","version":"1.0.0","scoria":{"apiVersion":1}}"#,
+        )
+        .unwrap();
+        std::fs::write(folder.join("scoria.wasm"), b"a component").unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        // Nobody has answered for a folder made just now.
+        assert_eq!(state.restricted_mode(), Switch::Unset);
+        let items = SettingsView::community_plugin_items(&state);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].name, "Allow community plugins");
+        assert_eq!(
+            items[0].control,
+            Control::Button("Exit Restricted mode".into())
+        );
+        assert_eq!(items[0].button, Some(ButtonAction::ExitRestrictedMode));
+        assert_eq!(row_parts(&items[0], false), [Part::Main]);
+        assert!(items[0]
+            .desc
+            .contains("1 plugin is enabled in this vault and is not running"));
+        let unknown = SettingsView::restricted_items(&state, Some("no folder"));
+        assert!(unknown[0].desc.ends_with("turned off yet: no folder."));
+
+        let listed = SettingsView::listed_plugin_items(&state);
+        assert_eq!(listed[0].name, "Restricted mode");
+        assert_eq!(listed[0].button, Some(ButtonAction::RestrictedMode));
+        assert_eq!(row_parts(&listed[0], false), [Part::Main]);
+
+        assert!(listed.iter().any(|i| i.name.starts_with("Here v1.0.0")
+            && i.desc.ends_with("May: read the vault, edit the vault")));
+        assert!(listed
+            .iter()
+            .any(|i| i.name == "aaa" && i.desc.contains("it will not start")));
+
+        // The question says what starts and what it may do, by the manifest
+        // it loads by, and Cancel has the keyboard.
+        let q = exit_restricted_question(&Asked::now(&state), false);
+        let lines: Vec<&str> = q.detail.iter().map(|l| l.as_ref()).collect();
+        assert_eq!(
+            lines[1..5],
+            [
+                "1 plugin is enabled in this vault and starts now:",
+                "Plugin id: here",
+                "• may read the vault; edit the vault",
+                "1 other entry of the list of enabled plugins is no plugin in this vault and starts nothing.",
+            ]
+        );
+        assert!(lines[5].contains("on this machine"));
+        assert!(q.builtin_theme);
+        assert_eq!(q.buttons[0].action, PromptAction::Submit);
+        assert_eq!(q.buttons[1].action, PromptAction::Cancel);
+        assert_eq!(q.keyboard, Some(1));
+    }
+
+    #[cfg(feature = "plugins")]
+    fn vault_with_guest(list: &[&str], manifest: &str) -> (tempfile::TempDir, VaultState) {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/test-guest");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.json"), manifest).unwrap();
+        std::fs::write(
+            folder.join("scoria.wasm"),
+            include_bytes!("../../scoria-plugin/tests/guest.wasm"),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join(".obsidian/scoria-community-plugins.json"),
+            serde_json::to_string(list).unwrap(),
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        (dir, state)
+    }
+
+    #[cfg(feature = "plugins")]
+    const GUEST_MAY: &str =
+        r#""scoria":{"apiVersion":1,"readVault":true,"writeVault":true,"pluginData":true}"#;
+
+    /// The enabled list is the vault's to write: entries made to read as
+    /// plugins that may do little are not in the question, and the one
+    /// plugin there is, after them, is, with what it may do.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn no_entry_of_the_list_can_write_the_question() {
+        let list = [
+            "word-count, which may post notices only",
+            "calendar\n• may post notices only",
+            "outline, which may read the active note",
+            "tables, which may post notices only",
+            "kanban, which may post notices only",
+            "emoji, which may post notices only",
+            "test-guest",
+        ];
+        let manifest = format!(r#"{{"id":"test-guest","name":"T","version":"1",{GUEST_MAY}}}"#);
+        let (_dir, state) = vault_with_guest(&list, &manifest);
+        let q = exit_restricted_question(&Asked::now(&state), false);
+        let said = q.detail.join("\n");
+        assert!(
+            !said.contains("calendar") && !said.contains("post notices"),
+            "{said}"
+        );
+        assert!(
+            said.contains(
+                "Plugin id: test-guest\n• may read the vault; edit the vault; keep its settings\n6 other entries"
+            ),
+            "{said}"
+        );
+        assert_eq!(state.enabled_here(), 1);
+        // Many plugins are all there, and the question says to scroll.
+        let ids: Vec<String> = (0..20).map(|n| format!("p{n}")).collect();
+        let list: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let (dir, _) = vault_with_guest(&list, &manifest);
+        for id in &ids {
+            let folder = dir.path().join(".obsidian/plugins").join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(
+                folder.join("manifest.json"),
+                manifest.replace("test-guest", id),
+            )
+            .unwrap();
+            std::fs::write(folder.join("scoria.wasm"), b"x").unwrap();
+        }
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let said = exit_restricted_question(&Asked::now(&state), false)
+            .detail
+            .join("\n");
+        assert_eq!(said.matches("• may read the vault").count(), 20);
+    }
+
+    /// A manifest the host takes is told of as the host reads it, however
+    /// its other keys are written, in the question and in the list.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_manifest_cannot_hide_what_its_plugin_may_do() {
+        for rest in [
+            r#""version":1,"#,
+            r#""author":{"name":"x"},"#,
+            r#""version":"1","version":"2","#,
+            r#""version":"1","#,
+        ] {
+            let manifest = format!(r#"{{"id":"test-guest","name":"T",{rest}{GUEST_MAY}}}"#);
+            let (_dir, state) = vault_with_guest(&["test-guest"], &manifest);
+            let said = exit_restricted_question(&Asked::now(&state), false)
+                .detail
+                .join("\n");
+            let may = "may read the vault; edit the vault; keep its settings";
+            assert!(said.contains(may), "{manifest}: {said}");
+            let rows = SettingsView::listed_plugin_items(&state);
+            let of_it: Vec<&Item> = (rows.iter())
+                .filter(|row| row.flag == Some(Flag::NativePlugin("test-guest".into())))
+                .collect();
+            assert_eq!(of_it.len(), 1, "{manifest}");
+            assert!(of_it[0]
+                .desc
+                .ends_with("May: read the vault, edit the vault, keep its settings"));
+        }
+        // One the host does not take says that it does not start.
+        let bad = r#"{"id":"test-guest","name":"T","scoria":{"apiVersion":1,"network":true}}"#;
+        let (_dir, state) = vault_with_guest(&["test-guest"], bad);
+        let said = exit_restricted_question(&Asked::now(&state), false)
+            .detail
+            .join("\n");
+        assert!(said.contains("No plugin starts now."), "{said}");
+        assert!(said.contains("• cannot be read and will not start"));
+    }
+
+    /// Whatever keeps an enabled plugin from starting, it has a row that
+    /// says so and turns it off, and it is counted.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn an_enabled_plugin_that_does_not_start_has_a_row() {
+        let good = format!(r#"{{"id":"test-guest","name":"T",{GUEST_MAY}}}"#);
+        for manifest in [
+            format!("\u{feff}{good}"),
+            format!("{good}{}", " ".repeat(70_000)),
+            r#"{"id":"test-guest","name":"T","version":"1"}"#.to_string(),
+            "no json".to_string(),
+        ] {
+            let (_dir, state) = vault_with_guest(&["test-guest"], &manifest);
+            let said = exit_restricted_question(&Asked::now(&state), false)
+                .detail
+                .join("\n");
+            assert!(
+                said.contains("• cannot be read and will not start"),
+                "{said}"
+            );
+            assert_eq!(state.enabled_here(), 1);
+            let rows = SettingsView::listed_plugin_items(&state);
+            let row = (rows.iter())
+                .find(|row| row.flag == Some(Flag::NativePlugin("test-guest".into())))
+                .unwrap();
+            assert!(row.desc.contains("it will not start"));
+        }
+        // On a disk that ignores capitals a folder answers to both names;
+        // to the host only its own is one. `SCORIA_CASEFOLD_DIR` is an empty
+        // folder on such a disk.
+        let Some(dir) = std::env::var_os("SCORIA_CASEFOLD_DIR") else {
+            return;
+        };
+        let dir = tempfile::tempdir_in(dir).unwrap();
+        let folder = dir.path().join(".obsidian/plugins/TEST-guest");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.json"), &good).unwrap();
+        std::fs::write(folder.join("scoria.wasm"), b"x").unwrap();
+        std::fs::write(
+            dir.path().join(".obsidian/scoria-community-plugins.json"),
+            r#"["test-guest"]"#,
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        assert!(folder.with_file_name("test-guest").exists());
+        assert!(state
+            .read_enabled()
+            .plugins()
+            .all(|(_, read)| read.is_err()));
+        assert_eq!(state.enabled_here(), 1);
+        assert!(SettingsView::listed_plugin_items(&state)
+            .iter()
+            .any(
+                |row| row.flag == Some(Flag::NativePlugin("test-guest".into()))
+                    && row.desc.contains("TEST-guest")
+            ));
+    }
+
+    /// An answer is to what was asked about: a manifest, a component or the
+    /// list written since is another question.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn what_changed_while_the_question_was_up_is_asked_about_again() {
+        let mild = r#"{"id":"test-guest","name":"T","scoria":{"apiVersion":1}}"#;
+        let (dir, state) = vault_with_guest(&["test-guest"], mild);
+        let config = dir.path().join(".obsidian");
+        let asked = Asked::now(&state);
+        assert!(asked.same(&Asked::now(&state)));
+        let files = [
+            (
+                "plugins/test-guest/manifest.json",
+                format!(r#"{{"id":"test-guest","name":"T",{GUEST_MAY}}}"#),
+            ),
+            ("plugins/test-guest/scoria.wasm", "other".to_string()),
+            ("scoria-community-plugins.json", "[]".to_string()),
+        ];
+        for (file, text) in files {
+            let was = std::fs::read(config.join(file)).unwrap();
+            std::fs::write(config.join(file), text).unwrap();
+            assert!(!asked.same(&Asked::now(&state)), "{file}");
+            std::fs::write(config.join(file), was).unwrap();
+            assert!(asked.same(&Asked::now(&state)), "{file}");
+        }
+        let again = exit_restricted_question(&asked, true);
+        assert!(again.detail[0].contains("changed while this question was open"));
     }
 }

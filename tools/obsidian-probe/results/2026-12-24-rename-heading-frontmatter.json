@@ -1,0 +1,2643 @@
+{
+ "fixtures": {
+  "startedAt": "2026-12-24T08:47:53.055Z",
+  "steps": {}
+ },
+ "run": {
+  "startedAt": "2026-12-24T08:47:58.915Z",
+  "steps": {
+   "s00-context": {
+    "ok": true,
+    "versions": {
+     "title": "New tab - vault - Obsidian 1.15.1",
+     "apiVersion": "undefined",
+     "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
+    },
+    "alwaysUpdateLinks": true,
+    "seeds": {
+     "Target.md": "---\nself: \"[[#Old]]\"\nselfAlias: \"[[#Old|me]]\"\nselfNamed: \"[[Target#Old]]\"\nselfList:\n  - \"[[#Old]]\"\n---\n# A\n\n## Old\n\nBody [[#Old]].\n\n## Other\n\nMore.\n",
+     "Linker.md": "---\n# leading comment\nzfirst: keep order\nup: \"[[Target#Old]]\" # trailing comment\nsingle: '[[Target#Old|alias]]'\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#old]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#Old)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#Old]]\"\n  - \"[[Target#Old|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow: [\"[[Target#Old]]\", \"[[Target#Other]]\"]\nnest:\n  deeper: \"[[Target#Old]]\"\naliases:\n  - \"[[Target#Old]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody [[Target#Old]] and [[Target#A#Old]].\n",
+     "LinkerCRLF.md": "---\r\n# leading comment\r\nzfirst: keep order\r\nup: \"[[Target#Old]]\" # trailing comment\r\nsingle: '[[Target#Old|alias]]'\r\nnested: \"[[Target#A#Old]]\"\r\ncase: \"[[Target#old]]\"\r\nother: \"[[Target#Other]]\"\r\nnote: \"[[Target]]\"\r\nself: \"[[#Old]]\"\r\nembed: \"![[Target#Old]]\"\r\nmd: \"[x](Target.md#Old)\"\r\nplain: see [[Target#Old]] here\r\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\r\nrelated:\r\n  - \"[[Target#Old]]\"\r\n  - \"[[Target#Old|alias]]\"\r\n  - \"[[Target#A#Old]]\"\r\n  - plain value\r\nflow: [\"[[Target#Old]]\", \"[[Target#Other]]\"]\r\nnest:\r\n  deeper: \"[[Target#Old]]\"\r\naliases:\r\n  - \"[[Target#Old]]\"\r\n  - Old\r\ntags:\r\n  - Old\r\nafirst: 1\r\n---\r\nBody [[Target#Old]] and [[Target#A#Old]].\r\n",
+     "LinkerBOM.md": "﻿---\n# leading comment\nzfirst: keep order\nup: \"[[Target#Old]]\" # trailing comment\nsingle: '[[Target#Old|alias]]'\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#old]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#Old)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#Old]]\"\n  - \"[[Target#Old|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow: [\"[[Target#Old]]\", \"[[Target#Other]]\"]\nnest:\n  deeper: \"[[Target#Old]]\"\naliases:\n  - \"[[Target#Old]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody [[Target#Old]] and [[Target#A#Old]].\n",
+     "FmOnly.md": "---\nup: \"[[Target#Old]]\"\nkeep: x # c\n---\nNo body links.\n"
+    }
+   },
+   "s01-rename-to-New": {
+    "ok": true,
+    "seeded": {
+     "Target.md": true,
+     "Linker.md": true,
+     "LinkerCRLF.md": true,
+     "LinkerBOM.md": true,
+     "FmOnly.md": true
+    },
+    "cacheBefore": {
+     "Target.md": {
+      "frontmatterLinks": [
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "selfAlias",
+        "link": "#Old",
+        "original": "[[#Old|me]]",
+        "displayText": "me"
+       },
+       {
+        "key": "selfNamed",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "selfList.0",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 6,
+        "col": 3,
+        "offset": 102
+       }
+      },
+      "links": [
+       "[[#Old]]"
+      ]
+     },
+     "Linker.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerCRLF.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 615
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerBOM.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "FmOnly.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 3,
+        "col": 3,
+        "offset": 40
+       }
+      },
+      "links": []
+     }
+    },
+    "caret": {
+     "line": 9,
+     "cursor": {
+      "line": 9,
+      "ch": 4
+     }
+    },
+    "ran": true,
+    "modal": {
+     "value": "Old",
+     "focused": true
+    },
+    "committedBy": "keyDown Enter",
+    "changedAfterMs": {
+     "Target.md": 0,
+     "Linker.md": 209,
+     "LinkerBOM.md": 209,
+     "FmOnly.md": 209,
+     "LinkerCRLF.md": 309
+    },
+    "after": {
+     "Target.md": "---\nself: \"[[#New]]\"\nselfAlias: \"[[#New|me]]\"\nselfNamed: \"[[Target#New]]\"\nselfList:\n  - \"[[#New]]\"\n---\n# A\n\n## New\n\nBody [[#New]].\n\n## Other\n\nMore.\n",
+     "Linker.md": "---\nzfirst: keep order\nup: \"[[Target#New]]\"\nsingle: \"[[Target#New|alias]]\"\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#New]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#New)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#New]]\"\n  - \"[[Target#New|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow:\n  - \"[[Target#New]]\"\n  - \"[[Target#Other]]\"\nnest:\n  deeper: \"[[Target#New]]\"\naliases:\n  - \"[[Target#New]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody [[Target#New]] and [[Target#A#Old]].\n",
+     "LinkerCRLF.md": "---\r\nzfirst: keep order\nup: \"[[Target#New]]\"\nsingle: \"[[Target#New|alias]]\"\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#New]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#New)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#New]]\"\n  - \"[[Target#New|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow:\n  - \"[[Target#New]]\"\n  - \"[[Target#Other]]\"\nnest:\n  deeper: \"[[Target#New]]\"\naliases:\n  - \"[[Target#New]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\r\nBody [[Target#New]] and [[Target#A#Old]].\r\n",
+     "LinkerBOM.md": "﻿---\n# leading comment\nzfirst: keep order\nup: \"[[Target#Old]]\" # trailing comment\nsingle: '[[Target#Old|alias]]'\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#old]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#Old)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#Old]]\"\n  - \"[[Target#Old|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow: [\"[[Target#Old]]\", \"[[Target#Other]]\"]\nnest:\n  deeper: \"[[Target#Old]]\"\naliases:\n  - \"[[Target#Old]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody[[Target#New]]] and [[Target#A#Old]].\n",
+     "FmOnly.md": "---\nup: \"[[Target#New]]\"\nkeep: x\n---\nNo body links.\n"
+    },
+    "unchanged": {
+     "Target.md": false,
+     "Linker.md": false,
+     "LinkerCRLF.md": false,
+     "LinkerBOM.md": false,
+     "FmOnly.md": false
+    },
+    "cacheAfter": {
+     "Target.md": {
+      "frontmatterLinks": [
+       {
+        "key": "self",
+        "link": "#New",
+        "original": "[[#New]]",
+        "displayText": "New"
+       },
+       {
+        "key": "selfAlias",
+        "link": "#New",
+        "original": "[[#New|me]]",
+        "displayText": "me"
+       },
+       {
+        "key": "selfNamed",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "selfList.0",
+        "link": "#New",
+        "original": "[[#New]]",
+        "displayText": "New"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 6,
+        "col": 3,
+        "offset": 102
+       }
+      },
+      "links": [
+       "[[#New]]"
+      ]
+     },
+     "Linker.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "single",
+        "link": "Target#New",
+        "original": "[[Target#New|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#New",
+        "original": "[x](Target.md#New)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#New",
+        "original": "[[Target#New|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 29,
+        "col": 3,
+        "offset": 555
+       }
+      },
+      "links": [
+       "[[Target#New]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerCRLF.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "single",
+        "link": "Target#New",
+        "original": "[[Target#New|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#New",
+        "original": "[x](Target.md#New)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#New",
+        "original": "[[Target#New|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 29,
+        "col": 3,
+        "offset": 556
+       }
+      },
+      "links": [
+       "[[Target#New]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerBOM.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#New]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "FmOnly.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 3,
+        "col": 3,
+        "offset": 36
+       }
+      },
+      "links": []
+     }
+    }
+   },
+   "s02-rename-with-space-and-hash": {
+    "ok": true,
+    "seeded": {
+     "Target.md": true,
+     "Linker.md": true,
+     "LinkerCRLF.md": true,
+     "LinkerBOM.md": true,
+     "FmOnly.md": true
+    },
+    "cacheBefore": {
+     "Target.md": {
+      "frontmatterLinks": [
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "selfAlias",
+        "link": "#Old",
+        "original": "[[#Old|me]]",
+        "displayText": "me"
+       },
+       {
+        "key": "selfNamed",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "selfList.0",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 6,
+        "col": 3,
+        "offset": 102
+       }
+      },
+      "links": [
+       "[[#Old]]"
+      ]
+     },
+     "Linker.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerCRLF.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 615
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerBOM.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "FmOnly.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 3,
+        "col": 3,
+        "offset": 40
+       }
+      },
+      "links": []
+     }
+    },
+    "caret": {
+     "line": 9,
+     "cursor": {
+      "line": 9,
+      "ch": 4
+     }
+    },
+    "ran": true,
+    "modal": {
+     "value": "Old",
+     "focused": true
+    },
+    "committedBy": "keyDown Enter",
+    "changedAfterMs": {
+     "Target.md": 0,
+     "Linker.md": 101,
+     "LinkerCRLF.md": 101,
+     "LinkerBOM.md": 101,
+     "FmOnly.md": 101
+    },
+    "after": {
+     "Target.md": "---\nself: \"[[#Two Words]]\"\nselfAlias: \"[[#Two Words|me]]\"\nselfNamed: \"[[Target#Two Words]]\"\nselfList:\n  - \"[[#Two Words]]\"\n---\n# A\n\n## Two#Words\n\nBody [[#Two Words]].\n\n## Other\n\nMore.\n",
+     "Linker.md": "---\nzfirst: keep order\nup: \"[[Target#Two Words]]\"\nsingle: \"[[Target#Two Words|alias]]\"\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#Two Words]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#Two%20Words)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#Two Words]]\"\n  - \"[[Target#Two Words|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow:\n  - \"[[Target#Two Words]]\"\n  - \"[[Target#Other]]\"\nnest:\n  deeper: \"[[Target#Two Words]]\"\naliases:\n  - \"[[Target#Two Words]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody [[Target#Two Words]] and [[Target#A#Old]].\n",
+     "LinkerCRLF.md": "---\r\nzfirst: keep order\nup: \"[[Target#Two Words]]\"\nsingle: \"[[Target#Two Words|alias]]\"\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#Two Words]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#Two%20Words)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#Two Words]]\"\n  - \"[[Target#Two Words|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow:\n  - \"[[Target#Two Words]]\"\n  - \"[[Target#Other]]\"\nnest:\n  deeper: \"[[Target#Two Words]]\"\naliases:\n  - \"[[Target#Two Words]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\r\nBody [[Target#Two Words]] and [[Target#A#Old]].\r\n",
+     "LinkerBOM.md": "﻿---\n# leading comment\nzfirst: keep order\nup: \"[[Target#Old]]\" # trailing comment\nsingle: '[[Target#Old|alias]]'\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#old]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#Old)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#Old]]\"\n  - \"[[Target#Old|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow: [\"[[Target#Old]]\", \"[[Target#Other]]\"]\nnest:\n  deeper: \"[[Target#Old]]\"\naliases:\n  - \"[[Target#Old]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody[[Target#Two Words]]] and [[Target#A#Old]].\n",
+     "FmOnly.md": "---\nup: \"[[Target#Two Words]]\"\nkeep: x\n---\nNo body links.\n"
+    },
+    "unchanged": {
+     "Target.md": false,
+     "Linker.md": false,
+     "LinkerCRLF.md": false,
+     "LinkerBOM.md": false,
+     "FmOnly.md": false
+    },
+    "cacheAfter": {
+     "Target.md": {
+      "frontmatterLinks": [
+       {
+        "key": "self",
+        "link": "#Two Words",
+        "original": "[[#Two Words]]",
+        "displayText": "Two Words"
+       },
+       {
+        "key": "selfAlias",
+        "link": "#Two Words",
+        "original": "[[#Two Words|me]]",
+        "displayText": "me"
+       },
+       {
+        "key": "selfNamed",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "selfList.0",
+        "link": "#Two Words",
+        "original": "[[#Two Words]]",
+        "displayText": "Two Words"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 6,
+        "col": 3,
+        "offset": 126
+       }
+      },
+      "links": [
+       "[[#Two Words]]"
+      ]
+     },
+     "Linker.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "single",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Two Words",
+        "original": "[x](Target.md#Two%20Words)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 29,
+        "col": 3,
+        "offset": 611
+       }
+      },
+      "links": [
+       "[[Target#Two Words]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerCRLF.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "single",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Two Words",
+        "original": "[x](Target.md#Two%20Words)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 29,
+        "col": 3,
+        "offset": 612
+       }
+      },
+      "links": [
+       "[[Target#Two Words]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerBOM.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#Two Words]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "FmOnly.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Two Words",
+        "original": "[[Target#Two Words]]",
+        "displayText": "Target > Two Words"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 3,
+        "col": 3,
+        "offset": 42
+       }
+      },
+      "links": []
+     }
+    }
+   },
+   "s03-own-note-odd-block": {
+    "ok": true,
+    "seeded": {
+     "Target.md": true,
+     "Linker.md": true,
+     "LinkerCRLF.md": true,
+     "LinkerBOM.md": true,
+     "FmOnly.md": true
+    },
+    "cacheBefore": {
+     "Target.md": {
+      "frontmatterLinks": [
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "flowSelf.0",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "flowSelf.1",
+        "link": "#Other",
+        "original": "[[#Other]]",
+        "displayText": "Other"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 5,
+        "col": 3,
+        "offset": 95
+       }
+      },
+      "links": [
+       "[[#Old]]"
+      ]
+     },
+     "Linker.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerCRLF.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 615
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerBOM.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#Old]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "FmOnly.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 3,
+        "col": 3,
+        "offset": 40
+       }
+      },
+      "links": []
+     }
+    },
+    "caret": {
+     "line": 8,
+     "cursor": {
+      "line": 8,
+      "ch": 4
+     }
+    },
+    "ran": true,
+    "modal": {
+     "value": "Old",
+     "focused": true
+    },
+    "committedBy": "keyDown Enter",
+    "changedAfterMs": {
+     "Target.md": 0,
+     "Linker.md": 101,
+     "LinkerCRLF.md": 101,
+     "LinkerBOM.md": 101,
+     "FmOnly.md": 101
+    },
+    "after": {
+     "Target.md": "---\nself: \"[[#New]]\"\nflowSelf:\n  - \"[[#New]]\"\n  - \"[[#Other]]\"\nzlast: 1\n---\n# A\n\n## New\n\nBody [[#New]].\n\n## Other\n",
+     "Linker.md": "---\nzfirst: keep order\nup: \"[[Target#New]]\"\nsingle: \"[[Target#New|alias]]\"\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#New]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#New)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#New]]\"\n  - \"[[Target#New|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow:\n  - \"[[Target#New]]\"\n  - \"[[Target#Other]]\"\nnest:\n  deeper: \"[[Target#New]]\"\naliases:\n  - \"[[Target#New]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody [[Target#New]] and [[Target#A#Old]].\n",
+     "LinkerCRLF.md": "---\r\nzfirst: keep order\nup: \"[[Target#New]]\"\nsingle: \"[[Target#New|alias]]\"\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#New]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#New)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#New]]\"\n  - \"[[Target#New|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow:\n  - \"[[Target#New]]\"\n  - \"[[Target#Other]]\"\nnest:\n  deeper: \"[[Target#New]]\"\naliases:\n  - \"[[Target#New]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\r\nBody [[Target#New]] and [[Target#A#Old]].\r\n",
+     "LinkerBOM.md": "﻿---\n# leading comment\nzfirst: keep order\nup: \"[[Target#Old]]\" # trailing comment\nsingle: '[[Target#Old|alias]]'\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#old]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#Old)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#Old]]\"\n  - \"[[Target#Old|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow: [\"[[Target#Old]]\", \"[[Target#Other]]\"]\nnest:\n  deeper: \"[[Target#Old]]\"\naliases:\n  - \"[[Target#Old]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody[[Target#New]]] and [[Target#A#Old]].\n",
+     "FmOnly.md": "---\nup: \"[[Target#New]]\"\nkeep: x\n---\nNo body links.\n"
+    },
+    "unchanged": {
+     "Target.md": false,
+     "Linker.md": false,
+     "LinkerCRLF.md": false,
+     "LinkerBOM.md": false,
+     "FmOnly.md": false
+    },
+    "cacheAfter": {
+     "Target.md": {
+      "frontmatterLinks": [
+       {
+        "key": "self",
+        "link": "#New",
+        "original": "[[#New]]",
+        "displayText": "New"
+       },
+       {
+        "key": "flowSelf.0",
+        "link": "#New",
+        "original": "[[#New]]",
+        "displayText": "New"
+       },
+       {
+        "key": "flowSelf.1",
+        "link": "#Other",
+        "original": "[[#Other]]",
+        "displayText": "Other"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 6,
+        "col": 3,
+        "offset": 75
+       }
+      },
+      "links": [
+       "[[#New]]"
+      ]
+     },
+     "Linker.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "single",
+        "link": "Target#New",
+        "original": "[[Target#New|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#New",
+        "original": "[x](Target.md#New)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#New",
+        "original": "[[Target#New|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 29,
+        "col": 3,
+        "offset": 555
+       }
+      },
+      "links": [
+       "[[Target#New]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerCRLF.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "single",
+        "link": "Target#New",
+        "original": "[[Target#New|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#New",
+        "original": "[x](Target.md#New)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#New",
+        "original": "[[Target#New|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 29,
+        "col": 3,
+        "offset": 556
+       }
+      },
+      "links": [
+       "[[Target#New]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "LinkerBOM.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "single",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "nested",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "case",
+        "link": "Target#old",
+        "original": "[[Target#old]]",
+        "displayText": "Target > old"
+       },
+       {
+        "key": "other",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "note",
+        "link": "Target",
+        "original": "[[Target]]",
+        "displayText": "Target"
+       },
+       {
+        "key": "self",
+        "link": "#Old",
+        "original": "[[#Old]]",
+        "displayText": "Old"
+       },
+       {
+        "key": "md",
+        "link": "Target.md#Old",
+        "original": "[x](Target.md#Old)",
+        "displayText": "x"
+       },
+       {
+        "key": "two",
+        "link": "Target#Old]] and [[Target#Old",
+        "original": "[[Target#Old]] and [[Target#Old|b]]",
+        "displayText": "b"
+       },
+       {
+        "key": "related.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "related.1",
+        "link": "Target#Old",
+        "original": "[[Target#Old|alias]]",
+        "displayText": "alias"
+       },
+       {
+        "key": "related.2",
+        "link": "Target#A#Old",
+        "original": "[[Target#A#Old]]",
+        "displayText": "Target > A > Old"
+       },
+       {
+        "key": "flow.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "flow.1",
+        "link": "Target#Other",
+        "original": "[[Target#Other]]",
+        "displayText": "Target > Other"
+       },
+       {
+        "key": "nest.deeper",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       },
+       {
+        "key": "aliases.0",
+        "link": "Target#Old",
+        "original": "[[Target#Old]]",
+        "displayText": "Target > Old"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 28,
+        "col": 3,
+        "offset": 587
+       }
+      },
+      "links": [
+       "[[Target#New]]",
+       "[[Target#A#Old]]"
+      ]
+     },
+     "FmOnly.md": {
+      "frontmatterLinks": [
+       {
+        "key": "up",
+        "link": "Target#New",
+        "original": "[[Target#New]]",
+        "displayText": "Target > New"
+       }
+      ],
+      "frontmatterPosition": {
+       "start": {
+        "line": 0,
+        "col": 0,
+        "offset": 0
+       },
+       "end": {
+        "line": 3,
+        "col": 3,
+        "offset": 36
+       }
+      },
+      "links": []
+     }
+    }
+   }
+  }
+ }
+}

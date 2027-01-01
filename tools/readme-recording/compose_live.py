@@ -4,7 +4,7 @@ shortcut overlay in the band under the window and the pointer drawn where the cl
 The pointer and the keys reach Scoria over the control socket, so the compositor has no cursor
 to film and no keyboard to listen to; both are drawn here from the clip's own log."""
 import json, os, subprocess, sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("SCORIA_REC_WORK", HERE)
@@ -13,18 +13,24 @@ clip, out = sys.argv[1], sys.argv[2]
 W = int(sys.argv[3]) if len(sys.argv) > 3 else 1000
 FPS = float(sys.argv[4]) if len(sys.argv) > 4 else 20   # 100 / FPS must be whole: a GIF counts in centiseconds
 d = os.path.join(ROOT, "live", clip)
-raw = os.path.join(d, "raw.mkv")
 log = json.load(open(os.path.join(d, "events.json")))
 events, win = log["events"], log["win"]
+MAC = "p0" in log                           # filmed by mac/scap, not wf-recorder
+raw = os.path.join(d, "raw.mov" if MAC else "raw.mkv")
 
 # --- line the log up with the film ----------------------------------------------------------
-# The film's first frame is the idle window; its second is the first thing the clip did.
-pts = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time",
-                      "-of", "csv=p=0", "-read_intervals", "%+8", raw], capture_output=True, text=True).stdout.split()
-pts = [float(p.strip(",")) for p in pts if p.strip(",")]
 first = next(e for e in events if e["kind"] in ("keys", "type", "ptr"))
-shift = pts[1] - first["t"] - 0.03          # film time = log time + shift
 LEAD = 0.7                                  # the idle window before the first key
+if MAC:
+    # The log and the film share the host clock: film time = log time + (t0 - p0).
+    shift = log["t0"] - log["p0"]
+    pts = [None, first["t"] + shift]
+else:
+    # The film's first frame is the idle window; its second is the first thing the clip did.
+    pts = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time",
+                          "-of", "csv=p=0", "-read_intervals", "%+8", raw], capture_output=True, text=True).stdout.split()
+    pts = [float(p.strip(",")) for p in pts if p.strip(",")]
+    shift = pts[1] - first["t"] - 0.03      # film time = log time + shift
 start = pts[1] - LEAD
 end = next(e["t"] for e in events if e["kind"] == "end") + shift
 for e in events: e["t"] = e["t"] + shift - start
@@ -65,7 +71,7 @@ f_cap = ImageFont.truetype(os.path.join(FONTS, "Inter-SemiBold.ttf"), 15)
 f_lab = ImageFont.truetype(os.path.join(FONTS, "Inter-Medium.ttf"), 15)
 CAP_H, PAD, GAP = 30, 10, 6
 INK, DIM, FACE, EDGE, LIT = (245, 240, 236), (200, 188, 180), (38, 34, 33), (92, 82, 78), (255, 87, 33)
-GLYPH = {"Enter": "Enter ↵", "Tab": "Tab ⇥", "Shift": "⇧ Shift"}
+GLYPH = {"Enter": "Return ↩", "Tab": "⇥ Tab"} if MAC else {"Enter": "Enter ↵", "Tab": "Tab ⇥", "Shift": "⇧ Shift"}
 
 def items_at(ln, t):
     """What the line shows at t: keycaps, typed text and the label, in order."""
@@ -155,12 +161,26 @@ enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", 
                         "-r", str(FPS), "-i", "-", "-vf", filt, "-loop", "0", out], stdin=subprocess.PIPE)
 band_y = ((win[1] + win[3]) * K + H) / 2          # the middle of the band under the window
 n = 0; total = int(dur * FPS)
+held = None
+
+def steady(frame):
+    """A lossy film (scap's HEVC) shimmers where nothing moved, and the GIF would then re-dither
+    the whole picture every frame: pixels that changed only that little keep the last frame's."""
+    global held
+    if held is not None:
+        moved = ImageChops.difference(frame, held).convert("L").point(lambda v: 255 if v > 10 else 0)
+        moved = moved.filter(ImageFilter.MaxFilter(5))
+        frame = Image.composite(frame, held, moved)
+    held = frame
+    return frame.copy()
+
 while True:
     got = dec.stdout.read(W * H * 3)
     if len(got) == W * H * 3: buf = got
     elif n >= total: break                        # the film stops at its last change: hold that frame
     t = n / FPS; n += 1
     frame = Image.frombuffer("RGB", (W, H), buf, "raw", "RGB", 0, 1).copy()
+    if MAC: frame = steady(frame)
     for ln in lines:
         if ln["t"] <= t < ln["until"] + (0 if ln["cut"] else FADE_OUT):
             a = min(1.0, (t - ln["t"] + 1 / FPS) / FADE_IN) if t < ln["until"] else 1 - (t - ln["until"]) / FADE_OUT

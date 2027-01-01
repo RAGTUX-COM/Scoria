@@ -1,0 +1,12 @@
+# a comment
+procedure main(args)
+   local count, s
+   count := 0
+   s := "hello world"
+   every write(!args)
+   while line := read() do {
+      count +:= 1
+      if find("x", line) then write(line)
+   }
+   write("Lines: ", count, " ", 16r1F, ' cset')
+end

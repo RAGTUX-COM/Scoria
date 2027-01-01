@@ -791,12 +791,16 @@ impl Model {
     }
 }
 
-/// Rendering settings that come from `app.json`.
+/// Rendering settings that come from `app.json` and `core-plugins.json`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BuildOptions {
     /// Obsidian's "Strict line breaks": a single newline inside a paragraph
     /// is a space rather than a line break.
     pub strict_line_breaks: bool,
+    /// Whether the Canvas core plugin is disabled in `core-plugins.json`.
+    pub canvas_disabled: bool,
+    /// Whether the Bases core plugin is disabled in `core-plugins.json`.
+    pub bases_disabled: bool,
 }
 
 /// Builds the model for `text`, the content of `source_path`, with the default settings.
@@ -2232,6 +2236,9 @@ impl<'v> Builder<'v> {
                 // because a row is cells rather than another model. The
                 // subpath is the view to show, `![[x.base#Cards]]`, which the
                 // link parser reads as a heading.
+                FileKind::Base if self.opts.bases_disabled => {
+                    EmbedKind::Unsupported(FileKind::Base)
+                }
                 FileKind::Base => {
                     let view = match parsed.subpath.as_ref() {
                         Some(scoria_markdown::Subpath::Headings(names)) => {
@@ -2262,6 +2269,9 @@ impl<'v> Builder<'v> {
                 // A canvas is drawn as its minimap, which needs nothing but
                 // the file's cards and edges: read and reduced here, as a
                 // note embed is read here. It nests no further.
+                FileKind::Canvas if self.opts.canvas_disabled => {
+                    EmbedKind::Unsupported(FileKind::Canvas)
+                }
                 FileKind::Canvas => EmbedKind::Canvas(crate::canvas::minimap::CanvasEmbed::new(
                     &path,
                     self.vault.read(&path).as_deref(),
@@ -4077,9 +4087,33 @@ mod tests {
         assert_eq!(para_text(&m.blocks[0]).text, "one\ntwo  three");
         let strict = BuildOptions {
             strict_line_breaks: true,
+            ..Default::default()
         };
         let m = build_with("Self.md", "one\ntwo  \nthree", &stub(), strict);
         assert_eq!(para_text(&m.blocks[0]).text, "one two\nthree");
+    }
+
+    #[test]
+    fn disabled_canvas_and_bases_render_as_unsupported_embeds() {
+        let mut v = stub();
+        v.files.insert(
+            "Board.canvas",
+            r#"{"nodes":[{"id":"a","type":"text","text":"hi","x":0,"y":0,"width":100,"height":60}],"edges":[]}"#,
+        );
+        let opts = BuildOptions {
+            canvas_disabled: true,
+            bases_disabled: true,
+            ..Default::default()
+        };
+        let m = build_with("Self.md", "![[Board.canvas]]\n\n![[Main.base]]\n", &v, opts);
+        assert!(matches!(
+            first_embed(&m.blocks[0]).kind,
+            EmbedKind::Unsupported(FileKind::Canvas)
+        ));
+        assert!(matches!(
+            first_embed(&m.blocks[1]).kind,
+            EmbedKind::Unsupported(FileKind::Base)
+        ));
     }
 
     #[test]
@@ -4274,6 +4308,7 @@ mod tests {
             &stub(),
             BuildOptions {
                 strict_line_breaks: true,
+                ..Default::default()
             },
         );
         let (t, _) = flowing(&strict.blocks[0]);

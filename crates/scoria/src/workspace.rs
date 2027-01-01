@@ -1783,6 +1783,8 @@ impl VaultState {
     pub fn build_options(&self) -> reading::BuildOptions {
         reading::BuildOptions {
             strict_line_breaks: self.app().strict_line_breaks.unwrap_or(false),
+            canvas_disabled: !self.core_plugin_enabled("canvas"),
+            bases_disabled: !self.core_plugin_enabled("bases"),
         }
     }
 
@@ -4009,6 +4011,17 @@ fn header_menu_path(current: Option<&str>, mode: ViewMode) -> Option<String> {
         None => Some(String::new()),
         Some(p) if FileKind::from_path(p) == FileKind::Other => None,
         Some(p) => Some(p.to_string()),
+    }
+}
+
+/// Message shown in the main area when a file cannot be drawn because its
+/// kind is unsupported or its owning core plugin (`canvas` or `bases`) is
+/// disabled.
+fn unsupported_file_message(path: &str, canvas_enabled: bool, bases_enabled: bool) -> String {
+    match FileKind::from_path(path) {
+        FileKind::Canvas if !canvas_enabled => "Canvas core plugin is disabled".to_string(),
+        FileKind::Base if !bases_enabled => "Bases core plugin is disabled".to_string(),
+        kind => format!("{kind:?} files are not supported yet"),
     }
 }
 
@@ -7148,6 +7161,43 @@ impl Workspace {
         });
     }
 
+    /// Updates active/inactive workspace views when core plugins are toggled
+    /// (exits graph mode when `graph` is off, and hides/reloads `.canvas`,
+    /// `.base`, and Markdown embeds when `canvas` or `bases` toggles).
+    fn follow_core_plugin_views(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
+        if !state.core_plugin_enabled("graph") {
+            if self.mode == ViewMode::Graph {
+                self.mode = match self.mode_before_graph {
+                    ViewMode::Graph => ViewMode::LivePreview,
+                    other => other,
+                };
+            }
+            for group in &mut self.groups {
+                let fallback = match group.mode_before_graph {
+                    ViewMode::Graph => ViewMode::LivePreview,
+                    other => other,
+                };
+                for tab in &mut group.tabs {
+                    if tab.mode == ViewMode::Graph {
+                        tab.mode = fallback;
+                    }
+                }
+            }
+        }
+        if let Some(current) = self.current.clone() {
+            match FileKind::from_path(&current) {
+                FileKind::Canvas | FileKind::Base => {
+                    self.flush_save(cx);
+                    self.show_file(&current, state, cx);
+                }
+                FileKind::Markdown if !self.editor.read(cx).is_dirty() => {
+                    self.show_file(&current, state, cx);
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn rebuild_commands(
         &mut self,
         state: &VaultState,
@@ -7215,6 +7265,7 @@ impl Workspace {
         // A sidebar pane closed from its tab comes back with its plugin.
         if matches!(change, SettingChange::CorePlugins(_)) {
             self.follow_pane_plugins(pane_plugins);
+            self.follow_core_plugin_views(&state, cx);
         }
         // The registry is what the palette, the Hotkeys tab and the key
         // bindings read. Both a hotkey change and a core-plugin toggle
@@ -10270,6 +10321,13 @@ impl Workspace {
 
     /// Shows the graph (`graph:open`); a second Ctrl+G returns to the note.
     pub fn show_graph(&mut self, local: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self
+            .state
+            .as_ref()
+            .is_none_or(|s| s.core_plugin_enabled("graph"))
+        {
+            return;
+        }
         self.graph.update(cx, |g, cx| g.set_local(local, cx));
         self.set_mode(ViewMode::Graph, window, cx);
     }
@@ -10704,6 +10762,18 @@ impl Workspace {
             self.release_pdf(cx);
         }
         match kind {
+            FileKind::Canvas if !state.core_plugin_enabled("canvas") => {
+                self.reading.update(cx, |r, cx| {
+                    r.set_note(
+                        None,
+                        reading::build_with("", "", state.as_ref(), state.build_options()),
+                        cx,
+                    )
+                });
+                self.release_buffer(cx);
+                self.release_canvas(None, cx);
+                self.status = format!("{path}: Canvas core plugin is disabled").into();
+            }
             FileKind::Canvas => match std::fs::read_to_string(state.vault().absolute(path)) {
                 Ok(text) => {
                     // Nothing of a note may show through: the reading view
@@ -10751,6 +10821,18 @@ impl Workspace {
             // A base is drawn by its own view, the way a canvas is, and
             // comes back through the watcher by the same rule: it is edited
             // here (the toolbar, "Add view"), so it can hold unsaved edits.
+            FileKind::Base if !state.core_plugin_enabled("bases") => {
+                self.reading.update(cx, |r, cx| {
+                    r.set_note(
+                        None,
+                        reading::build_with("", "", state.as_ref(), state.build_options()),
+                        cx,
+                    )
+                });
+                self.release_buffer(cx);
+                self.release_bases(None, cx);
+                self.status = format!("{path}: Bases core plugin is disabled").into();
+            }
             FileKind::Base => match std::fs::read_to_string(state.vault().absolute(path)) {
                 Ok(text) => {
                     // Nothing of a note may show through: the reading view
@@ -15131,11 +15213,19 @@ impl Workspace {
             .get(view.active_tab)
             .and_then(release_notes::version_of)
             .is_some();
+        let graph_enabled = self
+            .state
+            .as_ref()
+            .is_none_or(|s| s.core_plugin_enabled("graph"));
+        let bases_enabled = self
+            .state
+            .as_ref()
+            .is_none_or(|s| s.core_plugin_enabled("bases"));
         // A base leaf draws Obsidian's own actions for one, not a note's.
         let base_leaf = view
             .current
             .as_deref()
-            .filter(|p| FileKind::from_path(p) == FileKind::Base)
+            .filter(|p| bases_enabled && FileKind::from_path(p) == FileKind::Base)
             .map(str::to_string);
         // `.view-header-title` is `--text-normal`; a group that is not the
         // active one keeps its title muted, as its tab is.
@@ -15223,16 +15313,18 @@ impl Workspace {
                             .flex()
                             .flex_row()
                             .gap(px(2.))
-                            .child(
-                                icon_button("graph", "git-fork", theme)
-                                    .when(view.mode == ViewMode::Graph, |d| {
-                                        d.bg(theme.tokens.background_modifier_hover)
-                                    })
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.activate_group(id, cx);
-                                        this.open_graph_action(&OpenGraph, window, cx)
-                                    })),
-                            )
+                            .when(graph_enabled, |d| {
+                                d.child(
+                                    icon_button("graph", "git-fork", theme)
+                                        .when(view.mode == ViewMode::Graph, |d| {
+                                            d.bg(theme.tokens.background_modifier_hover)
+                                        })
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.activate_group(id, cx);
+                                            this.open_graph_action(&OpenGraph, window, cx)
+                                        })),
+                                )
+                            })
                             .when(header_shows_mode_switch(&view.current, view.mode), |d| {
                                 let reading = view.mode == ViewMode::Reading;
                                 let name = crate::a11y::mode_switch_name(reading);
@@ -15263,7 +15355,7 @@ impl Workspace {
     ) -> Option<gpui::Stateful<gpui::Div>> {
         let path = view.current.clone()?;
         let state = self.state.as_ref()?;
-        if !state.bookmarks().has_file(&path) {
+        if !state.bookmarks_enabled() || !state.bookmarks().has_file(&path) {
             return None;
         }
         let id = view.id;
@@ -15916,7 +16008,7 @@ impl Workspace {
                 Self::render_detachable(view.editor.clone(), view.detached.clone(), theme)
             }
             MainView::Empty => match view.current.as_deref() {
-                Some(path) => Self::render_unsupported_file(path, theme),
+                Some(path) => self.render_unsupported_file(path, theme),
                 None => self.render_empty_tab(theme, cx),
             },
         }
@@ -15956,14 +16048,19 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// A file whose kind no view can draw: an error message, not a front
-    /// door, so it gets the line on its own.
-    fn render_unsupported_file(path: &str, theme: &Theme) -> gpui::AnyElement {
-        let message: SharedString = format!(
-            "{:?} files are not supported yet",
-            FileKind::from_path(path)
-        )
-        .into();
+    /// A file whose kind no view can draw (or whose core plugin is disabled):
+    /// an error message, not a front door, so it gets the line on its own.
+    fn render_unsupported_file(&self, path: &str, theme: &Theme) -> gpui::AnyElement {
+        let canvas_enabled = self
+            .state
+            .as_ref()
+            .is_none_or(|s| s.core_plugin_enabled("canvas"));
+        let bases_enabled = self
+            .state
+            .as_ref()
+            .is_none_or(|s| s.core_plugin_enabled("bases"));
+        let message: SharedString =
+            unsupported_file_message(path, canvas_enabled, bases_enabled).into();
         div()
             .size_full()
             .flex()
@@ -27831,6 +27928,22 @@ mod tests {
             &Some("Note.md".to_string()),
             ViewMode::Graph
         ));
+    }
+
+    #[test]
+    fn unsupported_file_message_distinguishes_disabled_canvas_and_bases() {
+        assert_eq!(
+            unsupported_file_message("Board.canvas", false, true),
+            "Canvas core plugin is disabled"
+        );
+        assert_eq!(
+            unsupported_file_message("Data.base", true, false),
+            "Bases core plugin is disabled"
+        );
+        assert_eq!(
+            unsupported_file_message("Archive.zip", false, false),
+            "Other files are not supported yet"
+        );
     }
 
     /// The mode switch draws the icon Obsidian 1.15.1 draws in each mode:

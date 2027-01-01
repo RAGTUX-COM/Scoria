@@ -29,6 +29,7 @@ members = [
     "crates/scoria-paste",
     "crates/scoria-spell",
     "crates/scoria-bench",
+    "crates/scoria-mobile",
 ]
 
 [workspace.package]

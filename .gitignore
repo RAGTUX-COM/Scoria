@@ -28,3 +28,7 @@ Untitled [0-9]*.base
 
 # A working image kept beside the drawing it was a study for.
 /docs/img/anya_v0_baseH2.svg
+
+# Xcode per-user workspace state.
+**/xcuserdata/
+**/DerivedData/

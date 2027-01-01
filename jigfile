@@ -178,6 +178,15 @@ desktop-install:
 desktop-uninstall:
     tools/linux-desktop/install.sh --uninstall
 
+# Build and sideload Scoria Mobile onto an attached iOS or Android device
+[group("packaging")]
+[example("jig sideload -- --platform ios")]
+[example("jig sideload -- --platform android")]
+sideload(
+    args: [string] = [],          # Arguments passed to mobile/scripts/sideload.sh
+):
+    bash mobile/scripts/sideload.sh {{args}}
+
 # ---- Run -----------------------------------------------------------------
 
 # Open a vault (release: the editor reparses on every edit)

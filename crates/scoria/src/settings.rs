@@ -2134,10 +2134,19 @@ fn toggle_face(on: bool, theme: &Theme) -> gpui::Div {
         )
 }
 
-/// A dropdown's closed face. `select.dropdown`: `--text-normal` on
-/// `--dropdown-background`.
-fn dropdown_face(value: SharedString, theme: &Theme) -> gpui::Div {
+/// A dropdown's closed face. `select.dropdown`: transparent at rest, and
+/// `--text-normal` on `--dropdown-background` with a focus border on hover
+/// or while open.
+fn dropdown_face(
+    id: impl Into<gpui::ElementId>,
+    value: SharedString,
+    open: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let bg = theme.tokens.dropdown_background;
+    let hover_border = theme.tokens.background_modifier_border_focus;
     div()
+        .id(id)
         .flex()
         .flex_row()
         .items_center()
@@ -2145,9 +2154,14 @@ fn dropdown_face(value: SharedString, theme: &Theme) -> gpui::Div {
         .px_2()
         .py(px(3.))
         .rounded_sm()
-        .bg(theme.tokens.dropdown_background)
+        .bg(if open { bg } else { gpui::transparent_black() })
         .border_1()
-        .border_color(theme.tokens.background_modifier_border)
+        .border_color(if open {
+            hover_border
+        } else {
+            gpui::transparent_black()
+        })
+        .hover(move |s| s.bg(bg).border_color(hover_border))
         .text_size(px(12.))
         .text_color(theme.tokens.text_normal)
         .child(value)
@@ -7044,51 +7058,39 @@ impl SettingsView {
             // through the row's `Picker` instead of a static table.
             Control::Dropdown(value) if item.picker.is_some() => {
                 let pick = item.picker.clone().expect("checked above");
-                let shown = div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py(px(3.))
-                    .rounded_sm()
-                    .bg(theme.tokens.dropdown_background)
-                    .border_1()
-                    .border_color(theme.tokens.background_modifier_border)
-                    .text_size(px(12.))
-                    .text_color(theme.tokens.text_normal)
-                    .child(value.clone())
-                    .child(div().text_color(theme.tokens.text_muted).child("▾"));
                 let open = self.menu == Some(pick.key);
                 let selected = pick.selected;
                 let lit = self.menu_at.filter(|_| open).unwrap_or(selected);
                 div()
                     .relative()
                     .child(
-                        div()
-                            .id(SharedString::from(format!("settings-menu-{}", pick.key)))
-                            .a11y_combo_box(ComboBox {
-                                name: item.name.clone(),
-                                description: item.desc.clone(),
-                                value: value.clone(),
-                                expanded: open,
-                                disabled: false,
-                            })
-                            .cursor_pointer()
-                            .a11y_on_click(cx.listener({
-                                let key = pick.key;
-                                move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    if this.click_dismissed_a_popover(cx) {
-                                        return;
-                                    }
-                                    this.commit_field(cx);
-                                    this.menu = Some(key);
-                                    cx.notify();
+                        dropdown_face(
+                            SharedString::from(format!("settings-menu-{}", pick.key)),
+                            value.clone(),
+                            open,
+                            theme,
+                        )
+                        .a11y_combo_box(ComboBox {
+                            name: item.name.clone(),
+                            description: item.desc.clone(),
+                            value: value.clone(),
+                            expanded: open,
+                            disabled: false,
+                        })
+                        .cursor_pointer()
+                        .a11y_on_click(cx.listener({
+                            let key = pick.key;
+                            move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                if this.click_dismissed_a_popover(cx) {
+                                    return;
                                 }
-                            }))
-                            .child(shown)
-                            .map(|d| keyboard_ring(d, main, true, theme)),
+                                this.commit_field(cx);
+                                this.menu = Some(key);
+                                cx.notify();
+                            }
+                        }))
+                        .map(|d| keyboard_ring(d, main, true, theme)),
                     )
                     .when(open, |d| {
                         d.child(deferred(
@@ -7264,36 +7266,23 @@ impl SettingsView {
                     .into_any_element()
             }
             Control::Dropdown(value) => {
-                let shown = div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py(px(3.))
-                    .rounded_sm()
-                    // `select.dropdown`: `--text-normal` on
-                    // `--dropdown-background`.
-                    .bg(theme.tokens.dropdown_background)
-                    .border_1()
-                    .border_color(theme.tokens.background_modifier_border)
-                    .text_size(px(12.))
-                    .text_color(theme.tokens.text_normal)
-                    .child(value.clone())
-                    .child(div().text_color(theme.tokens.text_muted).child("▾"));
                 let Some(typed) = item.typed else {
                     // A dropdown Scoria draws and does not act on yet: in
                     // the tree as on screen, and unavailable.
-                    return shown
-                        .id(SharedString::from(format!("settings-menu-{}", item.name)))
-                        .a11y_combo_box(ComboBox {
-                            name: item.name.clone(),
-                            description: item.desc.clone(),
-                            value: value.clone(),
-                            expanded: false,
-                            disabled: true,
-                        })
-                        .into_any_element();
+                    return dropdown_face(
+                        SharedString::from(format!("settings-menu-{}", item.name)),
+                        value.clone(),
+                        false,
+                        theme,
+                    )
+                    .a11y_combo_box(ComboBox {
+                        name: item.name.clone(),
+                        description: item.desc.clone(),
+                        value: value.clone(),
+                        expanded: false,
+                        disabled: true,
+                    })
+                    .into_any_element();
                 };
                 let selected = self.selected_of(typed);
                 let open = self.menu == Some(typed.key);
@@ -7301,34 +7290,37 @@ impl SettingsView {
                 div()
                     .relative()
                     .child(
-                        div()
-                            .id(SharedString::from(format!("settings-menu-{}", typed.key)))
-                            .a11y_combo_box(ComboBox {
-                                name: item.name.clone(),
-                                description: item.desc.clone(),
-                                value: value.clone(),
-                                expanded: open,
-                                disabled: false,
-                            })
-                            .cursor_pointer()
-                            .a11y_on_click(cx.listener(move |this, _, _, cx| {
-                                // The root closes whatever is open on any
-                                // click; this one has to survive it, or the
-                                // menu would shut again as the click bubbles.
-                                cx.stop_propagation();
-                                // A click with a popover open is spent
-                                // closing it — this one's own second click
-                                // included, which is how the property type
-                                // menu closes too.
-                                if this.click_dismissed_a_popover(cx) {
-                                    return;
-                                }
-                                this.commit_field(cx);
-                                this.menu = Some(typed.key);
-                                cx.notify();
-                            }))
-                            .child(shown)
-                            .map(|d| keyboard_ring(d, main, true, theme)),
+                        dropdown_face(
+                            SharedString::from(format!("settings-menu-{}", typed.key)),
+                            value.clone(),
+                            open,
+                            theme,
+                        )
+                        .a11y_combo_box(ComboBox {
+                            name: item.name.clone(),
+                            description: item.desc.clone(),
+                            value: value.clone(),
+                            expanded: open,
+                            disabled: false,
+                        })
+                        .cursor_pointer()
+                        .a11y_on_click(cx.listener(move |this, _, _, cx| {
+                            // The root closes whatever is open on any
+                            // click; this one has to survive it, or the
+                            // menu would shut again as the click bubbles.
+                            cx.stop_propagation();
+                            // A click with a popover open is spent
+                            // closing it — this one's own second click
+                            // included, which is how the property type
+                            // menu closes too.
+                            if this.click_dismissed_a_popover(cx) {
+                                return;
+                            }
+                            this.commit_field(cx);
+                            this.menu = Some(typed.key);
+                            cx.notify();
+                        }))
+                        .map(|d| keyboard_ring(d, main, true, theme)),
                     )
                     .when(open, |d| {
                         // Deferred, or the rows after this one paint over
@@ -8208,31 +8200,33 @@ impl SettingsView {
                 div()
                     .relative()
                     .child(
-                        div()
-                            .id(SharedString::from(format!("settings-menu-{key}")))
-                            .a11y_combo_box(ComboBox {
-                                name: item.name.clone(),
-                                description: item.desc.clone(),
-                                value: label.clone(),
-                                expanded: open,
-                                disabled: !live,
-                            })
-                            .when(live, |d| {
-                                d.cursor_pointer().a11y_on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        if this.click_dismissed_a_popover(cx) {
-                                            return;
-                                        }
-                                        this.commit_field(cx);
-                                        this.menu = Some(PLUGIN_MENU);
-                                        this.plugin_open = Some(opens.clone());
-                                        cx.notify();
-                                    },
-                                ))
-                            })
-                            .child(dropdown_face(label.clone(), theme))
-                            .map(|d| keyboard_ring(d, ring, true, theme)),
+                        dropdown_face(
+                            SharedString::from(format!("settings-menu-{key}")),
+                            label.clone(),
+                            open,
+                            theme,
+                        )
+                        .a11y_combo_box(ComboBox {
+                            name: item.name.clone(),
+                            description: item.desc.clone(),
+                            value: label.clone(),
+                            expanded: open,
+                            disabled: !live,
+                        })
+                        .when(live, |d| {
+                            d.cursor_pointer()
+                                .a11y_on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    if this.click_dismissed_a_popover(cx) {
+                                        return;
+                                    }
+                                    this.commit_field(cx);
+                                    this.menu = Some(PLUGIN_MENU);
+                                    this.plugin_open = Some(opens.clone());
+                                    cx.notify();
+                                }))
+                        })
+                        .map(|d| keyboard_ring(d, ring, true, theme)),
                     )
                     .when(open, |d| {
                         d.child(deferred(
@@ -9564,35 +9558,44 @@ impl SettingsView {
                 div()
                     .relative()
                     .child(
-                        div()
-                            .id("settings-menu-spellcheck-languages")
-                            // Obsidian's `<select>` shows "+" and so holds it.
-                            .a11y_combo_box(ComboBox {
-                                name: item.name.clone(),
-                                description: item.desc.clone(),
-                                value: "+".into(),
-                                expanded: open,
-                                disabled: false,
-                            })
-                            .px_2()
-                            .py(px(3.))
-                            .rounded_sm()
-                            .cursor_pointer()
-                            .bg(theme.tokens.dropdown_background)
-                            .border_1()
-                            .border_color(theme.tokens.background_modifier_border)
-                            .text_size(px(12.))
-                            .text_color(theme.tokens.text_normal)
-                            .child("+")
-                            .a11y_on_click(cx.listener(|this, _, _, cx| {
-                                cx.stop_propagation();
-                                if this.click_dismissed_a_popover(cx) {
-                                    return;
-                                }
-                                this.commit_field(cx);
-                                this.menu = Some(KEY);
-                                cx.notify();
-                            })),
+                        {
+                            let bg = theme.tokens.dropdown_background;
+                            let hover_border = theme.tokens.background_modifier_border_focus;
+                            div()
+                                .id("settings-menu-spellcheck-languages")
+                                // Obsidian's `<select>` shows "+" and so holds it.
+                                .a11y_combo_box(ComboBox {
+                                    name: item.name.clone(),
+                                    description: item.desc.clone(),
+                                    value: "+".into(),
+                                    expanded: open,
+                                    disabled: false,
+                                })
+                                .px_2()
+                                .py(px(3.))
+                                .rounded_sm()
+                                .cursor_pointer()
+                                .bg(if open { bg } else { gpui::transparent_black() })
+                                .border_1()
+                                .border_color(if open {
+                                    hover_border
+                                } else {
+                                    gpui::transparent_black()
+                                })
+                                .hover(move |s| s.bg(bg).border_color(hover_border))
+                                .text_size(px(12.))
+                                .text_color(theme.tokens.text_normal)
+                                .child("+")
+                        }
+                        .a11y_on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            if this.click_dismissed_a_popover(cx) {
+                                return;
+                            }
+                            this.commit_field(cx);
+                            this.menu = Some(KEY);
+                            cx.notify();
+                        })),
                     )
                     .when(open, |d| {
                         // Deferred, or the rows after this one paint over it.

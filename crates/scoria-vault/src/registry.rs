@@ -187,6 +187,17 @@ impl VaultRegistry {
         self.doc.vaults.shift_remove(id).is_some()
     }
 
+    /// Updates the stored path of the entry with `id`, keeping its `ts`,
+    /// `open` flag, and any unknown keys. Returns `false` if no entry has
+    /// `id`.
+    pub fn set_path(&mut self, id: &str, path: &Path) -> bool {
+        let Some(entry) = self.doc.vaults.get_mut(id) else {
+            return false;
+        };
+        entry.path = absolute(path);
+        true
+    }
+
     /// The stored window frame style, if one was ever chosen.
     pub fn frame(&self) -> Option<&str> {
         self.doc.frame.as_deref()
@@ -362,7 +373,7 @@ fn spelled(path: &Path) -> PathBuf {
 /// Whether two entries name one folder: by path, whichever separators it
 /// is written with, and case-insensitively on Windows where the file
 /// system is.
-fn same_folder(a: &Path, b: &Path) -> bool {
+pub fn same_folder(a: &Path, b: &Path) -> bool {
     let (a, b) = (spelled(a), spelled(b));
     if cfg!(target_os = "windows") {
         a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()

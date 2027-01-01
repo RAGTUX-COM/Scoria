@@ -66,7 +66,6 @@ use scoria_templates as templates;
 use scoria_vault::restricted::Switch;
 use serde_json::{json, Value};
 use std::ops::Range;
-#[cfg(feature = "plugins")]
 use std::path::PathBuf;
 #[cfg(feature = "plugins")]
 use std::rc::Rc;
@@ -2093,6 +2092,16 @@ const MISSING_PLUGIN: &str = "Enabled in Scoria, but this plugin is no longer in
     plugins folder: uninstalling a plugin in Obsidian deletes its folder. Turn this off to take \
     it off Scoria's list of enabled plugins.";
 
+/// General → "Vault name": edits the open vault's folder name on disk.
+const VAULT_NAME_FIELD: TextField = TextField {
+    key: "vaultName",
+    placeholder: "Vault name",
+    prefix: "",
+    read: |state| state.vault().name().to_string(),
+    // Never called: `commit_field` emits `SettingsEvent::RenameVault` instead.
+    write: |_, _| SettingChange::Frame(crate::stored_frame_style()),
+};
+
 /// What `editing` holds while a community plugin's text setting is being
 /// typed into; which one, and what it held, is
 /// `SettingsView::plugin_editing`. It reads and writes no config file: the
@@ -2690,7 +2699,9 @@ fn row_parts(item: &Item, relaunch: bool) -> Vec<Part> {
         Control::Dropdown(_) if item.typed.is_some() || item.picker.is_some() => {
             parts.push(Part::Main)
         }
-        Control::Text(_) | Control::File { .. } if item.field.is_some() => parts.push(Part::Main),
+        Control::Text(_) | Control::File { .. } if item.field.is_some() || item.browse => {
+            parts.push(Part::Main)
+        }
         Control::Slider(_) => {
             if let Some(number) = item.number {
                 if number.restore.is_some() {
@@ -2868,6 +2879,9 @@ struct Item {
     /// The tab a `lucide-settings` clickable icon before the control opens:
     /// the options gear on an enabled plugin's row.
     gear: Option<Tab>,
+    /// True for General → "Vault folder": clicking opens the OS folder
+    /// picker to move the vault into another directory.
+    browse: bool,
     honored: Honored,
 }
 
@@ -2906,6 +2920,7 @@ fn heading(name: &str) -> Item {
         button: None,
         plugin: None,
         gear: None,
+        browse: false,
         honored: Honored::Live,
     }
 }
@@ -2927,6 +2942,7 @@ fn item(name: &str, desc: &str, control: Control) -> Item {
         button: None,
         plugin: None,
         gear: None,
+        browse: false,
         honored: Honored::Live,
     }
 }
@@ -3208,6 +3224,11 @@ pub enum SettingsEvent {
         id: String,
         value: PluginValue,
     },
+    /// General → "Vault name": rename the open vault folder on disk.
+    RenameVault(String),
+    /// General → "Vault folder": move the open vault folder into the picked
+    /// parent directory on disk.
+    MoveVault(PathBuf),
 }
 
 /// What the vault holds under `themes/` and `snippets/`.
@@ -5345,6 +5366,8 @@ impl SettingsView {
             Control::Text(_) if enter => {
                 if let Some(field) = item.field {
                     self.edit_field(field, window, cx);
+                } else if item.browse {
+                    self.pick_vault_folder(window, cx);
                 }
             }
             Control::Slider(_) => {
@@ -5768,8 +5791,11 @@ impl SettingsView {
                 Control::Button("Open".into()),
             ),
             heading("Vault"),
-            text("Vault name", "", vault.name()),
-            text("Vault folder", "", vault.root().display().to_string()),
+            field("Vault name", "", state, VAULT_NAME_FIELD),
+            Item {
+                browse: true,
+                ..text("Vault folder", "", vault.root().display().to_string())
+            },
         ]
     }
 
@@ -7447,6 +7473,46 @@ impl SettingsView {
                     }))
                     .into_any_element()
             }
+            Control::Text(value) if item.browse => div()
+                .id(SharedString::from(format!("settings-field-{}", item.name)))
+                .a11y_field_face(item.name.clone(), item.desc.clone(), value.clone(), "")
+                .map(|d| keyboard_ring(d, main, true, theme))
+                .min_w(px(160.))
+                .max_w(px(320.))
+                .px_2()
+                .py(px(3.))
+                .rounded_sm()
+                .bg(theme.tokens.background_modifier_form_field)
+                .border_1()
+                .border_color(theme.tokens.background_modifier_border)
+                .text_size(px(12.))
+                .cursor_pointer()
+                .hover(|s| s.bg(theme.tokens.background_modifier_hover))
+                .tooltip(crate::canvas::menu::tooltip(
+                    "Choose a folder to move this vault to",
+                ))
+                .text_color(if value.is_empty() {
+                    theme.tokens.text_faint
+                } else {
+                    theme.tokens.text_normal
+                })
+                .whitespace_nowrap()
+                .overflow_hidden()
+                .text_ellipsis()
+                .child(if value.is_empty() {
+                    SharedString::from("Empty")
+                } else {
+                    value.clone()
+                })
+                .a11y_on_click(cx.listener(|this, _, window, cx| {
+                    cx.stop_propagation();
+                    if this.click_dismissed_a_popover(cx) {
+                        return;
+                    }
+                    this.commit_field(cx);
+                    this.pick_vault_folder(window, cx);
+                }))
+                .into_any_element(),
             Control::Text(value) => div()
                 .id(SharedString::from(format!("settings-field-{}", item.name)))
                 .a11y_field_face(item.name.clone(), item.desc.clone(), value.clone(), "")
@@ -8029,6 +8095,18 @@ impl SettingsView {
         let Some(field) = self.editing.take() else {
             return;
         };
+        // General → "Vault name": the workspace renames the vault folder on
+        // disk and reloads from its new path.
+        if field.same(&VAULT_NAME_FIELD) {
+            let typed = self.field.read(cx).text().to_string();
+            if let Some(state) = self.state.clone() {
+                if state.vault().name() != typed.trim() {
+                    cx.emit(SettingsEvent::RenameVault(typed));
+                }
+            }
+            cx.notify();
+            return;
+        }
         // A community plugin's text setting: the plugin is told what was
         // typed, once, when the field is left, and keeps it itself.
         if field.same(&PLUGIN_FIELD) {
@@ -8055,6 +8133,37 @@ impl SettingsView {
             ))));
         }
         cx.notify();
+    }
+
+    /// Opens the OS folder picker for General → "Vault folder".
+    fn pick_vault_folder(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Move vault here".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let dest_parent = match picked.await {
+                Ok(Ok(Some(mut paths))) if !paths.is_empty() => paths.remove(0),
+                Ok(Ok(_)) => return,
+                Ok(Err(err)) => {
+                    this.update(cx, |_, cx| {
+                        cx.emit(SettingsEvent::Report(format!(
+                            "Could not open the folder dialog: {err}"
+                        )));
+                    })
+                    .ok();
+                    return;
+                }
+                Err(_) => return,
+            };
+            this.update(cx, |_, cx| {
+                cx.emit(SettingsEvent::MoveVault(dest_parent));
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Opens a community plugin's text setting for typing, holding what the

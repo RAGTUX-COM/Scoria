@@ -5907,6 +5907,10 @@ impl Workspace {
                     SettingsEvent::PluginSetting { plugin, id, value } => {
                         this.change_plugin_setting(plugin, id, value.clone(), cx)
                     }
+                    SettingsEvent::RenameVault(name) => this.rename_open_vault(name, window, cx),
+                    SettingsEvent::MoveVault(dest_parent) => {
+                        this.move_open_vault(dest_parent, window, cx)
+                    }
                 },
             ),
             cx.subscribe_in(
@@ -6240,6 +6244,51 @@ impl Workspace {
             ws.load_vault(root, window, cx);
         }
         ws
+    }
+
+    fn relocate_open_vault(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        op: impl FnOnce(&str, &std::path::Path) -> Result<PathBuf, String>,
+    ) {
+        let Some(old_path) = self.vault_root() else {
+            return;
+        };
+        if !self.on_quit(cx) {
+            return;
+        }
+        let id = scoria_vault::VaultRegistry::open()
+            .ok()
+            .flatten()
+            .and_then(|r| r.find(&old_path).map(|(id, _)| id.to_string()))
+            .unwrap_or_default();
+        match op(&id, &old_path) {
+            Ok(new_path) => {
+                if !scoria_vault::registry::same_folder(&old_path, &new_path) {
+                    self.forget_vault(cx);
+                    self.load_vault(new_path, window, cx);
+                }
+            }
+            Err(err) => self.report(err, cx),
+        }
+    }
+
+    fn rename_open_vault(&mut self, raw_name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.relocate_open_vault(window, cx, |id, old_path| {
+            crate::vaults::rename_vault(id, old_path, raw_name)
+        });
+    }
+
+    fn move_open_vault(
+        &mut self,
+        dest_parent: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.relocate_open_vault(window, cx, |id, old_path| {
+            crate::vaults::move_vault(id, old_path, dest_parent)
+        });
     }
 
     pub(crate) fn load_vault(

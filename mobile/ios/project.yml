@@ -1,0 +1,51 @@
+name: ScoriaMobile
+options:
+  bundleIdPrefix: cc.scoria
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.9.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  ScoriaMobile:
+    type: application
+    platform: iOS
+    sources:
+      - path: ScoriaMobile
+    dependencies:
+      - framework: ../../target/ScoriaMobile.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cc.scoria.ScoriaMobile
+        INFOPLIST_FILE: ScoriaMobile/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+  ScoriaMobileTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ScoriaMobileTests
+    dependencies:
+      - target: ScoriaMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cc.scoria.ScoriaMobileTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  ScoriaMobile:
+    build:
+      targets:
+        ScoriaMobile: all
+        ScoriaMobileTests: [test]
+    test:
+      targets:
+        - ScoriaMobileTests

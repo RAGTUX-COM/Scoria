@@ -6245,6 +6245,36 @@ impl SettingsView {
         items
     }
 
+    /// Whether turning this core plugin off in `core-plugins.json` completely
+    /// disables its features, commands, ribbon, dock panes, and Settings tab.
+    /// Services Scoria does not implement (`publish`, `sync`, `webviewer`) and
+    /// plugins that still have ungated surfaces (`backlink`, `bases`,
+    /// `bookmarks`, `canvas`, `global-search`, `graph`, `note-composer`,
+    /// `word-count`) stay tagged `not_yet()`.
+    fn core_plugin_is_live(id: &str) -> bool {
+        matches!(
+            id,
+            "audio-recorder"
+                | "command-palette"
+                | "daily-notes"
+                | "file-recovery"
+                | "file-explorer"
+                | "footnotes"
+                | "outgoing-link"
+                | "outline"
+                | "page-preview"
+                | "properties"
+                | "switcher"
+                | "random-note"
+                | "slash-command"
+                | "slides"
+                | "tag-pane"
+                | "templates"
+                | "zk-prefixer"
+                | "workspaces"
+        )
+    }
+
     fn core_plugin_items(state: &VaultState) -> Vec<Item> {
         CORE_PLUGINS
             .iter()
@@ -6255,12 +6285,7 @@ impl SettingsView {
                     CorePlugins::is_enabled_or_default(state.core_plugins().as_ref(), p),
                     Flag::CorePlugin(p.id, p.default_on),
                 );
-                // Scoria's own Files, Search, Graph and the rest do not
-                // turn off with the plugin that owns them in Obsidian; the
-                // one thing that follows is which plugin tabs this modal
-                // shows. Slash commands is the exception: it is nothing but
-                // the editor's `/` popup, which the toggle turns on and off.
-                if p.id == "slash-command" {
+                if Self::core_plugin_is_live(p.id) {
                     item
                 } else {
                     item.not_yet()
@@ -13542,9 +13567,26 @@ mod tests {
                 "Use [[Wikilinks]]",
                 "Show all file types",
                 "Confirm before deleting files",
-                // The one core plugin row Scoria follows: the editor's `/`
-                // popup, read by `Workspace::apply_app_config`.
+                // Core plugins whose commands, ribbon buttons, dock panes,
+                // Settings tabs, and features are all gated by `core-plugins.json`.
+                "Audio recorder",
+                "Command palette",
+                "Daily notes",
+                "File recovery",
+                "Files",
+                "Footnotes view",
+                "Outgoing links",
+                "Outline",
+                "Page preview",
+                "Properties view",
+                "Quick switcher",
+                "Random note",
                 "Slash commands",
+                "Slides",
+                "Tags view",
+                "Templates",
+                "Unique note creator",
+                "Workspaces",
                 // The Quick switcher tab's, read by `QuickSwitcher::set_state`;
                 // its third, "Show all file types", is listed only while
                 // the one above is on.

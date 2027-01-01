@@ -1,0 +1,648 @@
+{
+ "fenceHide": {
+  "run": {
+   "startedAt": "2026-12-18T12:15:32.693Z",
+   "steps": {
+    "footnote-caret-away": {
+     "ok": true,
+     "lines": [
+      {
+       "text": "Top line of text.[^1]",
+       "cls": "cm-line cm-active",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "Plain para.",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "JavaScript",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": "JavaScript"
+      },
+      {
+       "text": "plain();",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "End para.",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "1 A footnote.",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "    js",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "    in_footnote();",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "    ",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "    After in footnote.",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      }
+     ]
+    },
+    "footnote-caret-inside": {
+     "ok": true,
+     "cursor": {
+      "line": 12,
+      "ch": 6
+     },
+     "lines": [
+      {
+       "text": "Top line of text.[^1]",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "Plain para.",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "JavaScript",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": "JavaScript"
+      },
+      {
+       "text": "plain();",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "End para.",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "1 A footnote.",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "    ```js",
+       "cls": "cm-line cm-active HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "    in_footnote();",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "    ",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "    After in footnote.",
+       "cls": "cm-line HyperMD-footnote",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      }
+     ]
+    },
+    "down-long": {
+     "ok": true,
+     "before": {
+      "line": 0,
+      "ch": 20
+     },
+     "beforeLines": [
+      {
+       "text": "A long first line of prose here",
+       "cls": "cm-line cm-active",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "JavaScript",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": "JavaScript"
+      },
+      {
+       "text": "let x = 1;",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "after",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      }
+     ],
+     "after1": {
+      "line": 1,
+      "ch": 5
+     },
+     "lines1": [
+      {
+       "text": "A long first line of prose here",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "```js",
+       "cls": "cm-line cm-active HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "let x = 1;",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "```",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "after",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      }
+     ],
+     "after2": {
+      "line": 2,
+      "ch": 10
+     }
+    },
+    "down-short": {
+     "ok": true,
+     "before": {
+      "line": 0,
+      "ch": 1
+     },
+     "beforeLines": [
+      {
+       "text": "ab",
+       "cls": "cm-line cm-active",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "JavaScript",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": "JavaScript"
+      },
+      {
+       "text": "let x = 1;",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "after",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      }
+     ],
+     "after1": {
+      "line": 1,
+      "ch": 0
+     },
+     "lines1": [
+      {
+       "text": "ab",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "```js",
+       "cls": "cm-line cm-active HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "let x = 1;",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "```",
+       "cls": "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg",
+       "h": 21,
+       "flair": null
+      },
+      {
+       "text": "after",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      },
+      {
+       "text": "",
+       "cls": "cm-line",
+       "h": 24,
+       "flair": null
+      }
+     ],
+     "after2": {
+      "line": 2,
+      "ch": 0
+     }
+    },
+    "down-sweep": {
+     "ok": true,
+     "landed": [
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       1,
+       1,
+       0
+      ],
+      [
+       2,
+       1,
+       0
+      ],
+      [
+       3,
+       1,
+       5
+      ],
+      [
+       4,
+       1,
+       5
+      ],
+      [
+       5,
+       1,
+       5
+      ],
+      [
+       6,
+       1,
+       5
+      ],
+      [
+       7,
+       1,
+       5
+      ],
+      [
+       8,
+       1,
+       5
+      ],
+      [
+       9,
+       1,
+       5
+      ],
+      [
+       10,
+       1,
+       5
+      ],
+      [
+       11,
+       1,
+       5
+      ],
+      [
+       12,
+       1,
+       5
+      ],
+      [
+       13,
+       1,
+       5
+      ],
+      [
+       14,
+       1,
+       5
+      ]
+     ]
+    },
+    "up-sweep-from-after": {
+     "ok": true,
+     "landed": [
+      [
+       0,
+       3,
+       0
+      ],
+      [
+       1,
+       3,
+       0
+      ],
+      [
+       2,
+       3,
+       0
+      ],
+      [
+       3,
+       3,
+       3
+      ],
+      [
+       4,
+       3,
+       3
+      ],
+      [
+       5,
+       3,
+       3
+      ],
+      [
+       6,
+       3,
+       3
+      ]
+     ],
+     "text": "A long first line of prose here\n```js\nlet x = 1;\n```\na long line of text after\n\n"
+    },
+    "hidden-line-geometry": {
+     "ok": true,
+     "lines": [
+      {
+       "html": "<img class=\"cm-widgetBuffer\" aria-hidden=\"true\"><span contenteditable=\"false\"></span><img class=\"cm-widgetBuffer\" aria-hidden=\"true\"><span class=\"code-block-flair\" aria-label=\"Copy\" contenteditable=\"false\">JavaScript</span><img class=\"cm-widgetBuffer\" aria-hidden=\"true\">",
+       "w": 604,
+       "kids": [
+        [
+         "cm-widgetBuffer",
+         392,
+         0
+        ],
+        [
+         "",
+         392,
+         0
+        ],
+        [
+         "cm-widgetBuffer",
+         392,
+         0
+        ],
+        [
+         "code-block-flair",
+         906,
+         68
+        ],
+        [
+         "cm-widgetBuffer",
+         392,
+         0
+        ]
+       ],
+       "left": 376
+      },
+      {
+       "html": "<span class=\"cm-hmd-codeblock cm-keyword\" spellcheck=\"false\">let</span><span class=\"cm-hmd-codeblock\" spellcheck=\"false\"> </span><span class=\"cm-def cm-hmd-codeblock\" spellcheck=\"false\">x</span><span class=\"cm-hmd-codeblock\" spellcheck=\"false\"> </span><span class=\"cm-hmd-codeblock cm-operator\" spellcheck=\"false\">=</span><span class=\"cm-hmd-codeblock\" spellcheck=\"false\"> </span><span class=\"cm-hmd-",
+       "w": 604,
+       "kids": [
+        [
+         "cm-hmd-codeblock cm-keyword",
+         392,
+         25
+        ],
+        [
+         "cm-hmd-codeblock",
+         417,
+         8
+        ],
+        [
+         "cm-def cm-hmd-codeblock",
+         425,
+         8
+        ],
+        [
+         "cm-hmd-codeblock",
+         433,
+         8
+        ],
+        [
+         "cm-hmd-codeblock cm-operator",
+         441,
+         8
+        ],
+        [
+         "cm-hmd-codeblock",
+         449,
+         8
+        ],
+        [
+         "cm-hmd-codeblock cm-number",
+         458,
+         8
+        ],
+        [
+         "cm-hmd-codeblock",
+         466,
+         8
+        ]
+       ],
+       "left": 376
+      },
+      {
+       "html": "<img class=\"cm-widgetBuffer\" aria-hidden=\"true\"><span contenteditable=\"false\"></span><img class=\"cm-widgetBuffer\" aria-hidden=\"true\">",
+       "w": 604,
+       "kids": [
+        [
+         "cm-widgetBuffer",
+         392,
+         0
+        ],
+        [
+         "",
+         392,
+         0
+        ],
+        [
+         "cm-widgetBuffer",
+         392,
+         0
+        ]
+       ],
+       "left": 376
+      }
+     ]
+    }
+   }
+  }
+ }
+}

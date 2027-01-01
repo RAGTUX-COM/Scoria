@@ -28,3 +28,19 @@ Untitled [0-9]*.base
 
 # A working image kept beside the drawing it was a study for.
 /docs/img/anya_v0_baseH2.svg
+
+# Xcode per-user workspace state.
+**/xcuserdata/
+**/DerivedData/
+
+# Standalone mobile sideload CLI build cache.
+/tools/scoria-sideload/target/
+
+# Android Gradle and generated Rust JNI build artifacts.
+/mobile/android/.gradle/
+/mobile/android/.cxx/
+/mobile/android/build/
+/mobile/android/local.properties
+/mobile/android/app/build/
+/mobile/android/app/.cxx/
+/mobile/android/app/src/main/jniLibs/

@@ -1,0 +1,485 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04D34FD3A38A94C6C1FB00EB /* NoteEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97765AF194DF37CB407E4049 /* NoteEditorView.swift */; };
+		168632A1172BA1710E6B43A2 /* NoteReaderWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36FDAB47909B96361F79CFAA /* NoteReaderWebView.swift */; };
+		217200F952DCEDA7DD71DDD8 /* ScoriaMobile.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = D4911EEBED2D947FC54BBCA2 /* ScoriaMobile.xcframework */; };
+		3304F4221A4BF8A54B4FA529 /* DocumentPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB315A364C17B23FF1D564E7 /* DocumentPicker.swift */; };
+		3947E61C872A76ED19C7C268 /* MarkdownDocumentHTML.swift in Sources */ = {isa = PBXBuildFile; fileRef = 884CE6A926089A6CA994F8F2 /* MarkdownDocumentHTML.swift */; };
+		6459D0739FBC07E86039D558 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1DA1680367D498BCB06DBF0 /* ContentView.swift */; };
+		8AD0AFE9D44B93794336ACB0 /* ScoriaBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677F13CA82F2E41B588949E5 /* ScoriaBridgeTests.swift */; };
+		B161F4E033D21A942801C9C1 /* SearchAndPaletteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D1E87A06BC7B16103CD3988 /* SearchAndPaletteViews.swift */; };
+		B3835087182AA89E4FA694C8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D7B2FA1C114681BF7D30D0A7 /* Assets.xcassets */; };
+		D32F3A1DB32F2C2289CFEF13 /* ScoriaMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9F64034C774715C176D8682 /* ScoriaMobileApp.swift */; };
+		E407A2ABEA3DFE4A198FED15 /* SettingsAndAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 238BBE807C1C218B947FFE47 /* SettingsAndAppearance.swift */; };
+		EB425ED38364878D039766BA /* ScoriaBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4189DF2059C17088DA626162 /* ScoriaBridge.swift */; };
+		EEB0F4319D27D0BCE9AFA614 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D93FEB594A4A83CA3695429 /* VaultStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E3CDFFF06321970E6B259479 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 48EB359BF5F0450AF66B5304 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E13291678C75A7DCC59490EB;
+			remoteInfo = ScoriaMobile;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		238BBE807C1C218B947FFE47 /* SettingsAndAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsAndAppearance.swift; sourceTree = "<group>"; };
+		27FB87DB7B06FC6D62518290 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		36FDAB47909B96361F79CFAA /* NoteReaderWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteReaderWebView.swift; sourceTree = "<group>"; };
+		4189DF2059C17088DA626162 /* ScoriaBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoriaBridge.swift; sourceTree = "<group>"; };
+		5D93FEB594A4A83CA3695429 /* VaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultStore.swift; sourceTree = "<group>"; };
+		5F633A85D568978AF4F8E8C7 /* ScoriaMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ScoriaMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		62FCB4482683A00C1B1B4947 /* ScoriaMobileTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ScoriaMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		677F13CA82F2E41B588949E5 /* ScoriaBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoriaBridgeTests.swift; sourceTree = "<group>"; };
+		884CE6A926089A6CA994F8F2 /* MarkdownDocumentHTML.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownDocumentHTML.swift; sourceTree = "<group>"; };
+		8D1E87A06BC7B16103CD3988 /* SearchAndPaletteViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchAndPaletteViews.swift; sourceTree = "<group>"; };
+		97765AF194DF37CB407E4049 /* NoteEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEditorView.swift; sourceTree = "<group>"; };
+		B9F64034C774715C176D8682 /* ScoriaMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoriaMobileApp.swift; sourceTree = "<group>"; };
+		D4911EEBED2D947FC54BBCA2 /* ScoriaMobile.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = ScoriaMobile.xcframework; path = ../../target/ScoriaMobile.xcframework; sourceTree = "<group>"; };
+		D7B2FA1C114681BF7D30D0A7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E1DA1680367D498BCB06DBF0 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		FB315A364C17B23FF1D564E7 /* DocumentPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentPicker.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		514F37C5253254B0D8AF1DE5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				217200F952DCEDA7DD71DDD8 /* ScoriaMobile.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		520F580DDE605DB2D6533804 /* ScoriaMobile */ = {
+			isa = PBXGroup;
+			children = (
+				D7B2FA1C114681BF7D30D0A7 /* Assets.xcassets */,
+				E1DA1680367D498BCB06DBF0 /* ContentView.swift */,
+				FB315A364C17B23FF1D564E7 /* DocumentPicker.swift */,
+				27FB87DB7B06FC6D62518290 /* Info.plist */,
+				884CE6A926089A6CA994F8F2 /* MarkdownDocumentHTML.swift */,
+				97765AF194DF37CB407E4049 /* NoteEditorView.swift */,
+				36FDAB47909B96361F79CFAA /* NoteReaderWebView.swift */,
+				4189DF2059C17088DA626162 /* ScoriaBridge.swift */,
+				B9F64034C774715C176D8682 /* ScoriaMobileApp.swift */,
+				8D1E87A06BC7B16103CD3988 /* SearchAndPaletteViews.swift */,
+				238BBE807C1C218B947FFE47 /* SettingsAndAppearance.swift */,
+				5D93FEB594A4A83CA3695429 /* VaultStore.swift */,
+			);
+			path = ScoriaMobile;
+			sourceTree = "<group>";
+		};
+		607E90338E1D53D9C3DED21E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5F633A85D568978AF4F8E8C7 /* ScoriaMobile.app */,
+				62FCB4482683A00C1B1B4947 /* ScoriaMobileTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9EA93145F6AB3F7BF463CA83 /* ScoriaMobileTests */ = {
+			isa = PBXGroup;
+			children = (
+				677F13CA82F2E41B588949E5 /* ScoriaBridgeTests.swift */,
+			);
+			path = ScoriaMobileTests;
+			sourceTree = "<group>";
+		};
+		B1F7FBC8F17EB906FE824DFE /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				D4911EEBED2D947FC54BBCA2 /* ScoriaMobile.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		FEFE5F6950DDA89099BEDBFD = {
+			isa = PBXGroup;
+			children = (
+				520F580DDE605DB2D6533804 /* ScoriaMobile */,
+				9EA93145F6AB3F7BF463CA83 /* ScoriaMobileTests */,
+				B1F7FBC8F17EB906FE824DFE /* Frameworks */,
+				607E90338E1D53D9C3DED21E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		51E2CB8900C3BDE118624AE9 /* ScoriaMobileTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DF15FFA0715F6870DF77DCCE /* Build configuration list for PBXNativeTarget "ScoriaMobileTests" */;
+			buildPhases = (
+				C1FB37DC9ECF9F39BEEF0C48 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6EBD7FDFC27740C7E0E2EB64 /* PBXTargetDependency */,
+			);
+			name = ScoriaMobileTests;
+			packageProductDependencies = (
+			);
+			productName = ScoriaMobileTests;
+			productReference = 62FCB4482683A00C1B1B4947 /* ScoriaMobileTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E13291678C75A7DCC59490EB /* ScoriaMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F23B21E0ADF309C1070AF91F /* Build configuration list for PBXNativeTarget "ScoriaMobile" */;
+			buildPhases = (
+				40599C384B834636DB89B70F /* Sources */,
+				B0523F8D5FD75D3E09600E08 /* Resources */,
+				514F37C5253254B0D8AF1DE5 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScoriaMobile;
+			packageProductDependencies = (
+			);
+			productName = ScoriaMobile;
+			productReference = 5F633A85D568978AF4F8E8C7 /* ScoriaMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		48EB359BF5F0450AF66B5304 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					51E2CB8900C3BDE118624AE9 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					E13291678C75A7DCC59490EB = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = E04A04D91EBA8049F7FD9D79 /* Build configuration list for PBXProject "ScoriaMobile" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = FEFE5F6950DDA89099BEDBFD;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 607E90338E1D53D9C3DED21E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E13291678C75A7DCC59490EB /* ScoriaMobile */,
+				51E2CB8900C3BDE118624AE9 /* ScoriaMobileTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B0523F8D5FD75D3E09600E08 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B3835087182AA89E4FA694C8 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		40599C384B834636DB89B70F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6459D0739FBC07E86039D558 /* ContentView.swift in Sources */,
+				3304F4221A4BF8A54B4FA529 /* DocumentPicker.swift in Sources */,
+				3947E61C872A76ED19C7C268 /* MarkdownDocumentHTML.swift in Sources */,
+				04D34FD3A38A94C6C1FB00EB /* NoteEditorView.swift in Sources */,
+				168632A1172BA1710E6B43A2 /* NoteReaderWebView.swift in Sources */,
+				EB425ED38364878D039766BA /* ScoriaBridge.swift in Sources */,
+				D32F3A1DB32F2C2289CFEF13 /* ScoriaMobileApp.swift in Sources */,
+				B161F4E033D21A942801C9C1 /* SearchAndPaletteViews.swift in Sources */,
+				E407A2ABEA3DFE4A198FED15 /* SettingsAndAppearance.swift in Sources */,
+				EEB0F4319D27D0BCE9AFA614 /* VaultStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1FB37DC9ECF9F39BEEF0C48 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8AD0AFE9D44B93794336ACB0 /* ScoriaBridgeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6EBD7FDFC27740C7E0E2EB64 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E13291678C75A7DCC59490EB /* ScoriaMobile */;
+			targetProxy = E3CDFFF06321970E6B259479 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		01439BBA2B9B8AA7FD848AE5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 0.9.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		34E5BF39087447F66485C9E5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cc.scoria.ScoriaMobileTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ScoriaMobile.app/ScoriaMobile";
+			};
+			name = Release;
+		};
+		4068696CAEBC9EAF19057F3B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cc.scoria.ScoriaMobileTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ScoriaMobile.app/ScoriaMobile";
+			};
+			name = Debug;
+		};
+		479F5C2C54B2CCFC21EE9B4A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 0.9.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		DBE9A87E2D11AE67C4958292 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"../../target\"",
+				);
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ScoriaMobile/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cc.scoria.ScoriaMobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F96D91EC7003ECC602C04CBC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"../../target\"",
+				);
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ScoriaMobile/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cc.scoria.ScoriaMobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		DF15FFA0715F6870DF77DCCE /* Build configuration list for PBXNativeTarget "ScoriaMobileTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4068696CAEBC9EAF19057F3B /* Debug */,
+				34E5BF39087447F66485C9E5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E04A04D91EBA8049F7FD9D79 /* Build configuration list for PBXProject "ScoriaMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				01439BBA2B9B8AA7FD848AE5 /* Debug */,
+				479F5C2C54B2CCFC21EE9B4A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F23B21E0ADF309C1070AF91F /* Build configuration list for PBXNativeTarget "ScoriaMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F96D91EC7003ECC602C04CBC /* Debug */,
+				DBE9A87E2D11AE67C4958292 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 48EB359BF5F0450AF66B5304 /* Project object */;
+}

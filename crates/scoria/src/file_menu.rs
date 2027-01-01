@@ -2417,10 +2417,24 @@ pub fn describe(menu: &Menu) -> Value {
     value
 }
 
+/// Core plugin id that owns a context-menu pick, if any.
+pub fn plugin_of_pick(pick: Pick) -> Option<&'static str> {
+    match pick {
+        Pick::Bookmark => Some("bookmarks"),
+        Pick::MergeWith | Pick::ExtractSelection => Some("note-composer"),
+        Pick::ToggleBacklinksInDocument => Some("backlink"),
+        Pick::NewCanvas => Some("canvas"),
+        Pick::NewBase => Some("bases"),
+        Pick::SearchInFolder => Some("global-search"),
+        _ => None,
+    }
+}
+
 /// The menu drawn at its position over everything else: a press outside it
 /// runs `on_close`; a click on a row runs `on_close` and then `on_pick` with
-/// the row's [`Pick`]. The view owns the [`Menu`] and clears it in
-/// `on_close`; this only draws.
+/// the row's [`Pick`]. Rows whose owning core plugin is currently disabled
+/// are omitted. The view owns the [`Menu`] and clears it in `on_close`;
+/// this only draws.
 #[allow(clippy::too_many_arguments)]
 pub fn render<V: 'static>(
     menu: &Menu,
@@ -2474,8 +2488,16 @@ pub fn render<V: 'static>(
         },
         over_submenu.clone(),
     );
+    let visible: Vec<_> = menu
+        .items()
+        .into_iter()
+        .filter(|item| {
+            plugin_of_pick(item.pick)
+                .is_none_or(|plugin| crate::workspace::core_plugin_enabled_global(cx, plugin))
+        })
+        .collect();
     let mut previous: Option<Section> = None;
-    for (ix, item) in menu.items().into_iter().enumerate() {
+    for (ix, item) in visible.into_iter().enumerate() {
         // Obsidian emits two separators before the danger pair but draws
         // only the first: the second is `display: none` (its rect is zero
         // in every capture, 2026-11-07 `s06`). The model keeps both, so
@@ -2875,6 +2897,25 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     use gpui::AssetSource;
+
+    #[test]
+    fn menu_picks_map_to_their_core_plugins() {
+        assert_eq!(plugin_of_pick(Pick::Bookmark), Some("bookmarks"));
+        assert_eq!(plugin_of_pick(Pick::MergeWith), Some("note-composer"));
+        assert_eq!(
+            plugin_of_pick(Pick::ExtractSelection),
+            Some("note-composer")
+        );
+        assert_eq!(
+            plugin_of_pick(Pick::ToggleBacklinksInDocument),
+            Some("backlink")
+        );
+        assert_eq!(plugin_of_pick(Pick::NewCanvas), Some("canvas"));
+        assert_eq!(plugin_of_pick(Pick::NewBase), Some("bases"));
+        assert_eq!(plugin_of_pick(Pick::SearchInFolder), Some("global-search"));
+        assert_eq!(plugin_of_pick(Pick::Rename), None);
+        assert_eq!(plugin_of_pick(Pick::Delete), None);
+    }
 
     /// Every sidebar tab's menu, row for row as Obsidian 1.15.1 drew it
     /// (`side-tab-menu.mjs` `t01`), and which rows Scoria runs.

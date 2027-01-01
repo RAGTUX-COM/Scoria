@@ -196,6 +196,21 @@ pub struct Commands(pub Arc<CommandRegistry>);
 
 impl Global for Commands {}
 
+/// Ids of core plugins currently disabled in `core-plugins.json`, exposed as
+/// a global so context menus (`file_menu::render`) can hide their rows
+/// without threading `VaultState` through every pane.
+#[derive(Clone, Default)]
+struct DisabledCorePlugins(Vec<&'static str>);
+
+impl Global for DisabledCorePlugins {}
+
+/// Whether `plugin` is enabled in the active vault's `core-plugins.json`
+/// (defaults to `true` when no vault is open yet).
+pub fn core_plugin_enabled_global(cx: &App, plugin: &str) -> bool {
+    cx.try_global::<DisabledCorePlugins>()
+        .is_none_or(|disabled| !disabled.0.contains(&plugin))
+}
+
 /// The local civil time, which is what Obsidian's dates are in.
 /// The clock as Obsidian stamps a bookmark: Unix milliseconds.
 fn now_millis() -> i64 {
@@ -7176,8 +7191,14 @@ impl Workspace {
             }
         }
         let registry = Arc::new(registry);
+        let disabled: Vec<&'static str> = CORE_PLUGINS
+            .iter()
+            .filter(|p| !state.core_plugin_enabled(p.id))
+            .map(|p| p.id)
+            .collect();
         crate::bind_all_keys(cx, &registry);
         cx.set_global(Commands(registry));
+        cx.set_global(DisabledCorePlugins(disabled));
     }
 
     fn change_setting(&mut self, change: SettingChange, cx: &mut Context<Self>) {
@@ -21112,35 +21133,63 @@ impl Workspace {
         backlinks: usize,
         properties: usize,
         counts: Counts,
+        show_backlinks: bool,
+        show_words: bool,
     ) -> Vec<String> {
         let Some(path) = current else {
             return EMPTY_TAB_STATUS
                 .iter()
+                .filter(|item| show_words || !matches!(**item, "0 words" | "0 characters"))
                 .map(|item| item.to_string())
                 .collect();
         };
         if matches!(FileKind::from_path(path), FileKind::Canvas | FileKind::Base) {
             return Vec::new();
         }
-        let properties = match properties {
-            0 => String::new(),
-            1 => "1 property  ·  ".to_string(),
-            n => format!("{} properties  ·  ", grouped(n)),
-        };
-        let Counts { words, chars } = counts;
-        vec![format!(
-            "{caret}{} backlink{}  ·  {properties}{} word{}, {} character{}",
-            grouped(backlinks),
-            plural(backlinks),
-            grouped(words),
-            plural(words),
-            grouped(chars),
-            plural(chars),
-        )]
+        let mut parts = Vec::new();
+        if show_backlinks {
+            parts.push(format!(
+                "{} backlink{}",
+                grouped(backlinks),
+                plural(backlinks)
+            ));
+        }
+        if properties > 0 {
+            parts.push(match properties {
+                1 => "1 property".to_string(),
+                n => format!("{} properties", grouped(n)),
+            });
+        }
+        if show_words {
+            let Counts { words, chars } = counts;
+            parts.push(format!(
+                "{} word{}, {} character{}",
+                grouped(words),
+                plural(words),
+                grouped(chars),
+                plural(chars)
+            ));
+        }
+        if parts.is_empty() {
+            let caret = caret.trim_end_matches("  ·  ");
+            return (!caret.is_empty())
+                .then(|| caret.to_string())
+                .into_iter()
+                .collect();
+        }
+        vec![format!("{caret}{}", parts.join("  ·  "))]
     }
 
     /// The items [`Workspace::status_items`] gives the open leaf.
     pub fn status_bar_items(&self, cx: &App) -> Vec<String> {
+        let show_backlinks = self
+            .state
+            .as_ref()
+            .is_none_or(|s| s.core_plugin_enabled("backlink"));
+        let show_words = self
+            .state
+            .as_ref()
+            .is_none_or(|s| s.core_plugin_enabled("word-count"));
         let backlinks = self
             .backlink_sections
             .first()
@@ -21156,7 +21205,15 @@ impl Workspace {
                 let (properties, counts) = text
                     .map(|t| (property_count(&t), scoria_text::count::count_note(&t)))
                     .unwrap_or_default();
-                return Self::status_items(Some(&path), "", backlinks, properties, counts);
+                return Self::status_items(
+                    Some(&path),
+                    "",
+                    backlinks,
+                    properties,
+                    counts,
+                    show_backlinks,
+                    show_words,
+                );
             }
         }
         let (caret, properties, counts) = if self.mode.is_editing() {
@@ -21209,6 +21266,8 @@ impl Workspace {
             backlinks,
             properties,
             counts,
+            show_backlinks,
+            show_words,
         )
     }
 
@@ -27765,19 +27824,80 @@ mod tests {
     #[test]
     fn an_empty_tabs_status_bar_reads_zero_rather_than_nothing() {
         assert_eq!(
-            Workspace::status_items(None, "", 0, 0, Counts::default()),
+            Workspace::status_items(None, "", 0, 0, Counts::default(), true, true),
             ["0 properties", "0 words", "0 characters"]
         );
+        assert_eq!(
+            Workspace::status_items(None, "", 0, 0, Counts::default(), true, false),
+            ["0 properties"]
+        );
         let none = Counts::default();
-        assert!(Workspace::status_items(Some("Board.canvas"), "", 0, 0, none).is_empty());
-        assert!(Workspace::status_items(Some("Table.base"), "", 0, 0, none).is_empty());
+        assert!(
+            Workspace::status_items(Some("Board.canvas"), "", 0, 0, none, true, true).is_empty()
+        );
+        assert!(Workspace::status_items(Some("Table.base"), "", 0, 0, none, true, true).is_empty());
         let counts = Counts {
             words: 12,
             chars: 60,
         };
         assert_eq!(
-            Workspace::status_items(Some("Note.md"), "Ln 1, Col 1  ·  ", 1, 0, counts),
+            Workspace::status_items(
+                Some("Note.md"),
+                "Ln 1, Col 1  ·  ",
+                1,
+                0,
+                counts,
+                true,
+                true
+            ),
             ["Ln 1, Col 1  ·  1 backlink  ·  12 words, 60 characters"]
+        );
+    }
+
+    #[test]
+    fn status_bar_hides_disabled_backlink_and_word_count_plugins() {
+        let counts = Counts {
+            words: 12,
+            chars: 60,
+        };
+        assert_eq!(
+            Workspace::status_items(
+                Some("Note.md"),
+                "Ln 1, Col 1  ·  ",
+                3,
+                2,
+                counts,
+                false,
+                true
+            ),
+            ["Ln 1, Col 1  ·  2 properties  ·  12 words, 60 characters"]
+        );
+        assert_eq!(
+            Workspace::status_items(
+                Some("Note.md"),
+                "Ln 1, Col 1  ·  ",
+                3,
+                0,
+                counts,
+                true,
+                false
+            ),
+            ["Ln 1, Col 1  ·  3 backlinks"]
+        );
+        assert_eq!(
+            Workspace::status_items(
+                Some("Note.md"),
+                "Ln 1, Col 1  ·  ",
+                3,
+                0,
+                counts,
+                false,
+                false
+            ),
+            ["Ln 1, Col 1"]
+        );
+        assert!(
+            Workspace::status_items(Some("Note.md"), "", 3, 0, counts, false, false).is_empty()
         );
     }
 
@@ -27787,8 +27907,16 @@ mod tests {
     #[test]
     fn the_status_bar_names_properties_and_writes_counts_as_obsidian_does() {
         let item = |properties, words, chars| {
-            Workspace::status_items(Some("Note.md"), "", 14, properties, Counts { words, chars })
-                .remove(0)
+            Workspace::status_items(
+                Some("Note.md"),
+                "",
+                14,
+                properties,
+                Counts { words, chars },
+                true,
+                true,
+            )
+            .remove(0)
         };
         assert_eq!(
             item(2, 431, 3241),
@@ -27913,8 +28041,24 @@ mod tests {
                 MainView::Empty
             );
             assert_eq!(
-                Workspace::status_items(closed.path.as_deref(), "", 0, 0, Counts::default()),
-                Workspace::status_items(fresh.path.as_deref(), "", 0, 0, Counts::default())
+                Workspace::status_items(
+                    closed.path.as_deref(),
+                    "",
+                    0,
+                    0,
+                    Counts::default(),
+                    true,
+                    true,
+                ),
+                Workspace::status_items(
+                    fresh.path.as_deref(),
+                    "",
+                    0,
+                    0,
+                    Counts::default(),
+                    true,
+                    true,
+                )
             );
             assert!(!header_shows_mode_switch(&closed.path, closed.mode));
         }

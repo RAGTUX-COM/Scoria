@@ -2452,6 +2452,13 @@ impl ReadingView {
         cx.notify();
     }
 
+    /// Extra blank space below the end of a note so scrolling past the last
+    /// block leaves a healthy margin, matching Obsidian's reading view.
+    fn bottom_padding(&self) -> Pixels {
+        let h = f32::from(self.list.viewport_bounds().size.height);
+        px((h * 0.5).max(120.))
+    }
+
     /// The footer item: the host's block in the blocks' column, 48 px
     /// under the last block (Obsidian's `.mod-footer` margin) with the
     /// view's bottom padding under it.
@@ -2459,12 +2466,13 @@ impl ReadingView {
         let Some(build) = self.footer.clone() else {
             return div().into_any_element();
         };
+        let pad = self.bottom_padding();
         let mut available = f32::from(self.width) - 64.;
         if self.readable_line_length {
             available = available.min(700.);
         }
         let Some(element) = build(available.max(100.), window, cx) else {
-            return div().pb(px(120.)).into_any_element();
+            return div().pb(pad).into_any_element();
         };
         div()
             .w_full()
@@ -2473,7 +2481,7 @@ impl ReadingView {
             .justify_center()
             .px(px(32.))
             .pt(px(48.))
-            .pb(px(120.))
+            .pb(pad)
             .child(
                 div()
                     .w_full()
@@ -2846,13 +2854,14 @@ impl ReadingView {
         }
         // The view's bottom padding goes under the footer when there is one.
         let last = ix + 1 == model.blocks.len() && self.footer.is_none();
+        let pad = self.bottom_padding();
         div()
             .w_full()
             .flex()
             .flex_row()
             .justify_center()
             .px(px(32.))
-            .when(last, |d| d.pb(px(120.)))
+            .when(last, |d| d.pb(pad))
             .child(
                 div()
                     .w_full()

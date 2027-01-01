@@ -1945,14 +1945,28 @@ impl Editor {
         self.footer = footer;
     }
 
-    /// The room the footer takes under `line`: its height on the last
-    /// line, nothing on any other.
+    /// Fraction of the viewport left blank below the end of the note so
+    /// scrolling past the last line leaves a healthy margin, matching
+    /// Obsidian's editor.
+    const BOTTOM_PADDING_SHARE: f32 = 0.5;
+
+    /// Extra blank space below the last line (or footer).
+    fn bottom_padding(&self) -> Pixels {
+        (self.layout.bounds.size.height * Self::BOTTOM_PADDING_SHARE).max(px(0.))
+    }
+
+    /// The room under `line`: the footer (when present) and the bottom
+    /// padding on the last line, nothing on any other.
     fn trail_of(&self, line: usize) -> Pixels {
-        if self.footer.is_some() && line + 1 >= self.line_count() {
+        if line + 1 < self.line_count() {
+            return px(0.);
+        }
+        let footer = if self.footer.is_some() {
             self.footer_height
         } else {
             px(0.)
-        }
+        };
+        footer + self.bottom_padding()
     }
 
     /// The inline title over the text, if the setting and the file give one.
@@ -10961,7 +10975,7 @@ impl Element for EditorElement {
             let fits = scroll_line == 0
                 && scroll_px == px(0.)
                 && line >= count
-                && y <= bounds.bottom_left().y;
+                && y + editor.bottom_padding() <= bounds.bottom_left().y;
             let track = Bounds::new(
                 point(
                     bounds.bottom_right().x - px(SCROLLBAR_WIDTH),

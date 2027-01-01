@@ -185,13 +185,12 @@ impl DisplayLine {
     /// hidden: a fenced block's opening or closing fence while no cursor
     /// or selection is in the block, which Obsidian draws as an empty line
     /// (the opening one carrying only the flair). What comes before `from`
-    /// -- a quote's marker, a list item's indent -- keeps its rendering; a
+    /// -- a list item's marker or indent -- keeps its rendering; a
     /// substitution `from` falls inside is hidden whole.
     ///
-    /// A click on the hidden line lands at its end after a quote's marker (a
-    /// zero-width substitution), but before the fence after a list item's
-    /// indent, which is a copied piece `to_source` prefers; either way it is
-    /// on a line of the block, so the block opens.
+    /// A click on the hidden line lands at its end, but before the fence
+    /// after a list item's indent, which is a copied piece `to_source`
+    /// prefers; either way it is on a line of the block, so the block opens.
     pub fn hide_fence(mut self, from: usize, source_len: usize) -> DisplayLine {
         let cut = self
             .pieces
@@ -928,13 +927,17 @@ mod tests {
     }
 
     #[test]
-    fn a_hidden_fence_keeps_the_quote_before_it() {
-        let src = "> ```js\n> x\n> ```\n";
-        let shown = render_at(src, 0, None);
+    fn a_hidden_fence_keeps_the_list_indent_before_it() {
+        let src = "- item\n\n  ```js\n  x\n  ```\n";
+        let shown = render_at(src, 2, None);
         let hidden = shown.clone().hide_fence(2, 7);
-        assert_eq!(hidden.decor, shown.decor, "the quote's bar stays");
+        assert_eq!(hidden.decor, shown.decor, "the line's box stays");
         assert_eq!(hidden.text, shown.text[..shown.to_display(2)]);
-        assert_eq!(hidden.to_source(hidden.text.len()), 7);
+        assert_eq!(
+            hidden.to_source(hidden.text.len()),
+            2,
+            "a click lands before the fence, still on the block's line"
+        );
     }
 
     #[test]

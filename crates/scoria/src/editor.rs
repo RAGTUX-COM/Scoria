@@ -8331,6 +8331,9 @@ struct Flair {
     /// lines (a quote's `> `, a list item's indent), where the parser's
     /// "at most three spaces" indent limit is counted from.
     base: usize,
+    /// Whether the block is inside a blockquote or a callout, at any depth.
+    /// Obsidian leaves those fence lines on screen as plain quote text.
+    quoted: bool,
     /// The language's display name, the info string verbatim when there is
     /// no name for it, empty when the fence carries no info string.
     label: SharedString,
@@ -8561,7 +8564,7 @@ fn code_flairs(text: &str, doc: &Document<'_>) -> Vec<Flair> {
         .chain(text.match_indices('\n').map(|(i, _)| i + 1))
         .collect();
     let mut out = Vec::new();
-    collect_flairs(&doc.blocks, text, &starts, &mut out);
+    collect_flairs(&doc.blocks, text, &starts, false, &mut out);
     // The label reads the info string as written. The parser's trims Unicode
     // whitespace and decodes escapes and entities (`c\\+\\+` is `c++` to it),
     // and Obsidian does neither: observed 2026-12-18. What stands before the
@@ -8607,14 +8610,18 @@ fn fence_run(text: &str, marker: u8, base: usize) -> Option<(usize, usize)> {
 }
 
 /// The fenced block whose opening or closing fence `line` is, and the byte
-/// of `text` (that line's) the fence starts at. Whatever stands before it
-/// -- a quote's `>`, a list item's indent -- holds no fence character. The
+/// of `text` (that line's) the fence starts at, when Live Preview may hide
+/// it: a fence in a blockquote or a callout never hides. Whatever stands
+/// before it -- a list item's marker or indent -- holds no fence character. The
 /// text is checked as well as the line number, so a parse that has not
 /// caught up with an edit yet hides nothing that is no longer a fence; an
 /// unclosed block's last line is body, not a fence, and keeps its text.
 fn fence_on_line<'f>(flairs: &'f [Flair], line: usize, text: &str) -> Option<(usize, &'f Flair)> {
     let ix = flairs.partition_point(|f| f.line <= line).checked_sub(1)?;
     let flair = &flairs[ix];
+    if flair.quoted {
+        return None;
+    }
     let opens = line == flair.line;
     if !opens && !(flair.closed && line == flair.last) {
         return None;
@@ -8634,7 +8641,9 @@ fn fence_on_line<'f>(flairs: &'f [Flair], line: usize, text: &str) -> Option<(us
 
 /// How far from a hidden fence line's start, in pixels, a vertical step still
 /// lands before the fence rather than after it. Obsidian switches between
-/// 15.5 and 17.4 px whatever the font size.
+/// 15.5 and 17.4 px whatever the font size. This is the top-level value; a
+/// fence in a list item switches elsewhere, which is measured in
+/// `docs/scoria/Specification.md` but not modelled.
 const FENCE_NEAR_EDGE_PX: f32 = 16.;
 
 /// The Source mode display of a line: its text as written, at its
@@ -8761,7 +8770,13 @@ fn collect_code_runs(
     }
 }
 
-fn collect_flairs(blocks: &[Block<'_>], text: &str, starts: &[usize], out: &mut Vec<Flair>) {
+fn collect_flairs(
+    blocks: &[Block<'_>],
+    text: &str,
+    starts: &[usize],
+    quoted: bool,
+    out: &mut Vec<Flair>,
+) {
     let line_of = |offset: usize| match starts.binary_search(&offset) {
         Ok(i) => i,
         Err(i) => i - 1,
@@ -8812,17 +8827,18 @@ fn collect_flairs(blocks: &[Block<'_>], text: &str, starts: &[usize], out: &mut 
                     fence_len: fence.length,
                     closed,
                     base,
+                    quoted,
                     label: language_display_name(info.as_deref().unwrap_or("")),
                     copy: body.strip_suffix('\n').unwrap_or(&body).to_string(),
                 });
             }
             BlockKind::CodeBlock { .. } => {}
             BlockKind::BlockQuote { children } | BlockKind::Callout { children, .. } => {
-                collect_flairs(children, text, starts, out)
+                collect_flairs(children, text, starts, true, out)
             }
             BlockKind::List { items, .. } => {
                 for item in items {
-                    collect_flairs(&item.children, text, starts, out);
+                    collect_flairs(&item.children, text, starts, quoted, out);
                 }
             }
             _ => {}
@@ -12515,15 +12531,37 @@ mod tests {
         // trailing spaces, and CRLF.
         assert_eq!(fences("~~~py\nx\n~~~~  \n"), vec![(0, 0), (2, 0)]);
         assert_eq!(fences("```\r\nx\r\n```\r\n"), vec![(0, 0), (2, 0)]);
-        // Nested in a quote and in a list, the fence starts after the
-        // container's own markup.
-        assert_eq!(fences("> ```\n> x\n> ```\n"), vec![(0, 2), (2, 2)]);
+        // Nested in a list, the fence starts after the item's own markup.
         assert_eq!(
             fences("- item\n\n  ```js\n  x\n  ```\n"),
             vec![(2, 2), (4, 2)]
         );
         // An empty block is its two fences.
         assert_eq!(fences("```\n```\n"), vec![(0, 0), (1, 0)]);
+    }
+
+    #[test]
+    fn a_fence_in_a_quote_or_a_callout_never_hides() {
+        // Observed on 1.15.1 (results/2026-12-21-fence-edge-nested.json):
+        // `> ```js` stays on screen as plain quote text.
+        for src in [
+            "> ```js\n> x\n> ```\n",
+            "> > ```js\n> > x\n> > ```\n",
+            "> ```js\n> x\n",
+            "> ```\n> > ```\n",
+            "> [!note] Title\n> ```js\n> x\n> ```\n",
+            "> - ```js\n>   x\n>   ```\n",
+            "- > ```js\n  > x\n  > ```\n",
+        ] {
+            let doc = scoria_markdown::parse(src);
+            assert_eq!(code_flairs(src, &doc).len(), 1, "a block in {src:?}");
+            assert_eq!(fences(src), vec![], "{src:?}");
+        }
+        // A block after the quote is not in it.
+        assert_eq!(
+            fences("> ```\n> x\n> ```\n\n```\ny\n```\n"),
+            vec![(4, 0), (6, 0)]
+        );
     }
 
     #[test]
@@ -12566,7 +12604,6 @@ mod tests {
             ("```\n> ```\n", 0),
             ("```\n- ```\n", 0),
             ("```\n1. ```\n", 0),
-            ("> ```\n> > ```\n", 0),
             ("- ```\n  - ```\n", 0),
             ("1. ```\n   1. ```\n", 0),
         ] {

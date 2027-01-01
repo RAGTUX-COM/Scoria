@@ -3051,7 +3051,7 @@ an embed widget (the callout), not to a plain fence.
 **Live Preview hides a fenced block's fence lines while no cursor is in the
 block.** The opening line draws as an empty line of the block's band carrying
 only the flair, and the closing line as an empty band line; whatever stands
-before the fence (a quote's bar, a list item's indent) keeps its rendering. A
+before the fence (a list item's marker or indent) keeps its rendering. A
 cursor or selection on any line of the block, fences included, shows both
 fences in full, info string and all. The info string does not matter: a fence
 with no language and one with a language Prism has no grammar for hide the
@@ -3073,6 +3073,34 @@ em or columns: it fell between 15.5 and 17.4 px at 12, 16, 20 and 28 px text
 alike, and an info string of 3 or 38 characters made no difference
 (`tools/obsidian-probe/fence-edge.mjs`; `scoria::editor::fence_on_line`,
 `scoria::preview::DisplayLine::hide_fence`, `FENCE_NEAR_EDGE_PX`).
+
+**A fence inside a blockquote or a callout does not hide.** Observed on 1.15.1
+(`tools/obsidian-probe/fence-edge-nested.mjs`,
+`results/2026-12-21-fence-edge-nested.json`): `` > ```js `` and
+`` > > ```js `` are plain `HyperMD-quote` lines with the whole source on
+screen, no `HyperMD-codeblock*` class and no flair, with or without a blank line
+before the quote, and a Down or Up step into one moves by column as on any other
+line. Scoria leaves the fence on screen at any depth of quote, a list between
+the two included. The probe had no callout and no quote mixed with a list; they
+follow the blockquote. Still different: Scoria gives a quoted block its code
+band and its flair. A fence in a list item is a code block in Obsidian
+(`HyperMD-codeblock-begin`, `HyperMD-list-line-nobullet`) and does hide.
+
+The same run measured where a vertical step into a hidden fence switches from
+its near side to its end. The goal x is counted from the content's left edge, on
+a caret line of narrow characters at top level:
+
+| fence | last goal x on the near side | first goal x at the fence's end | `padding-left` |
+| --- | --- | --- | --- |
+| top level, opening and closing | 15.5 px | 19.4 px | 16 px |
+| list item, opening (`` - ```js ``) | 19.4 px | 23.3 px | 0 |
+| list item, closing (`` ··``` ``, `·` a space; one level deeper the same) | 0 px | 3.9 px | 0 |
+
+In a list the near side is not the fence's start: into the opening line the
+caret goes to column 0 or 1, in the `- ` still on screen, and into the closing
+line to column 0. `FENCE_NEAR_EDGE_PX = 16` is the top-level value, and Scoria
+uses it for a list item's fences too: the list cases are measured here but not
+modelled.
 
 **A transcluded note's code block does get a button** — `![[Embedded]]`
 rendered a `pre.language-js` holding the embedded file's code with

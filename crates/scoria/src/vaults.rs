@@ -20,6 +20,7 @@
 //! row is a language dropdown; Scoria is English only and has none.
 
 use crate::assets::{icon, logo, DISPLAY_FONT_FAMILY};
+use crate::prompt::{Prompt, PromptEvent, PromptSpec};
 use crate::theme::{Theme, FONT_UI_MEDIUM, FONT_UI_SMALL, FONT_UI_SMALLER};
 use crate::workspace::{
     client_frame, frame_window_options, traffic_light_strip, window_title_row, WindowCorners,
@@ -27,11 +28,12 @@ use crate::workspace::{
 };
 use gpui::{
     actions, anchored, deferred, div, point, prelude::*, px, size, AnyWindowHandle, App, Bounds,
-    Context, FocusHandle, Focusable, FontWeight, KeyBinding, SharedString, Task, WeakEntity,
-    Window, WindowBounds, WindowHandle, WindowOptions,
+    Context, Entity, FocusHandle, Focusable, FontWeight, KeyBinding, SharedString, Subscription,
+    Task, WeakEntity, Window, WindowBounds, WindowHandle, WindowOptions,
 };
+use scoria_vault::registry::same_folder;
 use scoria_vault::VaultRegistry;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 actions!(vaults, [Close]);
 
@@ -118,13 +120,14 @@ struct Row {
     path: PathBuf,
 }
 
-/// What the ellipsis opens. Obsidian's menu has seven rows; Scoria draws
-/// the three that do not move the user's folders about — "Rename vault..."
-/// and "Move vault..." rename and move the folder on disk and are not
-/// built yet.
+/// What the ellipsis opens, matching Obsidian's menu order and groups:
+/// Copy vault ID, Rename vault... / Move vault..., Reveal vault in system
+/// explorer, and Remove from list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RowItem {
     CopyId,
+    Rename,
+    Move,
     Reveal,
     Forget,
 }
@@ -133,6 +136,8 @@ impl RowItem {
     fn label(self) -> &'static str {
         match self {
             RowItem::CopyId => "Copy vault ID",
+            RowItem::Rename => "Rename vault...",
+            RowItem::Move => "Move vault...",
             RowItem::Reveal => "Reveal vault in system explorer",
             RowItem::Forget => "Remove from list",
         }
@@ -141,6 +146,8 @@ impl RowItem {
     fn icon(self) -> &'static str {
         match self {
             RowItem::CopyId => "copy",
+            RowItem::Rename => "square-pen",
+            RowItem::Move => "folder-tree",
             RowItem::Reveal => "folder-open",
             RowItem::Forget => "x",
         }
@@ -155,6 +162,8 @@ impl RowItem {
 /// The menu's rows, with a separator before each group, as Obsidian's are.
 const ROW_ITEMS: &[(RowItem, bool)] = &[
     (RowItem::CopyId, false),
+    (RowItem::Rename, true),
+    (RowItem::Move, false),
     (RowItem::Reveal, true),
     (RowItem::Forget, true),
 ];
@@ -171,8 +180,13 @@ pub struct VaultManager {
     /// a mouse down outside itself, which a click on the ellipsis is, and
     /// without this the press would close the menu the click reopens.
     over_dots: Option<usize>,
+    /// Modal used by "Rename vault...".
+    rename_prompt: Entity<Prompt>,
+    /// The row currently being renamed, while `rename_prompt` is open.
+    renaming: Option<Row>,
     /// What went wrong, under the list.
     error: Option<SharedString>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl VaultManager {
@@ -196,14 +210,33 @@ impl VaultManager {
                 ..frame_window_options("Vaults")
             },
             move |window, cx| {
-                let view = cx.new(|cx| VaultManager {
-                    focus_handle: cx.focus_handle(),
-                    workspace,
-                    main,
-                    rows: read_rows(),
-                    menu: None,
-                    over_dots: None,
-                    error: None,
+                let view = cx.new(|cx| {
+                    let rename_prompt = cx.new(Prompt::new);
+                    let sub = cx.subscribe_in(
+                        &rename_prompt,
+                        window,
+                        |this: &mut Self, _, event: &PromptEvent, window, cx| match event {
+                            PromptEvent::Submit(name) => this.submit_rename(name, window, cx),
+                            PromptEvent::Cancel => {
+                                this.renaming = None;
+                                window.focus(&this.focus_handle, cx);
+                                cx.notify();
+                            }
+                            PromptEvent::Secondary | PromptEvent::Tertiary => {}
+                        },
+                    );
+                    VaultManager {
+                        focus_handle: cx.focus_handle(),
+                        workspace,
+                        main,
+                        rows: read_rows(),
+                        menu: None,
+                        over_dots: None,
+                        rename_prompt,
+                        renaming: None,
+                        error: None,
+                        _subscriptions: vec![sub],
+                    }
                 });
                 let handle = view.read(cx).focus_handle.clone();
                 window.focus(&handle, cx);
@@ -312,7 +345,7 @@ impl VaultManager {
     }
 
     /// One row of the ellipsis menu.
-    fn run_item(&mut self, ix: usize, item: RowItem, cx: &mut Context<Self>) {
+    fn run_item(&mut self, ix: usize, item: RowItem, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
         let Some(row) = self.rows.get(ix).cloned() else {
             cx.notify();
@@ -322,6 +355,8 @@ impl VaultManager {
             RowItem::CopyId => {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(row.id.to_string()));
             }
+            RowItem::Rename => self.start_rename(row, window, cx),
+            RowItem::Move => self.start_move(row, window, cx),
             RowItem::Reveal => cx.reveal_path(&row.path),
             RowItem::Forget => match forget(&row.id, &row.path) {
                 Ok(left) => {
@@ -336,7 +371,112 @@ impl VaultManager {
         cx.notify();
     }
 
-    fn close(&mut self, _: &Close, window: &mut Window, _: &mut Context<Self>) {
+    /// Opens the inline modal prompt for "Rename vault...".
+    fn start_rename(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
+        let initial = row.name.to_string();
+        self.renaming = Some(row);
+        self.error = None;
+        self.rename_prompt.update(cx, |prompt, cx| {
+            prompt.open(
+                PromptSpec {
+                    title: "Rename vault".into(),
+                    detail: vec!["Enter a new name for this vault folder.".into()],
+                    input: Some(initial),
+                    placeholder: "Vault name".into(),
+                    confirm: "Rename".into(),
+                    ..Default::default()
+                },
+                window,
+                cx,
+            );
+        });
+        cx.notify();
+    }
+
+    fn submit_rename(&mut self, raw_name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.renaming.clone() else {
+            return;
+        };
+        match rename_vault(&row.id, &row.path, raw_name) {
+            Ok(new_path) => {
+                self.renaming = None;
+                self.error = None;
+                self.reload_if_open(&row.path, new_path, cx);
+                self.refresh(cx);
+                window.focus(&self.focus_handle, cx);
+            }
+            Err(err) => {
+                self.rename_prompt
+                    .update(cx, |prompt, cx| prompt.set_error(err, cx));
+            }
+        }
+        cx.notify();
+    }
+
+    /// Opens the folder picker for "Move vault...".
+    fn start_move(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
+        let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Move vault here".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let dest_parent = match picked.await {
+                Ok(Ok(Some(mut paths))) if !paths.is_empty() => paths.remove(0),
+                Ok(Ok(_)) => return,
+                Ok(Err(err)) => {
+                    this.update(cx, |this, cx| {
+                        this.report(format!("Could not open the folder dialog: {err}"), cx)
+                    })
+                    .ok();
+                    return;
+                }
+                Err(_) => return,
+            };
+            let moved = move_vault(&row.id, &row.path, &dest_parent);
+            this.update(cx, |this, cx| match moved {
+                Ok(new_path) => {
+                    this.error = None;
+                    this.reload_if_open(&row.path, new_path, cx);
+                    this.refresh(cx);
+                }
+                Err(err) => this.report(err, cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Reloads the workspace window when the renamed or moved vault is the
+    /// one currently open there.
+    fn reload_if_open(&self, old_path: &Path, new_path: PathBuf, cx: &mut App) {
+        if same_folder(old_path, &new_path) {
+            return;
+        }
+        let workspace = self.workspace.clone();
+        self.main
+            .update(cx, |_, main_window, cx| {
+                workspace
+                    .update(cx, |ws, cx| {
+                        if ws
+                            .vault_root()
+                            .is_some_and(|open| same_folder(&open, old_path))
+                        {
+                            ws.load_vault(new_path, main_window, cx);
+                        }
+                    })
+                    .ok();
+            })
+            .ok();
+    }
+
+    fn close(&mut self, _: &Close, window: &mut Window, cx: &mut Context<Self>) {
+        if self.renaming.take().is_some() {
+            window.focus(&self.focus_handle, cx);
+            cx.notify();
+            return;
+        }
         window.remove_window();
     }
 
@@ -497,9 +637,9 @@ impl VaultManager {
                     .text_color(color)
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
-                        this.run_item(ix, item, cx);
+                        this.run_item(ix, item, window, cx);
                     }))
                     .child(icon(item.icon(), 14., color))
                     .child(item.label()),
@@ -757,6 +897,7 @@ impl Render for VaultManager {
             );
         let root = div()
             .id("vault-manager")
+            .relative()
             .key_context("Vaults")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::close))
@@ -767,7 +908,23 @@ impl Render for VaultManager {
             .map(|d| corners.apply(d))
             .font_family(theme.ui_font.clone())
             .text_color(theme.tokens.text_normal)
-            .child(body);
+            .child(body)
+            .when(self.renaming.is_some(), |d| {
+                d.child(
+                    div()
+                        .id("vault-rename-backdrop")
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .px(px(16.))
+                        .pt((window.viewport_size().height * 0.16).min(px(140.)))
+                        .bg(theme.tokens.background_modifier_cover)
+                        .on_click(|_, _, cx| cx.stop_propagation())
+                        .child(self.rename_prompt.clone()),
+                )
+            });
         client_frame(root.into_any_element(), &theme, window)
     }
 }
@@ -805,6 +962,111 @@ fn read_rows() -> Vec<Row> {
         .collect();
     rows.sort_by_key(|(ts, _)| std::cmp::Reverse(*ts));
     rows.into_iter().map(|(_, row)| row).collect()
+}
+
+/// Validates a folder name entered in "Rename vault...".
+fn validate_vault_name(raw: &str) -> Result<String, &'static str> {
+    let name = raw.trim();
+    if name.is_empty() {
+        return Err("Enter a vault name.");
+    }
+    if name == "." || name == ".." {
+        return Err("That is not a valid folder name.");
+    }
+    if name.contains('/') || name.contains('\\') {
+        return Err("A vault name cannot contain path separators.");
+    }
+    if cfg!(target_os = "windows")
+        && name
+            .chars()
+            .any(|c| matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*') || c.is_control())
+    {
+        return Err("A vault name cannot contain reserved filename characters.");
+    }
+    Ok(name.to_string())
+}
+
+fn rename_vault(id: &str, old_path: &Path, raw_name: &str) -> Result<PathBuf, String> {
+    let name = validate_vault_name(raw_name)?;
+    let Some(parent) = old_path.parent() else {
+        return Err("This vault folder cannot be renamed.".to_string());
+    };
+    let new_path = parent.join(&name);
+    if same_folder(old_path, &new_path) {
+        return Ok(old_path.to_path_buf());
+    }
+    if new_path.exists() {
+        return Err(format!("A file or folder named \"{name}\" already exists."));
+    }
+    let moved = relocate_vault(id, old_path, &new_path, None)?;
+    clear_old_path_answers(old_path);
+    Ok(moved)
+}
+
+fn move_vault(id: &str, old_path: &Path, dest_parent: &Path) -> Result<PathBuf, String> {
+    if !dest_parent.is_dir() {
+        return Err("The chosen destination is not a folder.".to_string());
+    }
+    if same_folder(old_path, dest_parent) || dest_parent.starts_with(old_path) {
+        return Err("Cannot move a vault into itself.".to_string());
+    }
+    let Some(name) = old_path.file_name() else {
+        return Err("This vault folder cannot be moved.".to_string());
+    };
+    let new_path = dest_parent.join(name);
+    if same_folder(old_path, &new_path) {
+        return Ok(old_path.to_path_buf());
+    }
+    if new_path.exists() {
+        return Err(format!(
+            "A file or folder named \"{}\" already exists in that folder.",
+            name.to_string_lossy()
+        ));
+    }
+    let moved = relocate_vault(id, old_path, &new_path, None)?;
+    clear_old_path_answers(old_path);
+    Ok(moved)
+}
+
+/// Renames `old_path` to `new_path` and updates `id`'s entry in the
+/// registry, rolling the filesystem rename back if saving the registry fails.
+fn relocate_vault(
+    id: &str,
+    old_path: &Path,
+    new_path: &Path,
+    registry_path: Option<&Path>,
+) -> Result<PathBuf, String> {
+    std::fs::rename(old_path, new_path).map_err(|err| {
+        if err.kind() == std::io::ErrorKind::CrossesDevices {
+            "Moving a vault across drives is not supported yet.".to_string()
+        } else {
+            format!("Could not move the vault folder: {err}")
+        }
+    })?;
+    let loaded = match registry_path {
+        Some(path) => VaultRegistry::load(path).map(Some),
+        None => VaultRegistry::open(),
+    };
+    let save_res = loaded.and_then(|opt| {
+        if let Some(mut registry) = opt {
+            if registry.set_path(id, new_path) {
+                registry.save()?;
+            }
+        }
+        Ok(())
+    });
+    if let Err(err) = save_res {
+        let _ = std::fs::rename(new_path, old_path);
+        return Err(format!("Could not update the vault list: {err}"));
+    }
+    Ok(new_path.to_path_buf())
+}
+
+/// Drops path-bound trust decisions for the old folder path after a rename
+/// or move so stale consent cannot linger if another folder takes that path.
+fn clear_old_path_answers(old_path: &Path) {
+    let _ = scoria_vault::restricted::forget(old_path);
+    let _ = scoria_vault::git_consent::withdraw(old_path);
 }
 
 /// "Remove from list": the entry goes, the folder stays.
@@ -950,5 +1212,70 @@ mod tests {
         let root = dir.path().join("New vault");
         make_vault(&root).unwrap();
         assert!(root.join(".obsidian").is_dir());
+    }
+
+    #[test]
+    fn validates_vault_names() {
+        assert_eq!(validate_vault_name("  Notes  "), Ok("Notes".to_string()));
+        assert!(validate_vault_name("").is_err());
+        assert!(validate_vault_name("   ").is_err());
+        assert!(validate_vault_name(".").is_err());
+        assert!(validate_vault_name("..").is_err());
+        assert!(validate_vault_name("a/b").is_err());
+        assert!(validate_vault_name(r"a\b").is_err());
+    }
+
+    #[test]
+    fn relocate_vault_updates_registry_entry_and_preserves_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("OldVault");
+        let new = dir.path().join("NewVault");
+        std::fs::create_dir_all(old.join(".obsidian")).unwrap();
+        let registry_path = dir.path().join("scoria.json");
+        let doc = serde_json::json!({
+            "vaults": {
+                "aa00000000000001": { "path": old, "ts": 42, "open": true, "custom": "keep" }
+            }
+        });
+        std::fs::write(&registry_path, serde_json::to_vec(&doc).unwrap()).unwrap();
+
+        let moved = relocate_vault("aa00000000000001", &old, &new, Some(&registry_path)).unwrap();
+        assert_eq!(moved, new);
+        assert!(!old.exists());
+        assert!(new.join(".obsidian").is_dir());
+
+        let reloaded = VaultRegistry::load(&registry_path).unwrap();
+        let (_, entry) = reloaded.vaults()[0];
+        assert_eq!(entry.path, new);
+        assert_eq!(entry.ts, 42);
+        assert!(entry.open);
+        assert_eq!(entry.extra.get("custom"), Some(&serde_json::json!("keep")));
+    }
+
+    #[test]
+    fn move_vault_refuses_moving_into_itself_or_colliding() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = dir.path().join("Alpha");
+        let nested = vault.join("Sub");
+        let dest = dir.path().join("Dest");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::create_dir_all(dest.join("Alpha")).unwrap();
+
+        assert!(move_vault("id", &vault, &vault).is_err());
+        assert!(move_vault("id", &vault, &nested).is_err());
+        assert!(move_vault("id", &vault, &dest).is_err());
+    }
+
+    #[test]
+    fn rename_vault_refuses_collision_and_invalid_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let alpha = dir.path().join("Alpha");
+        let beta = dir.path().join("Beta");
+        std::fs::create_dir_all(&alpha).unwrap();
+        std::fs::create_dir_all(&beta).unwrap();
+
+        assert!(rename_vault("id", &alpha, "").is_err());
+        assert!(rename_vault("id", &alpha, "a/b").is_err());
+        assert!(rename_vault("id", &alpha, "Beta").is_err());
     }
 }

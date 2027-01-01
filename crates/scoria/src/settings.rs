@@ -44,11 +44,12 @@ use crate::workspace::{
     VaultState, WindowCorners, Workspace,
 };
 use gpui::{
-    actions, deferred, div, point, prelude::*, px, size, uniform_list, App, Bounds, Context,
-    DragMoveEvent, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyBinding,
-    KeyDownEvent, Keystroke, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    ScrollHandle, ScrollStrategy, SharedString, Subscription, Task, UniformListScrollHandle,
-    WeakEntity, Window, WindowBounds, WindowHandle, WindowOptions,
+    actions, deferred, div, point, prelude::*, px, radians, size, uniform_list, Animation,
+    AnimationExt, App, Bounds, Context, DragMoveEvent, Entity, EventEmitter, FocusHandle,
+    Focusable, FontWeight, Hsla, KeyBinding, KeyDownEvent, Keystroke, MouseButton, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, ScrollHandle, ScrollStrategy, SharedString, Subscription, Task,
+    Transformation, UniformListScrollHandle, WeakEntity, Window, WindowBounds, WindowHandle,
+    WindowOptions,
 };
 use scoria_commands::{hotkey_label, keystroke, Command};
 use scoria_formats::config::{
@@ -71,6 +72,7 @@ use std::path::PathBuf;
 #[cfg(feature = "plugins")]
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 actions!(settings, [Close]);
 
@@ -1785,9 +1787,35 @@ enum Control {
     },
 }
 
+/// Which "Check for updates" button is currently running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UpdateTarget {
+    App,
+    Themes,
+    Plugins,
+}
+
+impl UpdateTarget {
+    const COUNT: usize = 3;
+
+    const fn index(self) -> usize {
+        match self {
+            Self::App => 0,
+            Self::Themes => 1,
+            Self::Plugins => 2,
+        }
+    }
+}
+
+/// Placeholder duration for the "Check for updates" loading indicator until
+/// Scoria grows a real update-check backend.
+const UPDATE_CHECK_FEEDBACK_DURATION: Duration = Duration::from_millis(200);
+
 /// What a [`Control::Button`] does when it is clicked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ButtonAction {
+    /// "Check for updates" on General, Appearance (themes), or Community plugins.
+    CheckUpdates(UpdateTarget),
     /// File recovery's "Snapshots" row, **View**: the snapshots modal, with
     /// no file chosen yet.
     ViewSnapshots,
@@ -2132,6 +2160,69 @@ fn toggle_face(on: bool, theme: &Theme) -> gpui::Div {
                 .rounded_full()
                 .bg(theme.tokens.toggle_thumb_color),
         )
+}
+
+/// Small rotating `lucide-loader` spinner for in-flight actions. Respects
+/// `App::reduce_motion` through GPUI's `AnimationExt`.
+fn loading_spinner(id: impl Into<gpui::ElementId>, size: f32, color: Hsla) -> impl IntoElement {
+    crate::assets::icon("loader", size, color).with_animation(
+        id,
+        Animation::new(Duration::from_millis(900)).repeat(),
+        |icon, delta| {
+            icon.with_transformation(Transformation::rotate(radians(
+                std::f32::consts::TAU * delta,
+            )))
+        },
+    )
+}
+
+/// Reusable Settings action button with an optional centered loading spinner
+/// that replaces the label while keeping the button's width fixed.
+fn action_button(
+    id: SharedString,
+    label: SharedString,
+    row_name: SharedString,
+    loading: bool,
+    disabled: bool,
+    main: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let interactive = !loading && !disabled;
+    let spinner_id = SharedString::from(format!("{id}-spinner"));
+    div()
+        .id(id)
+        .relative()
+        .flex()
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .px_3()
+        .py(px(3.))
+        .rounded_sm()
+        .bg(theme.tokens.interactive_normal)
+        .border_1()
+        .border_color(theme.tokens.background_modifier_border)
+        .text_size(px(12.))
+        .text_color(theme.tokens.text_normal)
+        .a11y_row_button(label.clone(), row_name)
+        .child(div().opacity(if loading { 0. } else { 1. }).child(label))
+        .when(loading, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(loading_spinner(spinner_id, 14., theme.tokens.text_muted)),
+            )
+        })
+        .when(interactive, |d| {
+            d.map(|d| keyboard_ring(d, main, true, theme))
+                .cursor_pointer()
+                .hover(|s| s.bg(theme.tokens.interactive_hover))
+        })
+        .when(!interactive, |d| d.a11y_disabled(true))
 }
 
 /// A dropdown's closed face. `select.dropdown`: `--text-normal` on
@@ -3323,6 +3414,9 @@ pub struct SettingsView {
     /// `confirming`: Obsidian asks it in a modal over the Settings window.
     confirm: Entity<Prompt>,
     confirming: bool,
+    /// Per-target loading flags and active tasks for "Check for updates" buttons.
+    checking_updates: [bool; UpdateTarget::COUNT],
+    update_tasks: [Option<Task<()>>; UpdateTarget::COUNT],
     /// What that question is about, while it is Restricted mode's.
     #[cfg(feature = "plugins")]
     asked_restricted: Option<Asked>,
@@ -3500,6 +3594,8 @@ impl SettingsView {
             field,
             confirm,
             confirming: false,
+            checking_updates: [false; UpdateTarget::COUNT],
+            update_tasks: [None, None, None],
             #[cfg(feature = "plugins")]
             asked_restricted: None,
             exclusion_input,
@@ -4000,6 +4096,7 @@ impl SettingsView {
     fn press_button(&mut self, action: ButtonAction, window: &mut Window, cx: &mut Context<Self>) {
         self.commit_field(cx);
         match action {
+            ButtonAction::CheckUpdates(target) => self.start_update_check(target, cx),
             ButtonAction::ViewSnapshots => cx.emit(SettingsEvent::ViewSnapshots),
             ButtonAction::ClearSnapshots => {
                 self.confirming = true;
@@ -4028,6 +4125,34 @@ impl SettingsView {
                 }
             }
         }
+    }
+
+    /// Starts the loading indicator for a "Check for updates" button.
+    ///
+    /// Scoria does not yet have an update-checking backend for the app,
+    /// themes, or plugins, so this currently clears itself after a short
+    /// feedback delay without making network requests or fabricating a result.
+    fn start_update_check(&mut self, target: UpdateTarget, cx: &mut Context<Self>) {
+        let ix = target.index();
+        if self.checking_updates[ix] {
+            return;
+        }
+        self.checking_updates[ix] = true;
+        cx.notify();
+        self.update_tasks[ix] = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(UPDATE_CHECK_FEEDBACK_DURATION)
+                .await;
+            this.update(cx, |view, cx| view.finish_update_check(target, cx))
+                .ok();
+        }));
+    }
+
+    fn finish_update_check(&mut self, target: UpdateTarget, cx: &mut Context<Self>) {
+        let ix = target.index();
+        self.checking_updates[ix] = false;
+        self.update_tasks[ix] = None;
+        cx.notify();
     }
 
     /// "Turn on community plugins", about `asked`. If the vault is no longer
@@ -5756,10 +5881,11 @@ impl SettingsView {
     fn general_items(state: &VaultState) -> Vec<Item> {
         let vault = state.vault();
         vec![
-            item(
+            button(
                 &format!("Version {}", env!("CARGO_PKG_VERSION")),
                 "Scoria reads this vault the way Obsidian 1.14.4 does.",
-                Control::Button("Check for updates".into()),
+                "Check for updates",
+                ButtonAction::CheckUpdates(UpdateTarget::App),
             ),
             dropdown("Language", "Change the display language.", "English").not_yet(),
             item(
@@ -5851,20 +5977,24 @@ impl SettingsView {
                     a.css_theme.as_deref().unwrap_or_default(),
                 )
             },
-            item(
-                "Current community themes",
-                &format!(
+            {
+                let desc = format!(
                     "You currently have {installed} theme{} installed.",
                     if installed == 1 { "" } else { "s" }
-                ),
+                );
                 // Obsidian drops the button when nothing is installed.
                 if installed == 0 {
-                    Control::None
+                    item("Current community themes", &desc, Control::None)
                 } else {
-                    Control::Button("Check for updates".into())
-                },
-            )
-            .not_yet(),
+                    button(
+                        "Current community themes",
+                        &desc,
+                        "Check for updates",
+                        ButtonAction::CheckUpdates(UpdateTarget::Themes),
+                    )
+                }
+                .not_yet()
+            },
             navigable(
                 "CSS snippets",
                 "Manage your collection of CSS files for tweaking the app's appearance.",
@@ -6358,14 +6488,15 @@ impl SettingsView {
                 "Browse and install community plugins made by the community.",
                 Control::Button("Browse".into()),
             ),
-            item(
+            button(
                 "Current plugins",
                 &match n {
                     0 => "You currently have no plugins installed.".to_string(),
                     1 => "You currently have 1 plugin installed.".to_string(),
                     n => format!("You currently have {n} plugins installed."),
                 },
-                Control::Button("Check for updates".into()),
+                "Check for updates",
+                ButtonAction::CheckUpdates(UpdateTarget::Plugins),
             ),
         ];
         if n > 0 {
@@ -7617,37 +7748,43 @@ impl SettingsView {
             }
             // A button: `--text-normal` on `--interactive-normal`.
             Control::Button(label) => {
-                let shown = div()
-                    .px_3()
-                    .py(px(3.))
-                    .rounded_sm()
-                    .bg(theme.tokens.interactive_normal)
-                    .border_1()
-                    .border_color(theme.tokens.background_modifier_border)
-                    .text_size(px(12.))
-                    .text_color(theme.tokens.text_normal)
-                    .child(label.clone());
+                let id = SharedString::from(format!("settings-button-{}", item.name));
+                let loading = matches!(
+                    item.button,
+                    Some(ButtonAction::CheckUpdates(target))
+                        if self.checking_updates[target.index()]
+                );
                 let Some(action) = item.button else {
-                    return shown
-                        .id(SharedString::from(format!("settings-button-{}", item.name)))
-                        .a11y_row_button(label.clone(), item.name.clone())
-                        .a11y_disabled(true)
-                        .into_any_element();
+                    return action_button(
+                        id,
+                        label.clone(),
+                        item.name.clone(),
+                        false,
+                        true,
+                        main,
+                        theme,
+                    )
+                    .into_any_element();
                 };
-                shown
-                    .id(SharedString::from(format!("settings-button-{}", item.name)))
-                    .a11y_row_button(label.clone(), item.name.clone())
-                    .map(|d| keyboard_ring(d, main, true, theme))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(theme.tokens.interactive_hover))
-                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                action_button(
+                    id,
+                    label.clone(),
+                    item.name.clone(),
+                    loading,
+                    false,
+                    main,
+                    theme,
+                )
+                .when(!loading, |d| {
+                    d.a11y_on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         if this.click_dismissed_a_popover(cx) {
                             return;
                         }
                         this.press_button(action, window, cx)
                     }))
-                    .into_any_element()
+                })
+                .into_any_element()
             }
             Control::Languages => self.render_languages(item, theme, cx),
             Control::File {

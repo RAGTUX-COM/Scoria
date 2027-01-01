@@ -5867,6 +5867,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "scoria-mobile"
+version = "0.9.0"
+dependencies = [
+ "scoria-cache",
+ "scoria-formats",
+ "scoria-markdown",
+ "scoria-search",
+ "scoria-text",
+ "scoria-vault",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "scoria-paste"
 version = "0.9.0"
 dependencies = [

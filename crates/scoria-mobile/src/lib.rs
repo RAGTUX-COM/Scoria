@@ -1,0 +1,612 @@
+//! Thin, UI-free bridge over Scoria's core vault, Markdown, cache, search,
+//! and text crates for iOS (staticlib) and Android (cdylib) clients.
+//!
+//! Keeps all vault I/O, `.obsidian` config parsing, Obsidian Flavored Markdown
+//! rendering, wikilink resolution, backlinks, and search logic in shared Rust
+//! while leaving native touch UI to Xcode (SwiftUI/UIKit) and Android
+//! (Jetpack Compose/Views).
+
+pub mod ffi;
+
+use scoria_cache::{all_tags, index_markdown, LinkResolver, MetadataCache};
+use scoria_formats::config::{AppConfig, AppearanceConfig};
+use scoria_formats::FileKind;
+use scoria_markdown::html::{render_html_with, HtmlOptions};
+use scoria_markdown::{parse_with, Options as ParseOptions};
+use scoria_search::{
+    fuzzy_match_path, match_lines, natural_cmp, ExcludeFilters, Reads, Search, SearchFile, TaskLine,
+};
+use scoria_text::count::count_note;
+use scoria_vault::{Vault, VaultError};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::ops::Range;
+use std::path::Path;
+
+/// Errors returned by [`MobileVault`] operations.
+#[derive(Debug)]
+pub enum MobileError {
+    Vault(VaultError),
+    Io(std::io::Error),
+    Search(String),
+    NotFound(String),
+    Operation(String),
+}
+
+impl std::fmt::Display for MobileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Vault(err) => write!(f, "{err}"),
+            Self::Io(err) => write!(f, "{err}"),
+            Self::Search(err) => write!(f, "{err}"),
+            Self::NotFound(path) => write!(f, "file not found: {path}"),
+            Self::Operation(err) => write!(f, "{err}"),
+        }
+    }
+}
+
+impl std::error::Error for MobileError {}
+
+impl From<VaultError> for MobileError {
+    fn from(err: VaultError) -> Self {
+        Self::Vault(err)
+    }
+}
+
+impl From<std::io::Error> for MobileError {
+    fn from(err: std::io::Error) -> Self {
+        Self::Io(err)
+    }
+}
+
+/// Summary metadata for an opened vault.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct VaultInfo {
+    pub name: String,
+    pub root: String,
+    pub config_dir: String,
+    pub file_count: usize,
+    pub folder_count: usize,
+    pub note_count: usize,
+    pub theme: Option<String>,
+    pub css_theme: Option<String>,
+    pub accent_color: Option<String>,
+    pub readable_line_length: bool,
+    pub strict_line_breaks: bool,
+}
+
+/// One file entry returned by [`MobileVault::list_files`].
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct FileEntry {
+    pub path: String,
+    pub kind: &'static str,
+    pub size: u64,
+    pub mtime_ms: u64,
+}
+
+/// Vault file and folder listing returned by [`MobileVault::list_files`].
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct VaultListing {
+    pub folders: Vec<String>,
+    pub files: Vec<FileEntry>,
+}
+
+/// Heading outline entry for a note.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct HeadingInfo {
+    pub level: u8,
+    pub heading: String,
+    pub line: u32,
+}
+
+/// Outgoing link or embed entry for a note.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct LinkInfo {
+    pub link: String,
+    pub display_text: Option<String>,
+    pub resolved_path: Option<String>,
+    pub line: u32,
+}
+
+/// Incoming backlink entry pointing at a note.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct BacklinkInfo {
+    pub source: String,
+    pub original: String,
+    pub line: u32,
+    pub key: Option<String>,
+}
+
+/// Full note payload returned by [`MobileVault::read_note`].
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct NoteView {
+    pub path: String,
+    pub content: String,
+    pub html: String,
+    pub words: usize,
+    pub chars: usize,
+    pub tags: Vec<String>,
+    pub headings: Vec<HeadingInfo>,
+    pub links: Vec<LinkInfo>,
+    pub backlinks: Vec<BacklinkInfo>,
+}
+
+/// Matched line snippet inside a search result.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct SearchLine {
+    pub offset: usize,
+    pub snippet: String,
+    pub ranges: Vec<[usize; 2]>,
+}
+
+/// One file match returned by [`MobileVault::search`].
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct SearchHit {
+    pub path: String,
+    pub match_count: usize,
+    pub lines: Vec<SearchLine>,
+}
+
+/// One fuzzy candidate returned by [`MobileVault::quick_switch`].
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct QuickSwitchHit {
+    pub path: String,
+    pub kind: &'static str,
+    pub score: f64,
+}
+
+/// Stateful mobile session wrapping a [`Vault`], [`MetadataCache`], note
+/// text cache, and read-only `.obsidian` config snapshots.
+pub struct MobileVault {
+    vault: Vault,
+    cache: MetadataCache,
+    texts: HashMap<String, String>,
+    app: AppConfig,
+    appearance: AppearanceConfig,
+    excluded: ExcludeFilters,
+}
+
+impl MobileVault {
+    /// Opens an existing vault at `root` and indexes its Markdown files.
+    pub fn open(root: impl AsRef<Path>) -> Result<Self, MobileError> {
+        let vault = Vault::open(root)?;
+        let app = vault.app_config().unwrap_or_default();
+        let appearance = vault.appearance_config().unwrap_or_default();
+        let excluded = ExcludeFilters::new(app.ignore_filters());
+
+        let resolver = LinkResolver::new(vault.files().iter().map(|f| f.path.as_str()));
+        let mut texts = HashMap::new();
+        let mut notes = Vec::new();
+        for file in vault.markdown_files() {
+            if let Ok(text) = std::fs::read_to_string(vault.absolute(&file.path)) {
+                let meta = index_markdown(&text);
+                notes.push((file.path.clone(), meta));
+                texts.insert(file.path.clone(), text);
+            }
+        }
+        let cache = MetadataCache::new(resolver, notes);
+
+        Ok(Self {
+            vault,
+            cache,
+            texts,
+            app,
+            appearance,
+            excluded,
+        })
+    }
+
+    /// Summary metadata for the currently opened vault.
+    pub fn info(&self) -> VaultInfo {
+        VaultInfo {
+            name: self.vault.name(),
+            root: self.vault.root().display().to_string(),
+            config_dir: self.vault.config_dir().to_string(),
+            file_count: self.vault.files().len(),
+            folder_count: self.vault.folders().len(),
+            note_count: self.cache.len(),
+            theme: self.appearance.theme.clone(),
+            css_theme: self.appearance.css_theme.clone(),
+            accent_color: self.appearance.accent_color.clone(),
+            readable_line_length: self.app.readable_line_length.unwrap_or(true),
+            strict_line_breaks: self.app.strict_line_breaks.unwrap_or(false),
+        }
+    }
+
+    /// Lists visible folders and files in Obsidian's natural path order.
+    pub fn list_files(&self) -> VaultListing {
+        let show_other = self.app.show_unsupported_files.unwrap_or(false);
+        let mut folders: Vec<String> = self
+            .vault
+            .folders()
+            .iter()
+            .filter(|f| !self.excluded.is_excluded(f))
+            .cloned()
+            .collect();
+        folders.sort_by(|a, b| natural_cmp(a, b));
+
+        let mut files: Vec<FileEntry> = self
+            .vault
+            .files()
+            .iter()
+            .filter(|f| {
+                (show_other || f.kind != FileKind::Other) && !self.excluded.is_excluded(&f.path)
+            })
+            .map(|f| FileEntry {
+                path: f.path.clone(),
+                kind: kind_label(f.kind),
+                size: f.size,
+                mtime_ms: f.mtime,
+            })
+            .collect();
+        files.sort_by(|a, b| natural_cmp(&a.path, &b.path));
+
+        VaultListing { folders, files }
+    }
+
+    /// Reads a Markdown note, renders its HTML, and gathers outline/links/backlinks.
+    pub fn read_note(&self, rel: &str) -> Result<NoteView, MobileError> {
+        let path = self
+            .vault
+            .files()
+            .iter()
+            .find(|f| f.path.eq_ignore_ascii_case(rel))
+            .map(|f| f.path.as_str())
+            .ok_or_else(|| MobileError::NotFound(rel.to_string()))?;
+
+        let content = match self.texts.get(path) {
+            Some(cached) => cached.clone(),
+            None => std::fs::read_to_string(self.vault.absolute(path))?,
+        };
+        let strict = self.app.strict_line_breaks.unwrap_or(false);
+        let html = render_markdown_html(&content, strict);
+        let counts = count_note(&content);
+
+        let computed;
+        let meta = match self.cache.file(path) {
+            Some(existing) => existing,
+            None => {
+                computed = index_markdown(&content);
+                &computed
+            }
+        };
+
+        let tags = all_tags(meta);
+        let headings = meta
+            .headings
+            .iter()
+            .map(|h| HeadingInfo {
+                level: h.level,
+                heading: h.heading.clone(),
+                line: h.position.start.line,
+            })
+            .collect();
+        let links = meta
+            .links
+            .iter()
+            .map(|l| LinkInfo {
+                link: l.link.clone(),
+                display_text: l.display_text.clone(),
+                resolved_path: self.cache.resolve(&l.link, path).map(str::to_string),
+                line: l.position.start.line,
+            })
+            .collect();
+        let backlinks = self
+            .cache
+            .backlinks(path)
+            .into_iter()
+            .map(|b| BacklinkInfo {
+                source: b.source.to_string(),
+                original: b.link.original.clone(),
+                line: b.link.position.start.line,
+                key: b.key.map(str::to_string),
+            })
+            .collect();
+
+        Ok(NoteView {
+            path: path.to_string(),
+            content,
+            html,
+            words: counts.words,
+            chars: counts.chars,
+            tags,
+            headings,
+            links,
+            backlinks,
+        })
+    }
+
+    /// Writes `content` to an existing or relative vault note path safely,
+    /// refreshing the metadata cache for that file.
+    pub fn write_note(&mut self, rel: &str, content: &str) -> Result<(), MobileError> {
+        self.vault.write_bytes(rel, content.as_bytes())?;
+        let abs = self.vault.absolute(rel);
+        self.vault.refresh_path(&abs);
+        let canonical = self
+            .vault
+            .files()
+            .iter()
+            .find(|f| f.path.eq_ignore_ascii_case(rel))
+            .map(|f| f.path.clone())
+            .unwrap_or_else(|| rel.to_string());
+        if FileKind::from_path(&canonical) == FileKind::Markdown {
+            let meta = index_markdown(content);
+            self.cache.insert_file(canonical.clone(), meta);
+            self.texts.insert(canonical, content.to_string());
+        }
+        Ok(())
+    }
+
+    /// Creates a new Markdown note (and parent folders) without overwriting an
+    /// existing file.
+    pub fn create_note(&mut self, rel: &str, content: &str) -> Result<(), MobileError> {
+        self.vault
+            .create_note(rel, content)
+            .map_err(|err| MobileError::Operation(err.to_string()))?;
+        let canonical = self
+            .vault
+            .files()
+            .iter()
+            .find(|f| f.path.eq_ignore_ascii_case(rel))
+            .map(|f| f.path.clone())
+            .unwrap_or_else(|| rel.to_string());
+        let meta = index_markdown(content);
+        self.cache.insert_file(canonical.clone(), meta);
+        self.texts.insert(canonical, content.to_string());
+        Ok(())
+    }
+
+    /// Resolves a wikilink or path (`"Note#Heading"`) from `source_path`.
+    pub fn resolve_link(&self, linktext: &str, source_path: &str) -> Option<String> {
+        self.cache
+            .resolve(linktext, source_path)
+            .map(str::to_string)
+    }
+
+    /// Runs Obsidian's full search grammar across indexed vault notes.
+    pub fn search(&self, query: &str, max_results: usize) -> Result<Vec<SearchHit>, MobileError> {
+        let search = Search::new(query).map_err(|err| MobileError::Search(err.to_string()))?;
+        if search.is_empty() {
+            return Ok(Vec::new());
+        }
+        let reads = search.reads();
+        let mut results = Vec::new();
+        for (path, meta) in self.cache.files() {
+            if self.excluded.is_excluded(path) {
+                continue;
+            }
+            let Some(text) = self.texts.get(path) else {
+                continue;
+            };
+            let inputs = search_inputs(meta, text, reads);
+            let file = SearchFile {
+                path,
+                content: text,
+                tags: &inputs.tags,
+                frontmatter: meta.frontmatter.as_ref(),
+                blocks: &inputs.blocks,
+                sections: &inputs.sections,
+                tasks: &inputs.tasks,
+            };
+            let Some(hits) = search.matches(&file) else {
+                continue;
+            };
+            let lines = match_lines(text, &hits.content)
+                .into_iter()
+                .map(|m| SearchLine {
+                    offset: m.offset,
+                    snippet: m.snippet,
+                    ranges: m.ranges.into_iter().map(|r| [r.start, r.end]).collect(),
+                })
+                .collect();
+            results.push(SearchHit {
+                path: path.to_string(),
+                match_count: hits.content.len().max(1),
+                lines,
+            });
+        }
+        results.sort_by(|a, b| natural_cmp(&a.path, &b.path));
+        if max_results > 0 && results.len() > max_results {
+            results.truncate(max_results);
+        }
+        Ok(results)
+    }
+
+    /// Fuzzy-matches vault files for the mobile quick switcher.
+    pub fn quick_switch(&self, query: &str, max_results: usize) -> Vec<QuickSwitchHit> {
+        let limit = if max_results == 0 { 50 } else { max_results };
+        let show_other = self.app.show_unsupported_files.unwrap_or(false);
+        let mut scored: Vec<(f64, u64, QuickSwitchHit)> = self
+            .vault
+            .files()
+            .iter()
+            .filter(|f| {
+                (show_other || f.kind != FileKind::Other) && !self.excluded.is_excluded(&f.path)
+            })
+            .filter_map(|f| {
+                let score = if query.trim().is_empty() {
+                    0.0
+                } else {
+                    let label = f.path.strip_suffix(".md").unwrap_or(&f.path);
+                    fuzzy_match_path(query, &f.path, label)?.score
+                };
+                Some((
+                    score,
+                    f.mtime,
+                    QuickSwitchHit {
+                        path: f.path.clone(),
+                        kind: kind_label(f.kind),
+                        score,
+                    },
+                ))
+            })
+            .collect();
+        if query.trim().is_empty() {
+            scored.sort_by(|a, b| {
+                b.1.cmp(&a.1)
+                    .then_with(|| natural_cmp(&a.2.path, &b.2.path))
+            });
+        } else {
+            scored.sort_by(|a, b| {
+                b.0.total_cmp(&a.0)
+                    .then_with(|| natural_cmp(&a.2.path, &b.2.path))
+            });
+        }
+        scored
+            .into_iter()
+            .take(limit)
+            .map(|(_, _, hit)| hit)
+            .collect()
+    }
+}
+
+/// Renders Markdown source directly to Obsidian-compatible HTML without needing
+/// an open vault.
+pub fn render_markdown_html(markdown: &str, strict_line_breaks: bool) -> String {
+    let doc = parse_with(markdown, &ParseOptions::default());
+    let opts = HtmlOptions {
+        obsidian_attributes: true,
+        strict_line_breaks,
+    };
+    render_html_with(&doc, &opts)
+}
+
+fn kind_label(kind: FileKind) -> &'static str {
+    match kind {
+        FileKind::Markdown => "markdown",
+        FileKind::Canvas => "canvas",
+        FileKind::Base => "base",
+        FileKind::Image => "image",
+        FileKind::Audio => "audio",
+        FileKind::Video => "video",
+        FileKind::Pdf => "pdf",
+        FileKind::Other => "other",
+    }
+}
+
+struct SearchInputs {
+    tags: Vec<String>,
+    blocks: Vec<Range<usize>>,
+    sections: Vec<Range<usize>>,
+    tasks: Vec<TaskLine>,
+}
+
+fn search_inputs(meta: &scoria_cache::CachedMetadata, text: &str, reads: Reads) -> SearchInputs {
+    let tags = if reads.tags {
+        all_tags(meta)
+            .into_iter()
+            .map(|t| t.to_lowercase())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let blocks = if reads.blocks {
+        meta.sections
+            .iter()
+            .map(|s| s.position.start.offset..s.position.end.offset)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut sections = Vec::new();
+    if reads.sections {
+        let mut start = 0;
+        for h in &meta.headings {
+            let at = h.position.start.offset.min(text.len());
+            if at > start {
+                sections.push(start..at);
+            }
+            start = at;
+        }
+        if start < text.len() {
+            sections.push(start..text.len());
+        }
+    }
+    let tasks = if reads.tasks {
+        meta.list_items
+            .iter()
+            .filter_map(|item| {
+                item.task.map(|c| TaskLine {
+                    range: item.position.start.offset..item.position.end.offset,
+                    done: c != ' ',
+                })
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    SearchInputs {
+        tags,
+        blocks,
+        sections,
+        tasks,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    pub(crate) fn sample_vault() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join(".obsidian")).unwrap();
+        std::fs::create_dir_all(root.join("Notes")).unwrap();
+        std::fs::write(
+            root.join(".obsidian/app.json"),
+            r#"{"strictLineBreaks": true}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("Index.md"),
+            "# Home\n\nSee [[Notes/Target|Target Note]] #guide\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("Notes/Target.md"),
+            "# Target\n\nHello mobile Scoria.\n",
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn opens_lists_reads_searches_and_writes_vault() {
+        let dir = sample_vault();
+        let mut mv = MobileVault::open(dir.path()).unwrap();
+
+        let info = mv.info();
+        assert_eq!(info.note_count, 2);
+        assert!(info.strict_line_breaks);
+
+        let listing = mv.list_files();
+        assert_eq!(listing.folders, vec!["Notes"]);
+        assert_eq!(listing.files.len(), 2);
+
+        let target = mv.read_note("Notes/Target.md").unwrap();
+        assert_eq!(target.backlinks.len(), 1);
+        assert_eq!(target.backlinks[0].source, "Index.md");
+        assert!(target.html.contains("Hello mobile Scoria."));
+
+        assert_eq!(
+            mv.resolve_link("Target", "Index.md").as_deref(),
+            Some("Notes/Target.md")
+        );
+
+        let hits = mv.search("mobile", 10).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].path, "Notes/Target.md");
+
+        let quick = mv.quick_switch("trg", 5);
+        assert_eq!(quick[0].path, "Notes/Target.md");
+
+        mv.create_note("Notes/Created.md", "# New\n\n[[Index]]\n")
+            .unwrap();
+        assert!(dir.path().join("Notes/Created.md").is_file());
+        mv.write_note("Notes/Created.md", "# Updated\n\n[[Index]]\n")
+            .unwrap();
+        let updated = mv.read_note("Notes/Created.md").unwrap();
+        assert!(updated.content.starts_with("# Updated"));
+        assert_eq!(mv.read_note("Index.md").unwrap().backlinks.len(), 1);
+    }
+}
